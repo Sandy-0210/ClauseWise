@@ -6,6 +6,7 @@ import { Logo } from '@/components/layout/Logo'
 import { Button } from '@/components/ui'
 import { allNavItems, type NavItem } from '@/lib/navigation'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
+import { ContractsPage } from '@/pages/ContractsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { UiKitPage } from '@/pages/UiKitPage'
@@ -26,6 +27,7 @@ function AuthPlaceholder({ title }: { title: string }) {
 /** Pages that are built. Any nav item not listed here still shows the "being built" placeholder. */
 const builtPages: Record<string, ReactNode> = {
   '/dashboard': <DashboardPage />,
+  '/contracts': <ContractsPage />,
 }
 
 const contractDetailsPlaceholder: NavItem = {

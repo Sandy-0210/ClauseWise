@@ -34,6 +34,7 @@ export interface Contract {
   riskLevel: RiskLevel | null
   /** Count of open risks found by AI (derived from `risk_assessments`). */
   openRisks: number
+  isFavorite: boolean
   createdAt: string
 }
 

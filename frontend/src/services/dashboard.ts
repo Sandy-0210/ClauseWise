@@ -1,6 +1,5 @@
 import { mockActivity } from '@/mocks/activity'
-import { mockContracts } from '@/mocks/contracts'
-import { mockReminders } from '@/mocks/reminders'
+import { db } from '@/mocks/db'
 import { daysUntil, parseDate } from '@/lib/format'
 import type { Activity, Contract, ContractType, Reminder, RiskLevel } from '@/types'
 import { mockDelay } from './mockApi'
@@ -37,14 +36,11 @@ export interface DashboardData {
   recentActivity: Activity[]
 }
 
-// In-memory copy so "Mark done" survives navigating away and back (until page reload).
-let reminders = [...mockReminders]
-
 const RISK_ORDER: RiskLevel[] = ['critical', 'high', 'medium', 'low']
 
 export async function getDashboard(): Promise<DashboardData> {
   await mockDelay()
-  const contracts = mockContracts
+  const contracts = db.contracts.filter((c) => c.status !== 'archived')
   const live = contracts.filter((c) => c.status !== 'expired' && c.status !== 'terminated' && c.status !== 'archived')
   const titleById = new Map(contracts.map((c) => [c.id, c.title]))
 
@@ -80,7 +76,7 @@ export async function getDashboard(): Promise<DashboardData> {
     }
   })
 
-  const upcomingDeadlines = reminders
+  const upcomingDeadlines = db.reminders
     .filter((r) => r.status === 'pending' && daysUntil(r.dueDate) <= 30)
     .sort((a, b) => parseDate(a.dueDate).getTime() - parseDate(b.dueDate).getTime())
     .map((r) => ({ ...r, contractTitle: r.contractId ? (titleById.get(r.contractId) ?? null) : null }))
@@ -104,5 +100,5 @@ export async function getDashboard(): Promise<DashboardData> {
 /** Phase 7: POST /api/v1/reminders/{id}/complete */
 export async function completeReminder(id: number): Promise<void> {
   await mockDelay(300)
-  reminders = reminders.map((r) => (r.id === id ? { ...r, status: 'completed' } : r))
+  db.reminders = db.reminders.map((r) => (r.id === id ? { ...r, status: 'completed' } : r))
 }

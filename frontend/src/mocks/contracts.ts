@@ -5,7 +5,7 @@ import { daysFromNow } from './dates'
  * Realistic mock contracts for Priya's design studio.
  * Every page in Phase 1 reads from this one list, so numbers stay consistent across pages.
  */
-export const mockContracts: Contract[] = [
+export const mockContracts: Omit<Contract, 'isFavorite'>[] = [
   {
     id: 101, title: 'Office Lease — Indiranagar Studio', contractType: 'rental', status: 'expiring_soon',
     counterparty: 'Prestige Estates Pvt Ltd', effectiveDate: daysFromNow(-353), expiryDate: daysFromNow(12),

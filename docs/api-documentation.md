@@ -61,12 +61,15 @@
 ### 2.4 Contracts — `/contracts`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts` | List. Query: `search, contract_type, status, risk_level, sort_by, order, page, page_size` |
+| GET | `/contracts` | List. Query: `search, contract_type, status (all\|active\|expiring_soon\|expired\|archived), risk_level, favorites_only, sort_by (created_at\|title\|expiry_date\|risk_score\|contract_value), order, page, page_size`. Response adds `status_counts` (count per status tab, ignoring the status filter) for the tab badges. `all` excludes archived. |
 | POST | `/contracts` | Create empty contract `{title, contract_type, counterparty}` |
 | GET | `/contracts/{id}` | Full details (metadata, summary, key dates, counts) |
 | PATCH | `/contracts/{id}` | Update metadata / correct extracted values |
 | DELETE | `/contracts/{id}` | Delete contract + documents + vectors |
 | POST | `/contracts/{id}/favorite` | Toggle favourite |
+| POST | `/contracts/{id}/archive` | Archive (soft-hide) a contract |
+| POST | `/contracts/{id}/restore` | Un-archive; status is recomputed from dates (expired / expiring_soon / active) |
+| POST | `/contracts/bulk` | `{ids[], action: archive\|delete}` — bulk actions from the list page |
 | POST | `/contracts/{id}/reanalyze` | Re-run AI analysis |
 | GET | `/contracts/{id}/timeline` | Key dates and events |
 | POST | `/contracts/compare` | `{contract_a_id, contract_b_id}` → comparison table |

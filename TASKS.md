@@ -21,11 +21,11 @@ A task is marked **Completed** only after verification.
 | # | Task | Status |
 |---|---|---|
 | 1.1 | Vite + React + TS + Tailwind setup | Completed |
-| 1.2 | Design system & theme (light/dark) | Testing — awaiting your approval |
-| 1.3 | App layout (sidebar, topbar, mobile) | Testing — awaiting your approval |
+| 1.2 | Design system & theme (light/dark) | Completed |
+| 1.3 | App layout (sidebar, topbar, mobile) | Completed |
 | 1.4 | Login page | Not Started |
 | 1.5 | Registration page | Not Started |
-| 1.6 | Dashboard | Testing — awaiting your approval |
+| 1.6 | Dashboard | Completed |
 | 1.7 | All Contracts | Testing — awaiting your approval |
 | 1.8 | Contract Details | Not Started |
 | 1.9 | Document Upload | Not Started |

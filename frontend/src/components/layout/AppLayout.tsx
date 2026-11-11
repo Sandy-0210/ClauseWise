@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
+import { allNavItems } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -23,6 +24,31 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+
+  // Browser tab title follows the current page, e.g. "Risk Analysis · ClauseWise".
+  useEffect(() => {
+    const page = allNavItems.find((item) => location.pathname.startsWith(item.path))
+    document.title = page ? `${page.label} · ClauseWise` : 'ClauseWise'
+  }, [location.pathname])
+
+  // While the mobile drawer is open: Escape closes it, the page behind it cannot scroll,
+  // and widening the window to desktop size (where the drawer is hidden) closes it too.
+  useEffect(() => {
+    if (!mobileOpen) return
+    const close = () => setMobileOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const desktop = window.matchMedia('(min-width: 64rem)') // Tailwind's `lg` breakpoint
+    const onResize = () => desktop.matches && close()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKey)
+    desktop.addEventListener('change', onResize)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKey)
+      desktop.removeEventListener('change', onResize)
+    }
+  }, [mobileOpen])
 
   const toggleCollapsed = () => {
     setCollapsed((c) => {

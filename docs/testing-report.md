@@ -73,3 +73,5 @@ python -m tests.rag_eval.run
 | 2026-11-11 | 1 (foundation) | `npm run lint` (oxlint) | ✅ 0 warnings, 0 errors | |
 | 2026-11-11 | 1 (foundation) | `npm run build` (tsc + vite) | ✅ built | Warning: single JS chunk 531 KB — code splitting planned |
 | 2026-11-11 | 1 (foundation) | Manual browser test, desktop + 375 px mobile | ✅ | Theme toggle + persistence, modal open/Escape/confirm, toasts, account & notification menus, sidebar collapse (persisted), mobile drawer navigates and closes, search → `/contracts?q=`, 404 page, no horizontal scroll at 375 px, no console errors |
+| 2026-11-11 | 1 (shell review) | `npm run lint`, `npm run build` | ✅ 0 lint issues; built | Same 531 KB chunk warning |
+| 2026-11-11 | 1 (shell review) | Manual browser test, 1024 px + 375 px | ✅ | Found & fixed: drawer ignored Escape and let page scroll behind it. Verified: Escape closes drawer, body scroll locked while open, drawer auto-closes on resize to desktop, Light/Dark/System choice persists (`clausewise-theme`), System follows OS, dark theme survives reload, tab title per page, account menu closes on Escape, active nav link (`aria-current`), no console errors |

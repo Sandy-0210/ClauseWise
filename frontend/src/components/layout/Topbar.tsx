@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, LogOut, Menu, Moon, Search, Settings, Sun, User as UserIcon } from 'lucide-react'
+import { Bell, LogOut, Menu, Monitor, Moon, Search, Settings, Sun, User as UserIcon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Avatar } from '@/components/ui'
 import { useClickOutside } from '@/hooks/useClickOutside'
@@ -15,6 +15,12 @@ const dropdownMotion = {
   exit: { opacity: 0, y: -6, scale: 0.98 },
   transition: { duration: 0.14 },
 }
+
+const themeOptions = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+] as const
 
 function IconButton({ label, onClick, children, active }: { label: string; onClick: () => void; children: React.ReactNode; active?: boolean }) {
   return (
@@ -34,7 +40,7 @@ function IconButton({ label, onClick, children, active }: { label: string; onCli
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const navigate = useNavigate()
-  const { resolvedTheme, toggleTheme } = useTheme()
+  const { theme, setTheme, resolvedTheme, toggleTheme } = useTheme()
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<'notifications' | 'user' | null>(null)
   const [notifications, setNotifications] = useState(mockNotifications)
@@ -160,6 +166,27 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                 <Link to="/settings" onClick={closeMenu} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-fg-muted hover:bg-surface-muted hover:text-fg">
                   <Settings className="size-4" /> Settings
                 </Link>
+                <div className="my-1 h-px bg-border" />
+                {/* Three-way theme choice. "System" follows the operating system's light/dark setting. */}
+                <div className="px-3 py-2">
+                  <p className="mb-1.5 text-xs font-medium text-fg-subtle">Theme</p>
+                  <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-lg bg-surface-muted p-1">
+                    {themeOptions.map(({ value, label, icon: Icon }) => (
+                      <button
+                        key={value}
+                        role="radio"
+                        aria-checked={theme === value}
+                        onClick={() => setTheme(value)}
+                        className={cn(
+                          'flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-xs font-medium transition-colors',
+                          theme === value ? 'bg-surface text-fg shadow-card' : 'text-fg-muted hover:text-fg',
+                        )}
+                      >
+                        <Icon className="size-3.5" aria-hidden /> {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="my-1 h-px bg-border" />
                 <button
                   onClick={() => {

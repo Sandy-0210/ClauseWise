@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | In Progress (404 page done) |
 
 ## Notes
+- 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
 - Production bundle is ~530 KB (one chunk). We'll add route-based code splitting (`React.lazy`) once the real pages exist.
 
 ## Phases 2–10

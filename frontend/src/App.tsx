@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router-dom'
-import { FileText } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Logo } from '@/components/layout/Logo'
 import { Button } from '@/components/ui'
-import { allNavItems, type NavItem } from '@/lib/navigation'
+import { allNavItems } from '@/lib/navigation'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
+import { ContractDetailsPage } from '@/pages/ContractDetailsPage'
 import { ContractsPage } from '@/pages/ContractsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -30,12 +30,6 @@ const builtPages: Record<string, ReactNode> = {
   '/contracts': <ContractsPage />,
 }
 
-const contractDetailsPlaceholder: NavItem = {
-  label: 'Contract Details',
-  path: '/contracts/:id',
-  icon: FileText,
-  description: 'Summary, clauses, risks, and key dates for one contract.',
-}
 
 /**
  * Route table.
@@ -56,7 +50,7 @@ const router = createBrowserRouter([
         element: builtPages[item.path] ?? <ComingSoonPage item={item} />,
       })),
       // `:id` is a URL parameter: /contracts/101 matches with id = "101".
-      { path: 'contracts/:id', element: <ComingSoonPage item={contractDetailsPlaceholder} /> },
+      { path: 'contracts/:id', element: <ContractDetailsPage /> },
       { path: 'ui-kit', element: <UiKitPage /> },
     ],
   },

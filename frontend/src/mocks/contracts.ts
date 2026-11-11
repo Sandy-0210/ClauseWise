@@ -9,7 +9,7 @@ export const mockContracts: Omit<Contract, 'isFavorite'>[] = [
   {
     id: 101, title: 'Office Lease — Indiranagar Studio', contractType: 'rental', status: 'expiring_soon',
     counterparty: 'Prestige Estates Pvt Ltd', effectiveDate: daysFromNow(-353), expiryDate: daysFromNow(12),
-    autoRenewal: true, noticePeriodDays: 60, contractValue: 1_080_000, currency: 'INR',
+    autoRenewal: true, noticePeriodDays: 14, contractValue: 1_080_000, currency: 'INR',
     riskScore: 72, riskLevel: 'high', openRisks: 3, createdAt: daysFromNow(-120),
   },
   {
@@ -39,7 +39,7 @@ export const mockContracts: Omit<Contract, 'isFavorite'>[] = [
   {
     id: 106, title: 'Software Licence — Figma Organization', contractType: 'service', status: 'expiring_soon',
     counterparty: 'Figma, Inc.', effectiveDate: daysFromNow(-339), expiryDate: daysFromNow(26),
-    autoRenewal: true, noticePeriodDays: 30, contractValue: 540_000, currency: 'INR',
+    autoRenewal: true, noticePeriodDays: 21, contractValue: 540_000, currency: 'INR',
     riskScore: 38, riskLevel: 'medium', openRisks: 1, createdAt: daysFromNow(-339),
   },
   {

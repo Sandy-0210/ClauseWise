@@ -26,8 +26,8 @@ A task is marked **Completed** only after verification.
 | 1.4 | Login page | Not Started |
 | 1.5 | Registration page | Not Started |
 | 1.6 | Dashboard | Completed |
-| 1.7 | All Contracts | Testing — awaiting your approval |
-| 1.8 | Contract Details | Not Started |
+| 1.7 | All Contracts | Completed |
+| 1.8 | Contract Details | Testing — awaiting your approval |
 | 1.9 | Document Upload | Not Started |
 | 1.10 | Document Management | Not Started |
 | 1.11 | AI Assistant (mock) | Not Started |

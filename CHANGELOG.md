@@ -12,6 +12,21 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Contract Details page
+- `/contracts/:id` with breadcrumb, favourite, Ask AI / Generate report links, and an actions menu (edit, add reminder, archive / restore, delete). The active tab is stored in the URL (`?tab=risks`).
+- **Overview:** AI summary + expandable detailed summary, key terms with page references, a low-confidence warning and "Mark as correct", payment obligations, a risk score meter, and the contract's reminders.
+- **Clauses:** filter chips by clause type, search, a plain-English explanation first with the original wording on demand, copy, Ask AI, a linked-risk badge, and AI confidence.
+- **Risks:** legal disclaimer, severity stripe + badge, category, "What you can do" recommendation, and a review status (open / reviewed / accepted / dismissed) that updates the Dashboard's open-risk count.
+- **Documents:** file info, OCR badge, extracted-text viewer with page navigation; every "p. N" chip opens the document at that page.
+- **Timeline:** all key dates (start, payments, notice deadline, expiry, your reminders) with a "Today" divider; one-click reminder pre-filled from an event.
+- Edit-details form with validation (corrected values become "Verified"; status is recalculated from dates), reminder form, and delete confirmation.
+- Loading skeleton, not-found state (`/contracts/999`, `/contracts/abc`), and a processing state that shows the pipeline stages.
+- Mock AI analysis per contract type (`mocks/contractDetails.ts`), plus `services/contractDetails.ts` and `hooks/useContractDetails.ts`.
+
+### Fixed
+- Mock notice periods now match their auto-reminders (the lease notice deadline was inconsistent with the Dashboard).
+- Detail pages get their own browser-tab title (it showed "All Contracts").
+
 ### Added — All Contracts page
 - `/contracts`: status tabs with live counts, debounced search, type / risk / favourites filters, sort dropdown + sortable column headers, pagination — all stored in the URL.
 - Table (desktop) and card list (phones); star to favourite (optimistic update); row "⋯" menu (view, ask AI, favourite, archive / restore, delete).

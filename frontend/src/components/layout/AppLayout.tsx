@@ -26,9 +26,10 @@ export function AppLayout() {
   const location = useLocation()
 
   // Browser tab title follows the current page, e.g. "Risk Analysis · ClauseWise".
+  // Only exact matches: detail pages like /contracts/101 set their own title (the contract's name).
   useEffect(() => {
-    const page = allNavItems.find((item) => location.pathname.startsWith(item.path))
-    document.title = page ? `${page.label} · ClauseWise` : 'ClauseWise'
+    const page = allNavItems.find((item) => location.pathname === item.path)
+    if (page) document.title = `${page.label} · ClauseWise`
   }, [location.pathname])
 
   // While the mobile drawer is open: Escape closes it, the page behind it cannot scroll,

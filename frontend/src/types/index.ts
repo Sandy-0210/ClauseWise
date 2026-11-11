@@ -64,3 +64,99 @@ export interface Activity {
   contractId: number | null
   createdAt: string
 }
+
+// ---------- Contract analysis (Contract Details page) ----------
+
+export type ClauseType =
+  | 'termination' | 'payment' | 'confidentiality' | 'indemnity' | 'liability' | 'non_compete'
+  | 'non_solicitation' | 'renewal' | 'governing_law' | 'dispute_resolution' | 'intellectual_property'
+  | 'force_majeure' | 'warranty' | 'assignment' | 'security_deposit' | 'maintenance' | 'other'
+
+/** Mirrors the `clauses` table. */
+export interface Clause {
+  id: number
+  clauseType: ClauseType
+  title: string
+  /** Exact wording from the PDF. */
+  originalText: string
+  /** AI explanation in simple English. */
+  plainEnglish: string
+  pageNumber: number
+  importance: 'low' | 'medium' | 'high'
+  /** 0–1: how sure the AI is about the classification. */
+  confidence: number
+}
+
+export type RiskCategory = 'financial' | 'legal' | 'operational' | 'compliance' | 'termination' | 'liability' | 'privacy' | 'other'
+export type RiskReviewStatus = 'open' | 'reviewed' | 'accepted' | 'dismissed'
+
+/** Mirrors the `risk_assessments` table. */
+export interface RiskAssessment {
+  id: number
+  clauseId: number | null
+  title: string
+  category: RiskCategory
+  severity: RiskLevel
+  explanation: string
+  /** Suggested action or question to ask the other party. */
+  recommendation: string
+  pageNumber: number
+  reviewStatus: RiskReviewStatus
+}
+
+export type EntityType =
+  | 'party' | 'effective_date' | 'expiry_date' | 'renewal_date' | 'notice_period' | 'payment_amount'
+  | 'payment_due' | 'governing_law' | 'jurisdiction' | 'signatory' | 'security_deposit' | 'other'
+
+/** Mirrors the `extracted_entities` table. */
+export interface ExtractedEntity {
+  id: number
+  entityType: EntityType
+  label: string
+  /** As written in the contract, e.g. "two (2) months". */
+  rawValue: string
+  /** Machine-friendly value, e.g. "60" (days) or "2027-03-31". */
+  normalizedValue: string | null
+  pageNumber: number
+  confidence: number
+  userVerified: boolean
+}
+
+/** Mirrors the `payment_obligations` table. */
+export interface PaymentObligation {
+  id: number
+  description: string
+  amount: number
+  currency: string
+  frequency: 'one_time' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly' | 'milestone' | 'other'
+  nextDueDate: string | null
+  dueRule: string
+  pageNumber: number
+}
+
+/** Mirrors the `documents` table (+ extracted pages for the preview). */
+export interface ContractDocument {
+  id: number
+  originalFilename: string
+  fileSizeBytes: number
+  pageCount: number
+  isScanned: boolean
+  status: 'uploaded' | 'extracting' | 'chunking' | 'embedding' | 'analyzing' | 'completed' | 'failed'
+  uploadedAt: string
+  /** Extracted text per page (from `document_pages`). */
+  pages: { pageNumber: number; text: string }[]
+}
+
+/** Everything the Contract Details page shows — like GET /contracts/{id} + its sub-resources. */
+export interface ContractDetails {
+  contract: Contract
+  executiveSummary: string
+  detailedSummary: string[]
+  governingLaw: string | null
+  entities: ExtractedEntity[]
+  clauses: Clause[]
+  risks: RiskAssessment[]
+  payments: PaymentObligation[]
+  documents: ContractDocument[]
+  reminders: Reminder[]
+}

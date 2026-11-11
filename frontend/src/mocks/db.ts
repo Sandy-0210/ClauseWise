@@ -1,4 +1,4 @@
-import type { Contract, Reminder } from '@/types'
+import type { Contract, ContractDetails, Reminder } from '@/types'
 import { mockContracts } from './contracts'
 import { mockReminders } from './reminders'
 
@@ -10,7 +10,11 @@ import { mockReminders } from './reminders'
  */
 const favoriteIds = new Set([101, 102, 105])
 
-export const db: { contracts: Contract[]; reminders: Reminder[] } = {
+/** AI analysis per contract id (clauses, risks, entities, …), built on first use. */
+export type StoredAnalysis = Omit<ContractDetails, 'contract' | 'reminders'>
+
+export const db: { contracts: Contract[]; reminders: Reminder[]; analyses: Map<number, StoredAnalysis> } = {
   contracts: mockContracts.map((c) => ({ ...c, isFavorite: favoriteIds.has(c.id) })),
   reminders: [...mockReminders],
+  analyses: new Map(),
 }

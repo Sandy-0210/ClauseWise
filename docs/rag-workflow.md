@@ -1,0 +1,194 @@
+# ClauseWise — RAG Architecture & Workflow
+
+| Version | Status | Last updated |
+|---|---|---|
+| 0.1 | Phase 0 design — implemented in Phases 4–6 | 2026-11-11 |
+
+---
+
+## 1. Concepts First (read this before the code)
+
+### What problem does RAG solve?
+An LLM like Gemini has never seen *your* rental agreement. If you ask it "What is my notice period?", it will guess — this is called **hallucination**. **RAG (Retrieval-Augmented Generation)** fixes this: before asking the LLM, we **retrieve** the relevant paragraphs from your document and put them in the prompt. The LLM then **generates** an answer using only that text.
+
+> Analogy: an open-book exam. The LLM is a smart student; RAG hands it the right pages of the book before it answers.
+
+### Chunking
+A contract is too long to send to the LLM for every question, and searching a whole document as one block is too coarse. We split text into **chunks** — passages of ~800–1,000 characters with ~150 characters of **overlap** so a sentence cut at the boundary still appears whole in one chunk.
+
+*ClauseWise example:* page 4 of a rental agreement becomes 3 chunks; chunk 2 contains "Either party may terminate this agreement by giving two (2) months' written notice…". The chunk remembers `page=4`.
+
+### Embeddings
+An **embedding** is a list of numbers (a vector, e.g. 384 numbers) that represents the *meaning* of text. Texts with similar meanings get vectors that point in similar directions.
+
+- "Either party may terminate with two months' notice" → `[0.12, -0.03, 0.88, …]`
+- "How do I end my lease early?" → `[0.10, -0.01, 0.85, …]` ← close, even though no words match!
+- "Rent is payable on the 5th" → `[-0.40, 0.67, 0.02, …]` ← far away.
+
+We use **Sentence Transformers** model `all-MiniLM-L6-v2` (384 dimensions, fast on a laptop CPU, free, runs locally). Upgrade option: `BAAI/bge-small-en-v1.5` or `bge-base` for better retrieval quality.
+
+### Cosine similarity
+How we measure "closeness" of two vectors: the cosine of the angle between them. 1.0 = same meaning, 0 = unrelated. ChromaDB returns *distance* = 1 − similarity.
+
+### Vector database (ChromaDB)
+A database optimised to store vectors and quickly find the nearest ones to a query vector (using an index called HNSW). Each record stores: `id`, `embedding`, the chunk `document` text, and `metadata` (user_id, contract_id, page…). We can filter by metadata during search — this is how we enforce privacy.
+
+### LLM context
+The **context window** is how much text the LLM can read at once. We fill it with: (1) system rules, (2) the top retrieved chunks, (3) recent chat history, (4) the question. Smaller, relevant context = more accurate, cheaper, faster answers.
+
+---
+
+## 2. Two Pipelines
+
+```mermaid
+flowchart TB
+    subgraph IDX[A. Indexing pipeline — runs once per uploaded document]
+        A1[PDF] --> A2[Extract text per page<br/>PyPDF]
+        A2 --> A3{Page text < 50 chars?}
+        A3 -- yes --> A4[OCR page<br/>Tesseract]
+        A3 -- no --> A5
+        A4 --> A5[Clean text<br/>fix hyphenation, whitespace, headers/footers]
+        A5 --> A6[Chunk<br/>~900 chars, 150 overlap, keep page numbers]
+        A6 --> A7[Embed chunks<br/>Sentence Transformers]
+        A7 --> A8[(ChromaDB<br/>vectors + metadata)]
+        A6 --> A9[(MySQL<br/>document_chunks)]
+    end
+
+    subgraph QRY[B. Query pipeline — runs on every question]
+        B1[User question] --> B2[Rewrite with chat history<br/>if follow-up]
+        B2 --> B3[Embed question]
+        B3 --> B4[Vector search top-k=8<br/>WHERE user_id = me AND contract_id IN scope]
+        B4 --> B5{Best similarity ≥ threshold?}
+        B5 -- no --> B6[Return 'insufficient evidence' answer]
+        B5 -- yes --> B7[Re-rank & select top 4–5<br/>de-duplicate, order by page]
+        B7 --> B8[Build prompt:<br/>rules + numbered sources + question]
+        B8 --> B9[LLM generates answer<br/>with citation markers]
+        B9 --> B10[Map markers → doc + page + snippet]
+        B10 --> B11[Save to chat_messages & return]
+    end
+```
+
+## 3. Indexing Details
+
+### 3.1 Text extraction
+- `pypdf.PdfReader(path).pages[i].extract_text()` per page → `document_pages(page_number, text, ocr_used)`.
+- OCR: render page to image (`pdf2image` / PyMuPDF) → `pytesseract.image_to_string`. Requires `brew install tesseract` (and `poppler` if using pdf2image).
+
+### 3.2 Cleaning
+- Join words split by line-end hyphens (`termi-\nnation` → `termination`).
+- Collapse repeated whitespace; normalise quotes and dashes.
+- Remove repeated headers/footers (lines identical on most pages, e.g. "Page 3 of 12", "CONFIDENTIAL").
+
+### 3.3 Chunking strategy
+- Start with **recursive character splitting** (LangChain `RecursiveCharacterTextSplitter`): tries to split on paragraph → sentence → word boundaries, so chunks stay readable.
+- Chunk size ≈ 900 chars, overlap ≈ 150.
+- Chunks are created per page; metadata stores `page_start` and `page_end`.
+- *Enhancement (Phase 6):* clause-aware splitting on numbered headings (`12. TERMINATION`, `Section 4.2`) so one chunk ≈ one clause.
+
+### 3.4 Chroma record
+```json
+{
+  "id": "chunk_8f2c…",
+  "embedding": [0.12, -0.03, …],
+  "document": "12. TERMINATION. Either party may terminate this Agreement by giving two (2) months' written notice…",
+  "metadata": {
+    "user_id": 7,
+    "contract_id": 42,
+    "document_id": 55,
+    "chunk_index": 18,
+    "page_start": 4,
+    "page_end": 4,
+    "file_name": "rental_agreement.pdf"
+  }
+}
+```
+One Chroma **collection** (`clausewise_chunks`) for all users, with mandatory metadata filtering. The same chunk text and ids are also stored in MySQL `document_chunks` (source of truth, enables re-indexing).
+
+## 4. Query Details
+
+### 4.1 Access control (non-negotiable)
+```python
+where = {"$and": [{"user_id": current_user.id},
+                  {"contract_id": {"$in": allowed_contract_ids}}]}
+```
+`allowed_contract_ids` is computed from MySQL (contracts owned by the user). The frontend can never pass a `user_id`; it comes from the JWT.
+
+### 4.2 Relevance check
+- If the best cosine similarity < **0.35** (tuned during evaluation), we do **not** call the LLM — we return: *"I couldn't find information about this in your selected documents."*
+- Chunks below a lower floor are dropped even if in top-k.
+
+### 4.3 Prompt template (draft)
+```
+SYSTEM:
+You are ClauseWise, an assistant that answers questions about the user's contracts.
+Rules:
+1. Use ONLY the numbered sources below. Do not use outside knowledge about the contract.
+2. Cite sources inline like [1] or [2][3] after each claim.
+3. If the sources do not contain the answer, say "The provided documents do not specify this."
+4. Explain in simple English. Quote exact wording for amounts, dates and notice periods.
+5. This is not legal advice.
+
+SOURCES:
+[1] rental_agreement.pdf — page 4
+"12. TERMINATION. Either party may terminate…"
+[2] rental_agreement.pdf — page 2
+"…"
+
+QUESTION: How much notice must I give to leave?
+```
+
+### 4.4 Response to frontend
+```json
+{
+  "answer": "You must give two (2) months' written notice to terminate the agreement [1].",
+  "sources": [
+    {"index": 1, "document_id": 55, "file_name": "rental_agreement.pdf",
+     "page": 4, "snippet": "Either party may terminate this Agreement by giving two (2) months'…",
+     "score": 0.71}
+  ],
+  "grounded": true
+}
+```
+
+## 5. Structured AI Analyses (Phase 6)
+
+These are not chat — they run once during processing and store results in MySQL. Each uses a Pydantic schema the LLM must fill (JSON mode).
+
+| Analysis | Input | Output schema (simplified) |
+|---|---|---|
+| Summary | Full text (map-reduce if long) | `{executive_summary, detailed_summary, contract_type, parties[]}` |
+| Clause classification | Section-sized text pieces | `[{clause_type, title, original_text, plain_english, page}]` |
+| Entity extraction | Full text / relevant chunks | `[{entity_type, raw_value, normalized_value, page, confidence}]` |
+| Risk identification | Each clause + contract type | `[{category, severity, title, explanation, recommendation, page}]` |
+| Payment extraction | Payment-related chunks | `[{amount, currency, frequency, due_rule, page}]` |
+| Renewal analysis | Term/renewal chunks | `{auto_renews, renewal_term, notice_days, notice_deadline}` |
+| Comparison | Two contracts' stored analyses | `{rows:[{aspect, contract_a, contract_b, difference, favours}]}` |
+
+Rule-based checks complement the LLM (e.g. regex for currency amounts and dates) to cross-verify extracted values.
+
+## 6. Evaluation Plan
+
+- Build a test set of **3–5 sample contracts** (public-domain templates) with **30–50 question/answer pairs** including the correct page.
+- Metrics:
+  - **Retrieval hit-rate@k** — is the correct page among retrieved chunks?
+  - **MRR** — how high is the correct chunk ranked?
+  - **Faithfulness** — does the answer only use the sources? (manual + LLM-as-judge)
+  - **Answer correctness** — compared with expected answer.
+  - **Refusal accuracy** — for 5–10 unanswerable questions, does it correctly say "not specified"?
+- Results recorded in `docs/testing-report.md`.
+
+## 7. Configuration (planned `.env` keys)
+```
+LLM_PROVIDER=gemini            # gemini | openai | ollama
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+OLLAMA_BASE_URL=http://localhost:11434
+LLM_MODEL=                     # e.g. gemini-2.5-flash, gpt-4o-mini, llama3.1:8b
+EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+CHROMA_PERSIST_DIR=./chroma_data
+CHUNK_SIZE=900
+CHUNK_OVERLAP=150
+RETRIEVAL_TOP_K=8
+RELEVANCE_THRESHOLD=0.35
+```
+(Exact model names will be confirmed when we reach Phase 5, since providers update them often.)

@@ -1,0 +1,56 @@
+# ClauseWise — Deployment Strategy
+
+| Version | Status | Last updated |
+|---|---|---|
+| 0.1 | Phase 0 plan — executed in Phase 9 | 2026-11-11 |
+
+## 1. Environments
+
+| Environment | Purpose | Where |
+|---|---|---|
+| **Local (dev)** | Daily development | Your Mac: Vite :5173, Uvicorn :8000, Homebrew MySQL :3306, local Chroma folder |
+| **Production** | Live demo for evaluation | Cloud (below) |
+
+## 2. Target Production Setup (recommended, low-cost)
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTPS| V[Vercel<br/>React static build]
+    V -->|HTTPS API calls| R[Render / Railway<br/>Docker: FastAPI + Uvicorn]
+    R --> M[(Managed MySQL)]
+    R --> D[(Persistent disk<br/>chroma_data/ + storage/)]
+    R --> L[LLM API<br/>Gemini / OpenAI]
+```
+
+| Part | Choice | Why |
+|---|---|---|
+| Frontend | **Vercel** (or Netlify) | Free tier, automatic HTTPS, deploy on `git push` |
+| Backend | **Docker** image on **Render** or **Railway** | Same container runs locally and in cloud; supports persistent disks |
+| MySQL | Railway MySQL / Aiven / AWS RDS | Managed backups, no server maintenance |
+| Vectors + PDFs | Persistent disk volume mounted to backend | Chroma is file-based; must survive restarts |
+| LLM | Gemini or OpenAI API (Ollama not practical on small cloud servers) | |
+
+*Note:* the embedding model (~90 MB) and PyTorch need ~1–2 GB RAM. We'll choose a backend plan with enough memory or use a CPU-only torch build to keep the image small. Final platform choice is confirmed in Phase 9 based on free-tier limits at that time.
+
+## 3. Configuration
+- All settings via environment variables; `.env.example` files list every key with dummy values.
+- Real `.env` files are git-ignored.
+- Production: `DEBUG=false`, strong random `JWT_SECRET_KEY`, `CORS_ORIGINS` = the Vercel URL only.
+
+## 4. Security in production
+- HTTPS everywhere (provided by Vercel/Render).
+- CORS restricted to the frontend domain.
+- Rate limiting on auth and chat endpoints.
+- DB user with least privileges (no `DROP`/`GRANT`).
+
+## 5. Logging & Monitoring
+- Structured JSON logs with request ID, user ID, path, status, duration.
+- `/api/v1/health` endpoint used by the platform's health checks.
+- Error tracking: **Sentry** free tier (optional).
+- Uptime check: UptimeRobot (optional).
+
+## 6. Release process
+1. All tests pass locally.
+2. Merge to `main`, tag version.
+3. Platform auto-deploys; run `alembic upgrade head` on release.
+4. Smoke test the live app (login, upload, chat).

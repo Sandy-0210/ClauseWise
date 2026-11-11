@@ -1,0 +1,58 @@
+# ClauseWise — Task Tracker
+
+Statuses: `Not Started` · `In Progress` · `Testing` · `Completed` · `Blocked`
+A task is marked **Completed** only after verification.
+
+## Phase 0 — Project Planning
+| # | Task | Status |
+|---|---|---|
+| 0.1 | Inspect project directory and environment | Completed |
+| 0.2 | Requirements document (functional + non-functional) | Completed |
+| 0.3 | System, frontend, backend architecture | Completed |
+| 0.4 | Database ER diagram and schema | Completed |
+| 0.5 | API endpoint plan | Completed |
+| 0.6 | RAG architecture | Completed |
+| 0.7 | Folder structure | Completed |
+| 0.8 | Roadmap, testing strategy, deployment strategy, challenges | Completed |
+| 0.9 | README, TASKS, CHANGELOG, .gitignore, Git init | Completed |
+| 0.10 | **Your review and approval of Phase 0** | In Progress |
+
+## Phase 1 — Frontend
+| # | Task | Status |
+|---|---|---|
+| 1.1 | Vite + React + TS + Tailwind setup | Not Started |
+| 1.2 | Design system & theme (light/dark) | Not Started |
+| 1.3 | App layout (sidebar, topbar, mobile) | Not Started |
+| 1.4 | Login page | Not Started |
+| 1.5 | Registration page | Not Started |
+| 1.6 | Dashboard | Not Started |
+| 1.7 | All Contracts | Not Started |
+| 1.8 | Contract Details | Not Started |
+| 1.9 | Document Upload | Not Started |
+| 1.10 | Document Management | Not Started |
+| 1.11 | AI Assistant (mock) | Not Started |
+| 1.12 | Risk Analysis | Not Started |
+| 1.13 | Reminders | Not Started |
+| 1.14 | Reports | Not Started |
+| 1.15 | Settings | Not Started |
+| 1.16 | 404 + responsive polish + frontend approval | Not Started |
+
+## Phases 2–10
+| Phase | Status |
+|---|---|
+| 2 — MySQL Database | Not Started |
+| 3 — FastAPI Backend | Not Started |
+| 4 — Document Processing | Not Started |
+| 5 — RAG | Not Started |
+| 6 — Advanced AI | Not Started |
+| 7 — Integration | Not Started |
+| 8 — Testing | Not Started |
+| 9 — Deployment | Not Started |
+| 10 — Documentation | Not Started |
+
+## Open Decisions (for you)
+| # | Decision | Default if you don't choose |
+|---|---|---|
+| D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
+| D2 | Backend Python version | Python 3.12 venv (3.14 may lack ML wheels) |
+| D3 | GitHub repository | Create a private repo when you're ready to push |

@@ -1,0 +1,164 @@
+# ClauseWise — API Endpoint Plan
+
+| Version | Status | Last updated |
+|---|---|---|
+| 0.1 | Phase 0 plan — implemented in Phases 3–7 | 2026-11-11 |
+
+---
+
+## 1. Conventions
+
+- **Base URL:** `http://localhost:8000/api/v1` (development).
+- **Format:** JSON request/response (`multipart/form-data` for file uploads).
+- **Auth:** `Authorization: Bearer <access_token>` on every endpoint except register/login/refresh/health.
+- **Versioning:** `/api/v1` prefix so a future `/api/v2` doesn't break old clients.
+- **Pagination:** `?page=1&page_size=20` → response `{ "items": [...], "total": 57, "page": 1, "page_size": 20 }`.
+- **Interactive docs:** FastAPI auto-generates Swagger UI at `/docs` and ReDoc at `/redoc`.
+- **Ownership rule:** any `{id}` belonging to another user returns **404** (not 403) — so attackers cannot even learn that the ID exists.
+
+### Error format
+```json
+{ "error": { "code": "CONTRACT_NOT_FOUND", "message": "Contract not found.", "details": null } }
+```
+
+| Status | Meaning in ClauseWise |
+|---|---|
+| 200 / 201 | OK / created |
+| 202 | Accepted — document processing started in background |
+| 204 | Deleted, no body |
+| 400 | Bad request (e.g. not a PDF) |
+| 401 | Missing/invalid/expired token |
+| 404 | Not found (or not yours) |
+| 409 | Conflict (email already registered, duplicate file) |
+| 413 | File too large |
+| 422 | Validation error (Pydantic) |
+| 429 | Too many requests (rate limit) |
+| 500 | Server error (logged with request ID) |
+
+## 2. Endpoints
+
+### 2.1 Health
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | Liveness + DB/Chroma connectivity |
+
+### 2.2 Auth — `/auth`
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/auth/register` | `{full_name, email, password}` | `201 {user}` |
+| POST | `/auth/login` | `{email, password}` | `{access_token, refresh_token, token_type, user}` |
+| POST | `/auth/refresh` | `{refresh_token}` | new `{access_token, refresh_token}` |
+| POST | `/auth/logout` | `{refresh_token}` | `204` |
+| GET | `/auth/me` | — | `{user}` |
+
+### 2.3 Users — `/users`
+| Method | Path | Description |
+|---|---|---|
+| PATCH | `/users/me` | Update name, organization, theme |
+| POST | `/users/me/change-password` | `{current_password, new_password}` |
+| DELETE | `/users/me` | Delete account and all data |
+
+### 2.4 Contracts — `/contracts`
+| Method | Path | Description |
+|---|---|---|
+| GET | `/contracts` | List. Query: `search, contract_type, status, risk_level, sort_by, order, page, page_size` |
+| POST | `/contracts` | Create empty contract `{title, contract_type, counterparty}` |
+| GET | `/contracts/{id}` | Full details (metadata, summary, key dates, counts) |
+| PATCH | `/contracts/{id}` | Update metadata / correct extracted values |
+| DELETE | `/contracts/{id}` | Delete contract + documents + vectors |
+| POST | `/contracts/{id}/favorite` | Toggle favourite |
+| POST | `/contracts/{id}/reanalyze` | Re-run AI analysis |
+| GET | `/contracts/{id}/timeline` | Key dates and events |
+| POST | `/contracts/compare` | `{contract_a_id, contract_b_id}` → comparison table |
+| GET | `/contracts/search/semantic` | `?q=contracts with auto renewal` — NL search |
+
+### 2.5 Documents — `/documents`
+| Method | Path | Description |
+|---|---|---|
+| POST | `/documents/upload` | multipart: `file`, `contract_id?`, `title?`, `contract_type?` → `202 {document_id, contract_id}` |
+| GET | `/documents` | List all documents (filters: status, contract_id) |
+| GET | `/documents/{id}` | Metadata |
+| GET | `/documents/{id}/status` | `{status, stage, progress, error_message}` — polled by UI |
+| GET | `/documents/{id}/file` | Stream the original PDF (owner only) |
+| GET | `/documents/{id}/pages/{n}` | Extracted text of a page |
+| POST | `/documents/{id}/reprocess` | Retry failed processing |
+| DELETE | `/documents/{id}` | Delete file + DB rows + vectors |
+
+### 2.6 Clauses — `/contracts/{id}/clauses`
+| Method | Path | Description |
+|---|---|---|
+| GET | `/contracts/{id}/clauses` | List (filter `clause_type`) |
+| GET | `/clauses/{clause_id}` | One clause |
+| PATCH | `/clauses/{clause_id}` | Edit type/title/plain-English text |
+| POST | `/clauses/{clause_id}/explain` | Re-generate a simpler explanation |
+
+### 2.7 Extracted entities & payments
+| Method | Path | Description |
+|---|---|---|
+| GET | `/contracts/{id}/entities` | Parties, dates, amounts… |
+| PATCH | `/entities/{entity_id}` | Correct / verify a value |
+| GET | `/contracts/{id}/payments` | Payment obligations |
+
+### 2.8 Risk — `/risks`
+| Method | Path | Description |
+|---|---|---|
+| GET | `/contracts/{id}/risks` | Risks for one contract (+ overall score) |
+| GET | `/risks` | All risks across portfolio (filters: severity, category, review_status) |
+| GET | `/risks/summary` | Counts by severity/category, top risky contracts — for charts |
+| PATCH | `/risks/{risk_id}` | Update `review_status` |
+
+### 2.9 Reminders — `/reminders`
+| Method | Path | Description |
+|---|---|---|
+| GET | `/reminders` | Filters: `status, from_date, to_date, contract_id, type` |
+| POST | `/reminders` | Create manual reminder |
+| PATCH | `/reminders/{id}` | Edit / snooze |
+| POST | `/reminders/{id}/complete` | Mark complete |
+| DELETE | `/reminders/{id}` | Delete |
+| GET | `/reminders/upcoming` | Next N days (dashboard widget) |
+
+### 2.10 Chat (RAG) — `/chat`
+| Method | Path | Description |
+|---|---|---|
+| GET | `/chat/sessions` | List my sessions |
+| POST | `/chat/sessions` | `{title?, scope, contract_ids[]}` |
+| GET | `/chat/sessions/{id}` | Session + messages + sources |
+| PATCH | `/chat/sessions/{id}` | Rename / change scope |
+| DELETE | `/chat/sessions/{id}` | Delete |
+| POST | `/chat/sessions/{id}/messages` | `{content}` → `{user_message, assistant_message{content, sources[], grounded}}` |
+| POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events (stretch goal) |
+
+### 2.11 Dashboard — `/dashboard`
+| Method | Path | Description |
+|---|---|---|
+| GET | `/dashboard/stats` | KPIs: total, active, expiring_30d, high_risk, total_value |
+| GET | `/dashboard/charts` | by_type, risk_distribution, uploads_by_month, expiry_timeline |
+| GET | `/dashboard/activity` | Recent activity feed |
+
+### 2.12 Reports — `/reports`
+| Method | Path | Description |
+|---|---|---|
+| POST | `/reports` | `{contract_id, report_type}` → generate |
+| GET | `/reports` | List generated reports |
+| GET | `/reports/{id}` | Report JSON |
+| GET | `/reports/{id}/download` | PDF download |
+| DELETE | `/reports/{id}` | Delete |
+
+## 3. Example: upload a contract
+
+```http
+POST /api/v1/documents/upload
+Authorization: Bearer eyJhbGciOi...
+Content-Type: multipart/form-data
+
+file=@rental_agreement.pdf
+title=Flat 302 Rental Agreement
+contract_type=rental
+```
+```json
+202 Accepted
+{ "document_id": 55, "contract_id": 42, "status": "uploaded" }
+```
+
+## 4. Status
+Plan only. Endpoints are implemented in Phase 3 and documented here with real request/response examples as they are built. A Postman collection will live in `postman/`.

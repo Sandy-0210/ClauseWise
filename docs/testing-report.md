@@ -1,0 +1,73 @@
+# ClauseWise — Testing Strategy & Report
+
+| Version | Status | Last updated |
+|---|---|---|
+| 0.1 | Strategy defined; **no tests executed yet** | 2026-11-11 |
+
+> Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
+
+---
+
+## 1. Testing Strategy
+
+### 1.1 The testing pyramid
+```
+          /\        E2E (few, slow)        Playwright: full user journeys
+         /  \
+        /----\      Integration            API + real MySQL test DB + Chroma
+       /      \
+      /--------\    Unit (many, fast)      services, chunker, parsers, components
+```
+Many fast unit tests, fewer integration tests, a handful of end-to-end tests.
+
+### 1.2 Test types and tools
+
+| Type | What we test | Tool | Phase |
+|---|---|---|---|
+| **Frontend unit/component** | Components render, filters work, forms validate | **Vitest** + React Testing Library | 1, 8 |
+| **Frontend build checks** | Type errors, lint | `tsc --noEmit`, ESLint, `npm run build` | 1+ |
+| **Manual UI testing** | Each page in browser, light/dark, mobile widths | Browser + checklist | 1 |
+| **Backend unit** | Password hashing, JWT, chunker, text cleaner, date normaliser, risk scoring | **Pytest** | 3–6 |
+| **Database** | Migrations, constraints, cascades, indexes | Pytest + test MySQL DB | 2 |
+| **API / integration** | Each endpoint: success, validation errors, auth errors | Pytest + FastAPI `TestClient`/`httpx`; **Postman** collection | 3 |
+| **Document processing** | Text PDF, scanned PDF, corrupted file, encrypted PDF, 0-page file | Pytest with fixture PDFs | 4 |
+| **RAG evaluation** | Retrieval hit-rate@k, MRR, faithfulness, refusal accuracy | Custom eval script + Q&A set | 5–6 |
+| **LLM mocking** | Tests must not call paid APIs | Fake `LLMProvider` returning fixed JSON | 3–6 |
+| **Security** | Cross-user access (IDOR), SQL injection, file upload abuse, JWT tampering, rate limit, secrets not in Git | Pytest + manual + `pip-audit` / `npm audit` | 8 |
+| **End-to-end** | Register → upload → view analysis → ask question → reminder | **Playwright** | 8 |
+| **Performance (light)** | Processing time for 20-page PDF; API p95 latency | timing logs | 8 |
+
+### 1.3 Key test cases (examples)
+
+| ID | Case | Expected |
+|---|---|---|
+| T-AUTH-01 | Register with existing email | 409 |
+| T-AUTH-02 | Call `/contracts` with expired token | 401 |
+| T-SEC-01 | User B requests User A's contract by ID | 404 |
+| T-SEC-02 | User B asks chat question; retrieval returns only B's chunks | No A chunks in sources |
+| T-DOC-01 | Upload `.exe` renamed to `.pdf` | 400 (magic-byte check) |
+| T-DOC-02 | Upload 25 MB PDF | 413 |
+| T-DOC-03 | Scanned PDF | OCR used; text extracted; `is_scanned = true` |
+| T-RAG-01 | "What is the monthly rent?" on sample rental agreement | Correct amount, cites correct page |
+| T-RAG-02 | "What is the CEO's salary?" on rental agreement | "Documents do not specify this" |
+| T-DB-01 | Delete contract | Documents, clauses, risks, chunks, vectors removed |
+
+### 1.4 Test data
+- Public-domain / self-written sample contracts (NDA, rental, employment, service agreement), one scanned version, one corrupted file — stored in `backend/tests/fixtures/`.
+- No real personal contracts in the repository.
+
+### 1.5 Commands (will exist once code is written)
+```bash
+# frontend
+cd frontend && npm run lint && npm run test && npm run build
+# backend
+cd backend && source .venv/bin/activate && pytest -v --cov=app
+# RAG evaluation
+python -m tests.rag_eval.run
+```
+
+## 2. Test Execution Log
+
+| Date | Phase | Command | Result | Notes |
+|---|---|---|---|---|
+| — | — | — | — | No application code yet (Phase 0) |

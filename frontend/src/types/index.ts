@@ -160,3 +160,44 @@ export interface ContractDetails {
   documents: ContractDocument[]
   reminders: Reminder[]
 }
+
+// ---------- AI Assistant (chat_sessions, chat_messages, chat_message_sources) ----------
+
+/** One citation behind an answer: which document and page the evidence came from. */
+export interface ChatSource {
+  /** The number shown in the answer, e.g. [1]. */
+  index: number
+  contractId: number
+  contractTitle: string
+  documentId: number | null
+  fileName: string
+  pageNumber: number
+  /** The exact passage that was used (shown so the user can check it). */
+  snippet: string
+  /** Retrieval relevance 0–1 (cosine similarity in Phase 5; a keyword score for now). */
+  score: number
+}
+
+export interface ChatMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  sources: ChatSource[]
+  /** false = the assistant found no supporting evidence and said so. */
+  grounded: boolean
+  /** The user pressed Stop before the answer finished. */
+  stopped?: boolean
+  feedback?: 'up' | 'down' | null
+  createdAt: string
+}
+
+export interface ChatSession {
+  id: number
+  title: string
+  /** 'all' = every contract you own; 'selected' = only contractIds. */
+  scope: 'all' | 'selected'
+  contractIds: number[]
+  messages: ChatMessage[]
+  createdAt: string
+  updatedAt: string
+}

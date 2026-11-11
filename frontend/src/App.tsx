@@ -17,6 +17,7 @@ const ContractsPage = lazy(pageLoaders['/contracts'])
 const ContractDetailsPage = lazy(pageLoaders['/contracts/:id'])
 const UploadPage = lazy(pageLoaders['/upload'])
 const DocumentsPage = lazy(pageLoaders['/documents'])
+const AssistantPage = lazy(pageLoaders['/assistant'])
 const UiKitPage = lazy(pageLoaders['/ui-kit'])
 
 /** Temporary auth placeholder — replaced by the real Login/Registration pages next. */
@@ -38,8 +39,18 @@ const builtPages: Record<string, ReactNode> = {
   '/contracts': <ContractsPage />,
   '/upload': <UploadPage />,
   '/documents': <DocumentsPage />,
+  '/assistant': <AssistantPage />,
 }
 
+
+/**
+ * Some pages need a URL parameter on the same route.
+ * `:sessionId?` is OPTIONAL, so /assistant and /assistant/3 are ONE route → React keeps the same
+ * AssistantPage mounted when the URL changes. (Two separate routes once unmounted the page mid-answer.)
+ */
+const routePathOverrides: Record<string, string> = {
+  '/assistant': 'assistant/:sessionId?',
+}
 
 /**
  * Route table.
@@ -61,7 +72,7 @@ const router = createBrowserRouter([
         children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       ...allNavItems.map((item) => ({
-        path: item.path.slice(1),
+        path: routePathOverrides[item.path] ?? item.path.slice(1),
         element: builtPages[item.path] ?? <ComingSoonPage item={item} />,
       })),
       // `:id` is a URL parameter: /contracts/101 matches with id = "101".

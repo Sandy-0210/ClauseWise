@@ -21,3 +21,11 @@ createRoot(document.getElementById('root')!).render(
     </ThemeProvider>
   </StrictMode>,
 )
+
+// Development only: expose the RAG evaluation in the browser console as runRagEval().
+// The dynamic import keeps it out of the production bundle entirely.
+if (import.meta.env.DEV) {
+  void import('./services/ragEval').then((m) => {
+    ;(window as unknown as { runRagEval: typeof m.runRagEval }).runRagEval = m.runRagEval
+  })
+}

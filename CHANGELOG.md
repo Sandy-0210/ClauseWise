@@ -12,6 +12,21 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — AI Assistant page (mock RAG)
+- `/assistant` and `/assistant/:sessionId`: chat history (new, rename, delete), a scope picker (all contracts or selected ones), suggested questions based on contract type, and a composer (Enter to send, Shift+Enter for a new line, auto-grow, 1,000-character limit).
+- Answers stream word by word with Stop (keeps the partial answer, marked as stopped). Inline `[n]` citations highlight their source card, and source cards open the extracted text at the cited page. Copy and thumbs up / down on each answer.
+- Mock RAG (`services/mockRag.ts`): retrieval limited to the scope, a relevance threshold plus a question-coverage gate, a refusal when evidence is missing, summary and risk intents, and multi-contract answers.
+- RAG evaluation set (`services/ragEval.ts`, 24 cases) available as `runRagEval()` in the dev console; 24/24 pass.
+- Deep links: "Ask AI" buttons (`?contract=…&q=…`) start a scoped chat and ask automatically.
+- Safe rendering: bold, bullets and citations are built as React elements, so no HTML is injected.
+
+### Fixed
+- The page was remounted when `/assistant` became `/assistant/3` (two routes, and a layout keyed by URL), which lost the answer mid-stream. Now one optional-parameter route, with the layout keyed by route id.
+- The message box measured itself before layout and stayed 160 px tall; it now re-measures when its width changes.
+- "CEO's salary" answered with an employee's salary; fixed with a coverage gate. Generic question words ("explain", "clause", "means") no longer cause false refusals.
+- Source cards overflowed on phones (grid without `grid-cols-1`).
+- A Stop pressed before any text arrived no longer saves an empty answer.
+
 ### Changed — Performance: code splitting
 - Pages are lazy-loaded (`React.lazy` + `Suspense`), one chunk per page. First load drops from 1,070 kB to 539 kB (323 → 173 kB gzipped); Recharts (≈390 kB) loads only with the Dashboard.
 - Sidebar links preload their page on hover or keyboard focus.

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation, useMatches } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { allNavItems } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
@@ -25,6 +25,8 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  // Id of the deepest matched ROUTE (e.g. the assistant route), not the full URL.
+  const routeId = useMatches().at(-1)?.id ?? location.pathname
 
   // Browser tab title follows the current page, e.g. "Risk Analysis · ClauseWise".
   // Only exact matches: detail pages like /contracts/101 set their own title (the contract's name).
@@ -68,9 +70,11 @@ export function AppLayout() {
       <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       <div className={cn('flex min-h-dvh flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[72px]' : 'lg:pl-64')}>
         <Topbar onOpenMobileNav={() => setMobileOpen(true)} />
-        {/* key={pathname} replays the fade-in animation on every page change. */}
+        {/* A new key replays the fade-in — and REMOUNTS the page. Keying on the matched route (not the URL)
+            means /contracts → /contracts/101 animates, but /assistant → /assistant/3 keeps the same
+            AssistantPage alive. (Keying on the URL once destroyed the chat mid-answer.) */}
         <motion.main
-          key={location.pathname}
+          key={routeId}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}

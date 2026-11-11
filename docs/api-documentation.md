@@ -129,7 +129,8 @@
 | PATCH | `/chat/sessions/{id}` | Rename / change scope |
 | DELETE | `/chat/sessions/{id}` | Delete |
 | POST | `/chat/sessions/{id}/messages` | `{content}` → `{user_message, assistant_message{content, sources[], grounded}}` |
-| POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events (stretch goal) |
+| POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events: events `retrieved {source_count}` → many `token {text}` → `done {message}`. Closing the connection (Stop) saves the partial answer with `stopped: true`, keeping only sources whose `[n]` marker made it into the text |
+| POST | `/chat/sessions/{id}/messages/{msg_id}/feedback` | `{feedback: up\|down\|null}` — answer quality signal for RAG evaluation |
 
 ### 2.11 Dashboard — `/dashboard`
 | Method | Path | Description |

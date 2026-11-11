@@ -1,9 +1,12 @@
+import type { ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router-dom'
+import { FileText } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Logo } from '@/components/layout/Logo'
 import { Button } from '@/components/ui'
-import { allNavItems } from '@/lib/navigation'
+import { allNavItems, type NavItem } from '@/lib/navigation'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
+import { DashboardPage } from '@/pages/DashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { UiKitPage } from '@/pages/UiKitPage'
 
@@ -20,6 +23,18 @@ function AuthPlaceholder({ title }: { title: string }) {
   )
 }
 
+/** Pages that are built. Any nav item not listed here still shows the "being built" placeholder. */
+const builtPages: Record<string, ReactNode> = {
+  '/dashboard': <DashboardPage />,
+}
+
+const contractDetailsPlaceholder: NavItem = {
+  label: 'Contract Details',
+  path: '/contracts/:id',
+  icon: FileText,
+  description: 'Summary, clauses, risks, and key dates for one contract.',
+}
+
 /**
  * Route table.
  * - Public routes (login/register) render without the sidebar.
@@ -34,7 +49,12 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
-      ...allNavItems.map((item) => ({ path: item.path.slice(1), element: <ComingSoonPage item={item} /> })),
+      ...allNavItems.map((item) => ({
+        path: item.path.slice(1),
+        element: builtPages[item.path] ?? <ComingSoonPage item={item} />,
+      })),
+      // `:id` is a URL parameter: /contracts/101 matches with id = "101".
+      { path: 'contracts/:id', element: <ComingSoonPage item={contractDetailsPlaceholder} /> },
       { path: 'ui-kit', element: <UiKitPage /> },
     ],
   },

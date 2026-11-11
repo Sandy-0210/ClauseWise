@@ -46,6 +46,18 @@
   --orange-soft: #fef6ee;
   --orange-soft-fg: #b93815;
 
+  /* Chart colours for risk levels (ordered low -> critical). Validated with the dataviz
+   * palette checker: colour-blind-safe neighbours in BOTH themes. `-ink` is the text colour
+   * that is readable when printed ON that colour (white or near-black, picked by contrast). */
+  --risk-low: #0fa05c;
+  --risk-low-ink: #101828;
+  --risk-medium: #e2a520;
+  --risk-medium-ink: #101828;
+  --risk-high: #d95800;
+  --risk-high-ink: #101828;
+  --risk-critical: #a8112d;
+  --risk-critical-ink: #ffffff;
+
   --shadow-color: 16 24 40;
 }
 
@@ -75,6 +87,15 @@
   --info-soft-fg: #84caff;
   --orange-soft: rgb(239 104 32 / 0.15);
   --orange-soft-fg: #f7b27a;
+
+  --risk-low: #008555;
+  --risk-low-ink: #ffffff;
+  --risk-medium: #a88d10;
+  --risk-medium-ink: #101828;
+  --risk-high: #af4a00;
+  --risk-high-ink: #ffffff;
+  --risk-critical: #ea5074;
+  --risk-critical-ink: #101828;
 
   --shadow-color: 0 0 0;
   color-scheme: dark;
@@ -114,6 +135,11 @@
   --color-orange: var(--orange);
   --color-orange-soft: var(--orange-soft);
   --color-orange-soft-fg: var(--orange-soft-fg);
+
+  --color-risk-low: var(--risk-low);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-high: var(--risk-high);
+  --color-risk-critical: var(--risk-critical);
 
   --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 1px 3px rgb(var(--shadow-color) / 0.06);
   --shadow-pop: 0 12px 32px -8px rgb(var(--shadow-color) / 0.18), 0 4px 8px -4px rgb(var(--shadow-color) / 0.08);

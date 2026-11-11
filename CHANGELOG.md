@@ -12,6 +12,15 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Dashboard page
+- `/dashboard`: greeting, an attention banner (overdue / due this week / critical risk), and 4 KPI cards that link to filtered pages.
+- Charts: upcoming expiries per month (Recharts, with hover tooltip listing the contracts), risk overview as a segmented bar with legend counts, and contracts by type as ranked bars.
+- Upcoming deadlines list with "Mark done" (animated removal + toast), a "Needs attention" table of the highest risk scores (stacked list on phones), and a recent-activity timeline.
+- Loading skeleton and error state with retry.
+- Mock data layer: `mocks/contracts|reminders|activity.ts` (dates relative to today), `services/dashboard.ts`, `hooks/useDashboard.ts`, `lib/format.ts` (INR lakh/crore, relative dates).
+- Colour-blind-safe chart risk tokens (`--risk-*`) for light and dark themes.
+- `/contracts/:id` placeholder route so dashboard links work before Contract Details exists.
+
 ### Fixed
 - Mobile navigation drawer now closes with Escape, locks background scrolling while open, and closes automatically when the window widens to desktop size.
 

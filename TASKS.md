@@ -39,7 +39,7 @@ A task is marked **Completed** only after verification.
 
 ## Notes
 - 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
-- Production bundle is ~934 KB (one chunk) after adding Recharts. We'll add route-based code splitting (`React.lazy`) once the real pages exist.
+- Code splitting done (2026-11-11): main bundle 1,070 kB → 539 kB (323 → 173 kB gzipped); pages load on demand. Optional later win: framer-motion `LazyMotion` (≈30 kB gzipped).
 - Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.
 - Seed contract "Vendor Agreement — PrintHaus" is permanently "processing" (no job behind it), so the Documents page keeps polling every 2 s while it is listed. Harmless with mock data; real jobs always finish or fail.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.

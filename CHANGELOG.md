@@ -12,6 +12,13 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Changed — Performance: code splitting
+- Pages are lazy-loaded (`React.lazy` + `Suspense`), one chunk per page. First load drops from 1,070 kB to 539 kB (323 → 173 kB gzipped); Recharts (≈390 kB) loads only with the Dashboard.
+- Sidebar links preload their page on hover or keyboard focus.
+- New `PageFallback` (skeleton + top loading bar) and `RouteError` (crash / failed chunk → Reload or Go to dashboard, shown inside the app shell; technical details only in development).
+- `chunkSizeWarningLimit` set to 600 kB, just above the framework baseline, so a heavy library leaking into the main bundle still warns.
+- `.claude/launch.json`: `frontend-prod` runs the production build (`vite preview` on port 4173).
+
 ### Added — Document Management page
 - `/documents`: every uploaded file across all contracts, with stats (documents, pages read / OCR, storage used against a 1 GB meter, items needing attention).
 - Status tabs (All / Processed / Processing / Failed) with counts, debounced search over file and contract names, sorting, pagination — all in the URL.

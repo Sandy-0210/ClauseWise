@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { allNavItems } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
+import { PageFallback } from './PageFallback'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -75,7 +76,10 @@ export function AppLayout() {
           transition={{ duration: 0.2, ease: 'easeOut' }}
           className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
-          <Outlet />
+          {/* Suspense: while a lazily-loaded page downloads, show the fallback — sidebar and top bar stay put. */}
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
         </motion.main>
       </div>
     </div>

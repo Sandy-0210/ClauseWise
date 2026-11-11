@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronsLeft, ChevronsRight, Info, X } from 'lucide-react'
 import { navGroups } from '@/lib/navigation'
+import { preloadPage } from '@/lib/pageLoaders'
 import { cn } from '@/lib/utils'
 import { Logo } from './Logo'
 
@@ -28,6 +29,9 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                 <NavLink
                   to={item.path}
                   onClick={onNavigate}
+                  // Start downloading the page's code as soon as the user shows intent.
+                  onMouseEnter={() => preloadPage(item.path)}
+                  onFocus={() => preloadPage(item.path)}
                   title={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
                     cn(

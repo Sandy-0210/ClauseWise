@@ -168,3 +168,9 @@
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
+
+/* Indeterminate loading bar used by PageFallback (slides left → right forever). */
+@keyframes page-load {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

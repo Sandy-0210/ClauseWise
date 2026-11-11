@@ -1,17 +1,23 @@
-import type { ReactNode } from 'react'
+import { lazy, type ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Logo } from '@/components/layout/Logo'
+import { RouteError } from '@/components/layout/RouteError'
 import { Button } from '@/components/ui'
 import { allNavItems } from '@/lib/navigation'
+import { pageLoaders } from '@/lib/pageLoaders'
+// Small, always-needed screens stay in the main bundle.
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
-import { ContractDetailsPage } from '@/pages/ContractDetailsPage'
-import { ContractsPage } from '@/pages/ContractsPage'
-import { DashboardPage } from '@/pages/DashboardPage'
-import { DocumentsPage } from '@/pages/DocumentsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { UiKitPage } from '@/pages/UiKitPage'
-import { UploadPage } from '@/pages/UploadPage'
+
+// Every real page is code-split: React.lazy renders it once its chunk has downloaded.
+// While downloading, the nearest <Suspense> (in AppLayout) shows <PageFallback />.
+const DashboardPage = lazy(pageLoaders['/dashboard'])
+const ContractsPage = lazy(pageLoaders['/contracts'])
+const ContractDetailsPage = lazy(pageLoaders['/contracts/:id'])
+const UploadPage = lazy(pageLoaders['/upload'])
+const DocumentsPage = lazy(pageLoaders['/documents'])
+const UiKitPage = lazy(pageLoaders['/ui-kit'])
 
 /** Temporary auth placeholder — replaced by the real Login/Registration pages next. */
 function AuthPlaceholder({ title }: { title: string }) {
@@ -39,7 +45,7 @@ const builtPages: Record<string, ReactNode> = {
  * Route table.
  * - Public routes (login/register) render without the sidebar.
  * - Everything under AppLayout gets sidebar + top bar.
- * In this foundation step every app page is a placeholder generated from the navigation config.
+ * Pages not built yet show a placeholder generated from the navigation config.
  */
 const router = createBrowserRouter([
   { path: '/login', element: <AuthPlaceholder title="Login" /> },
@@ -48,6 +54,11 @@ const router = createBrowserRouter([
     path: '/',
     element: <AppLayout />,
     children: [
+      {
+        // A "pathless layout route": it adds no URL segment, only an error boundary, so a crash
+        // or failed chunk shows RouteError INSIDE the app shell (sidebar and top bar stay usable).
+        errorElement: <RouteError />,
+        children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       ...allNavItems.map((item) => ({
         path: item.path.slice(1),
@@ -56,6 +67,8 @@ const router = createBrowserRouter([
       // `:id` is a URL parameter: /contracts/101 matches with id = "101".
       { path: 'contracts/:id', element: <ContractDetailsPage /> },
       { path: 'ui-kit', element: <UiKitPage /> },
+        ],
+      },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

@@ -1,0 +1,29 @@
+/**
+ * Code splitting — one loader per page.
+ *
+ * `import('…')` (with parentheses) is a *dynamic* import. Vite sees it at build time and puts that
+ * page — plus anything only it uses, like Recharts for the Dashboard — into its own file ("chunk").
+ * The browser downloads a chunk the first time the page is visited, instead of downloading every
+ * page up front.
+ *
+ * The same functions are used for:
+ *   1. React.lazy(...) in App.tsx — load when the route renders, and
+ *   2. preloadPage(...) — load early when the user hovers a sidebar link, so the click feels instant.
+ * Calling import() twice is fine: the browser caches the module after the first call.
+ */
+export const pageLoaders = {
+  '/dashboard': () => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+  '/contracts': () => import('@/pages/ContractsPage').then((m) => ({ default: m.ContractsPage })),
+  '/contracts/:id': () => import('@/pages/ContractDetailsPage').then((m) => ({ default: m.ContractDetailsPage })),
+  '/upload': () => import('@/pages/UploadPage').then((m) => ({ default: m.UploadPage })),
+  '/documents': () => import('@/pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
+  '/ui-kit': () => import('@/pages/UiKitPage').then((m) => ({ default: m.UiKitPage })),
+} as const
+
+export type PagePath = keyof typeof pageLoaders
+
+/** Start downloading a page's code without showing it (no-op for pages that aren't split). */
+export function preloadPage(path: string) {
+  const load = pageLoaders[path as PagePath]
+  if (load) void load().catch(() => {}) // a failed preload is harmless; the real navigation will retry
+}

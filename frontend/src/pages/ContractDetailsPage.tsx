@@ -134,6 +134,7 @@ export function ContractDetailsPage() {
   const data: ContractDetails = state.data
   const c = data.contract
   const processing = c.status === 'processing'
+  const failed = c.status === 'draft'
   const firstDoc = data.documents[0]
 
   // ---------- actions ----------
@@ -222,9 +223,22 @@ export function ContractDetailsPage() {
         </div>
       )}
 
-      {processing ? (
+      {processing || failed ? (
         <div className="space-y-4">
-          <ProcessingCard />
+          {processing ? (
+            <ProcessingCard />
+          ) : (
+            <Card className="flex flex-col gap-3 border-danger/30 p-6 sm:flex-row sm:items-center">
+              <AlertTriangle className="size-5 shrink-0 text-danger" aria-hidden />
+              <div className="flex-1">
+                <h2 className="font-semibold">We couldn't analyse this document</h2>
+                <p className="text-sm text-fg-muted">The PDF may be damaged. Export it again from the original app and upload the new file.</p>
+              </div>
+              <Link to={`/upload?contract=${c.id}`}>
+                <Button variant="outline">Upload again</Button>
+              </Link>
+            </Card>
+          )}
           <DocumentsTab data={data} onPreview={(docId) => setPreview({ docId, page: 1 })} />
         </div>
       ) : (

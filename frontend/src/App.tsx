@@ -10,6 +10,7 @@ import { ContractsPage } from '@/pages/ContractsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { UiKitPage } from '@/pages/UiKitPage'
+import { UploadPage } from '@/pages/UploadPage'
 
 /** Temporary auth placeholder — replaced by the real Login/Registration pages next. */
 function AuthPlaceholder({ title }: { title: string }) {
@@ -28,6 +29,7 @@ function AuthPlaceholder({ title }: { title: string }) {
 const builtPages: Record<string, ReactNode> = {
   '/dashboard': <DashboardPage />,
   '/contracts': <ContractsPage />,
+  '/upload': <UploadPage />,
 }
 
 

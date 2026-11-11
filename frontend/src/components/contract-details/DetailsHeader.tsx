@@ -17,7 +17,7 @@ interface Props {
 }
 
 export function DetailsHeader({ contract: c, onToggleFavorite, onEdit, onAddReminder, onArchive, onRestore, onDelete }: Props) {
-  const processing = c.status === 'processing'
+  const processing = c.status === 'processing' || c.status === 'draft' // no AI results to ask about or report on
   const menu: MenuItem[] = [
     { label: 'Edit details', icon: <Pencil />, onSelect: onEdit, disabled: processing },
     { label: 'Add reminder', icon: <BellPlus />, onSelect: onAddReminder },

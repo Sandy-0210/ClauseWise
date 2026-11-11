@@ -1,6 +1,7 @@
 import { db } from '@/mocks/db'
 import { contractTypeLabels, daysUntil } from '@/lib/format'
 import type { Contract, ContractStatus, ContractType, RiskLevel } from '@/types'
+import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 
 /**
@@ -69,6 +70,7 @@ export async function listContracts(query: ContractQuery = {}): Promise<Contract
     pageSize = 10,
   } = query
   await mockDelay(400)
+  advanceJobs() // finish any background processing that is due (simulates the server worker)
 
   const q = search.trim().toLowerCase()
   // Step 1: every filter except status (so the tab counts stay meaningful).

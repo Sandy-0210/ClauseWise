@@ -1,4 +1,4 @@
-import type { Contract, ContractDetails, Reminder } from '@/types'
+import type { Contract, ContractDetails, ContractType, Reminder } from '@/types'
 import { mockContracts } from './contracts'
 import { mockReminders } from './reminders'
 
@@ -13,8 +13,37 @@ const favoriteIds = new Set([101, 102, 105])
 /** AI analysis per contract id (clauses, risks, entities, …), built on first use. */
 export type StoredAnalysis = Omit<ContractDetails, 'contract' | 'reminders'>
 
-export const db: { contracts: Contract[]; reminders: Reminder[]; analyses: Map<number, StoredAnalysis> } = {
+export type ProcessingStage = 'extracting' | 'chunking' | 'embedding' | 'analyzing' | 'completed' | 'failed'
+
+/** Mirrors the `processing_jobs` table: one background job per uploaded document. */
+export interface ProcessingJob {
+  documentId: number
+  contractId: number
+  /** Was this upload a new contract, or a new version of an existing one? */
+  isNewContract: boolean
+  fileName: string
+  fileSizeBytes: number
+  pageCount: number
+  isScanned: boolean
+  sha256: string
+  contractType: ContractType
+  startedAt: number
+  /** Simulated stage durations in ms (OCR makes extraction slower). */
+  durations: Record<'extracting' | 'chunking' | 'embedding' | 'analyzing', number>
+  /** Set when the job will fail (e.g. a damaged file). */
+  failAt: 'extracting' | null
+  failMessage: string | null
+  finished: boolean
+}
+
+export const db: {
+  contracts: Contract[]
+  reminders: Reminder[]
+  analyses: Map<number, StoredAnalysis>
+  jobs: ProcessingJob[]
+} = {
   contracts: mockContracts.map((c) => ({ ...c, isFavorite: favoriteIds.has(c.id) })),
   reminders: [...mockReminders],
   analyses: new Map(),
+  jobs: [],
 }

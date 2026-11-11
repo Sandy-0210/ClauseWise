@@ -78,10 +78,10 @@
 ### 2.5 Documents — `/documents`
 | Method | Path | Description |
 |---|---|---|
-| POST | `/documents/upload` | multipart: `file`, `contract_id?`, `title?`, `contract_type?` → `202 {document_id, contract_id}` |
+| POST | `/documents/upload` | multipart: `file`, `contract_id?` (new version of an existing contract), `title?`, `contract_type?`, `counterparty?` → `202 {document_id, contract_id}`. The server re-checks magic bytes, size ≤ 20 MB, encryption, and SHA-256 duplicates |
 | GET | `/documents` | List all documents (filters: status, contract_id) |
 | GET | `/documents/{id}` | Metadata |
-| GET | `/documents/{id}/status` | `{status, stage, progress, error_message}` — polled by UI |
+| GET | `/documents/{id}/status` | `{document_id, contract_id, stage (extracting\|chunking\|embedding\|analyzing\|completed\|failed), progress 0–100, error_message}`. The UI polls it every 1 s while a file is processing |
 | GET | `/documents/{id}/file` | Stream the original PDF (owner only) |
 | GET | `/documents/{id}/pages/{n}` | Extracted text of a page |
 | POST | `/documents/{id}/reprocess` | Retry failed processing |

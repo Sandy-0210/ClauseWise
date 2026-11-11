@@ -329,8 +329,10 @@ const fileName = (c: Contract) =>
 export function buildContractDetails(c: Contract): Omit<ContractDetails, 'reminders'> {
   const t = templates[c.contractType]
   const base = c.id * 100
+  // No AI results while processing, or when processing failed (status 'draft').
+  const noAnalysis = c.status === 'processing' || c.status === 'draft'
 
-  const clauses: Clause[] = c.status === 'processing' ? [] : t.clauses(c).map((s, i) => ({ ...s, id: base + i, confidence: s.confidence ?? [0.96, 0.91, 0.88, 0.93, 0.79, 0.85][i % 6]! }))
+  const clauses: Clause[] = noAnalysis ? [] : t.clauses(c).map((s, i) => ({ ...s, id: base + i, confidence: s.confidence ?? [0.96, 0.91, 0.88, 0.93, 0.79, 0.85][i % 6]! }))
 
   const risks: RiskAssessment[] = c.riskLevel
     ? t.risks(c).slice(0, c.openRisks).map((r, i) => ({
@@ -347,7 +349,7 @@ export function buildContractDetails(c: Contract): Omit<ContractDetails, 'remind
     : []
 
   const entities: ExtractedEntity[] =
-    c.status === 'processing'
+    noAnalysis
       ? []
       : [
           { id: base + 80, entityType: 'party', label: 'Party (you)', rawValue: 'Sharma Design Studio', normalizedValue: null, pageNumber: 1, confidence: 0.98, userVerified: true },
@@ -380,13 +382,13 @@ export function buildContractDetails(c: Contract): Omit<ContractDetails, 'remind
 
   return {
     contract: c,
-    executiveSummary: c.status === 'processing' ? '' : t.summary(c),
-    detailedSummary: c.status === 'processing' ? [] : t.detailed(c),
-    governingLaw: c.status === 'processing' ? null : t.governingLaw,
+    executiveSummary: noAnalysis ? '' : t.summary(c),
+    detailedSummary: noAnalysis ? [] : t.detailed(c),
+    governingLaw: noAnalysis ? null : t.governingLaw,
     entities,
     clauses,
     risks,
-    payments: c.status === 'processing' ? [] : t.payments(c).map((p, i) => ({ ...p, id: base + 90 + i })),
+    payments: noAnalysis ? [] : t.payments(c).map((p, i) => ({ ...p, id: base + 90 + i })),
     documents: [
       {
         id: base + 99,
@@ -394,7 +396,7 @@ export function buildContractDetails(c: Contract): Omit<ContractDetails, 'remind
         fileSizeBytes: 180_000 + pageCount * 92_000,
         pageCount,
         isScanned: c.contractType === 'rental',
-        status: c.status === 'processing' ? 'embedding' : 'completed',
+        status: c.status === 'processing' ? 'embedding' : c.status === 'draft' ? 'failed' : 'completed',
         uploadedAt: c.createdAt,
         pages,
       },

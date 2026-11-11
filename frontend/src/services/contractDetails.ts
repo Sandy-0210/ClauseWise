@@ -2,6 +2,7 @@ import { buildContractDetails } from '@/mocks/contractDetails'
 import { db, type StoredAnalysis } from '@/mocks/db'
 import type { Contract, ContractDetails, Reminder, RiskReviewStatus } from '@/types'
 import { statusFromDates } from './contracts'
+import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 
 /**
@@ -28,7 +29,8 @@ function findContract(id: number): Contract {
   return c
 }
 
-function analysisFor(c: Contract): StoredAnalysis {
+/** Get (or build on first use) the stored AI analysis for a contract. Exported for the upload pipeline. */
+export function analysisFor(c: Contract): StoredAnalysis {
   let a = db.analyses.get(c.id)
   if (!a) {
     const { contract: _ignored, ...rest } = buildContractDetails(c)
@@ -40,6 +42,7 @@ function analysisFor(c: Contract): StoredAnalysis {
 
 export async function getContractDetails(id: number): Promise<ContractDetails> {
   await mockDelay(500)
+  advanceJobs()
   const contract = findContract(id)
   return {
     contract: { ...contract },

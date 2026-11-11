@@ -2,6 +2,7 @@ import { mockActivity } from '@/mocks/activity'
 import { db } from '@/mocks/db'
 import { daysUntil, parseDate } from '@/lib/format'
 import type { Activity, Contract, ContractType, Reminder, RiskLevel } from '@/types'
+import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 
 /**
@@ -40,6 +41,7 @@ const RISK_ORDER: RiskLevel[] = ['critical', 'high', 'medium', 'low']
 
 export async function getDashboard(): Promise<DashboardData> {
   await mockDelay()
+  advanceJobs()
   const contracts = db.contracts.filter((c) => c.status !== 'archived')
   const live = contracts.filter((c) => c.status !== 'expired' && c.status !== 'terminated' && c.status !== 'archived')
   const titleById = new Map(contracts.map((c) => [c.id, c.title]))

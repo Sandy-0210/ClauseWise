@@ -111,7 +111,7 @@ export function ContractTable({ contracts, selected, onToggleSelect, onToggleSel
                       <span className="hidden text-xs text-fg-subtle tabular-nums xl:inline">{c.riskScore}</span>
                     </div>
                   ) : (
-                    <span className="text-xs text-fg-subtle">Analysing…</span>
+                    <span className="text-xs text-fg-subtle">{c.status === 'processing' ? 'Analysing…' : 'Not analysed'}</span>
                   )}
                 </td>
                 <td className="px-2 py-3 xl:px-3 text-right whitespace-nowrap tabular-nums">

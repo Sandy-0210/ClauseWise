@@ -12,6 +12,19 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Document Upload page
+- `/upload`: drag-and-drop or file picker, up to 10 PDFs at once.
+- Checks in the browser before upload (`lib/pdf.ts`): real file type from the `%PDF-` magic bytes, 20 MB limit, empty files, password-protected PDFs (`/Encrypt`), scanned-PDF detection (no `/Font` → OCR badge), page count, and a SHA-256 fingerprint for duplicate detection (in the list = blocked; uploaded before = warning with a link).
+- Per-file details: add as a new contract (title, type guessed from the file name, other party) or as a new version of an existing contract (`/upload?contract=101` pre-selects it).
+- Upload progress with Cancel (`AbortController`), then live processing stages (reading text / OCR → splitting → indexing → AI analysis) by polling a status service; failed files show the reason and Try again.
+- Mock upload pipeline (`services/documents.ts`) that mirrors the planned 202 + background job + status polling design. Jobs finish even after leaving the page; new contracts appear on the Dashboard, the Contracts list, and the activity feed.
+- Warns before closing the tab during an active upload.
+
+### Fixed
+- Two identical files added at the same moment were both accepted (race condition): the duplicate check now runs inside React's functional state update.
+- Document ids came from a module-level counter that reset on hot reload, which gave two documents the same id. Ids are now "largest stored id + 1".
+- Contracts whose analysis failed (status Draft) showed "Analysing…" and template clauses. They now show "Not analysed", an "Analysis failed — upload again" card, and disabled AI actions.
+
 ### Added — Contract Details page
 - `/contracts/:id` with breadcrumb, favourite, Ask AI / Generate report links, and an actions menu (edit, add reminder, archive / restore, delete). The active tab is stored in the URL (`?tab=risks`).
 - **Overview:** AI summary + expandable detailed summary, key terms with page references, a low-confidence warning and "Mark as correct", payment obligations, a risk score meter, and the contract's reminders.

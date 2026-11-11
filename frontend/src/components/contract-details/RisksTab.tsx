@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { Info, Lightbulb, ShieldCheck } from 'lucide-react'
-import { Badge, Card, EmptyState, RiskBadge, Select } from '@/components/ui'
-import { reviewStatusLabels, riskCategoryLabels } from '@/lib/labels'
-import { cn } from '@/lib/utils'
+import { Info, ShieldCheck } from 'lucide-react'
+import { Card, EmptyState } from '@/components/ui'
+import { RiskCard } from '@/components/risk/RiskCard'
 import type { ContractDetails, RiskLevel, RiskReviewStatus } from '@/types'
-import { PageRef } from './PageRef'
 
 interface Props {
   data: ContractDetails
@@ -13,15 +11,6 @@ interface Props {
 }
 
 const ORDER: RiskLevel[] = ['critical', 'high', 'medium', 'low']
-const stripe: Record<RiskLevel, string> = {
-  critical: 'before:bg-risk-critical',
-  high: 'before:bg-risk-high',
-  medium: 'before:bg-risk-medium',
-  low: 'before:bg-risk-low',
-}
-
-const statusOptions = (Object.keys(reviewStatusLabels) as RiskReviewStatus[]).map((v) => ({ value: v, label: reviewStatusLabels[v] }))
-
 export function RisksTab({ data, onOpenPage, onChangeStatus }: Props) {
   const [showClosed, setShowClosed] = useState(true)
   const clauseTitle = new Map(data.clauses.map((c) => [c.id, c.title]))
@@ -59,41 +48,15 @@ export function RisksTab({ data, onOpenPage, onChangeStatus }: Props) {
             </Card>
           ) : (
             <div className="space-y-3">
-              {visible.map((r) => {
-                const closed = r.reviewStatus !== 'open'
-                return (
-                  <Card
-                    key={r.id}
-                    // Coloured left stripe = severity at a glance (always paired with the text badge).
-                    className={cn('relative overflow-hidden p-5 pl-6 before:absolute before:inset-y-0 before:left-0 before:w-1', stripe[r.severity], closed && 'opacity-70')}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <RiskBadge level={r.severity} />
-                      <Badge>{riskCategoryLabels[r.category]}</Badge>
-                      <PageRef page={r.pageNumber} onOpen={onOpenPage} />
-                      <div className="ml-auto w-36">
-                        <Select
-                          aria-label={`Review status for ${r.title}`}
-                          value={r.reviewStatus}
-                          onChange={(e) => onChangeStatus(r.id, e.target.value as RiskReviewStatus)}
-                          options={statusOptions}
-                          className="h-8 text-xs"
-                        />
-                      </div>
-                    </div>
-                    <h3 className={cn('mt-3 font-semibold', closed && 'line-through decoration-fg-subtle')}>{r.title}</h3>
-                    {r.clauseId && clauseTitle.get(r.clauseId) && <p className="mt-0.5 text-xs text-fg-subtle">From clause: {clauseTitle.get(r.clauseId)}</p>}
-                    <p className="mt-2 text-sm leading-relaxed text-fg">{r.explanation}</p>
-                    <div className="mt-3 flex gap-2.5 rounded-lg bg-surface-muted px-3 py-2.5 text-sm">
-                      <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                      <p>
-                        <span className="font-medium">What you can do: </span>
-                        <span className="text-fg-muted">{r.recommendation}</span>
-                      </p>
-                    </div>
-                  </Card>
-                )
-              })}
+              {visible.map((r) => (
+                <RiskCard
+                  key={r.id}
+                  risk={r}
+                  clauseTitle={r.clauseId ? clauseTitle.get(r.clauseId) : null}
+                  onOpenPage={onOpenPage}
+                  onChangeStatus={(status) => onChangeStatus(r.id, status)}
+                />
+              ))}
             </div>
           )}
         </>

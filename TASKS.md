@@ -28,8 +28,8 @@ A task is marked **Completed** only after verification.
 | 1.6 | Dashboard | Completed |
 | 1.7 | All Contracts | Completed |
 | 1.8 | Contract Details | Completed |
-| 1.9 | Document Upload | Testing — awaiting your approval |
-| 1.10 | Document Management | Not Started |
+| 1.9 | Document Upload | Completed |
+| 1.10 | Document Management | Testing — awaiting your approval |
 | 1.11 | AI Assistant (mock) | Not Started |
 | 1.12 | Risk Analysis | Not Started |
 | 1.13 | Reminders | Not Started |
@@ -41,6 +41,7 @@ A task is marked **Completed** only after verification.
 - 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
 - Production bundle is ~934 KB (one chunk) after adding Recharts. We'll add route-based code splitting (`React.lazy`) once the real pages exist.
 - Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.
+- Seed contract "Vendor Agreement — PrintHaus" is permanently "processing" (no job behind it), so the Documents page keeps polling every 2 s while it is listed. Harmless with mock data; real jobs always finish or fail.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 - Sidebar "Reminders" badge (3) is still a static mock number; it will be computed when the Reminders page is built.
 

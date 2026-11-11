@@ -79,13 +79,13 @@
 | Method | Path | Description |
 |---|---|---|
 | POST | `/documents/upload` | multipart: `file`, `contract_id?` (new version of an existing contract), `title?`, `contract_type?`, `counterparty?` → `202 {document_id, contract_id}`. The server re-checks magic bytes, size ≤ 20 MB, encryption, and SHA-256 duplicates |
-| GET | `/documents` | List all documents (filters: status, contract_id) |
+| GET | `/documents` | List all documents across contracts (filters: status completed\|processing\|failed, contract_id, q; sort). Each row includes contract title, page count, size, OCR flag, stage + progress, error message |
 | GET | `/documents/{id}` | Metadata |
 | GET | `/documents/{id}/status` | `{document_id, contract_id, stage (extracting\|chunking\|embedding\|analyzing\|completed\|failed), progress 0–100, error_message}`. The UI polls it every 1 s while a file is processing |
 | GET | `/documents/{id}/file` | Stream the original PDF (owner only) |
 | GET | `/documents/{id}/pages/{n}` | Extracted text of a page |
 | POST | `/documents/{id}/reprocess` | Retry failed processing |
-| DELETE | `/documents/{id}` | Delete file + DB rows + vectors |
+| DELETE | `/documents/{id}` | Delete file + DB rows + vectors. **409** if it is the contract's only document (delete the contract instead). Deleting a failed first upload also deletes its empty draft contract |
 
 ### 2.6 Clauses — `/contracts/{id}/clauses`
 | Method | Path | Description |

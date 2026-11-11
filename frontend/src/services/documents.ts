@@ -225,3 +225,117 @@ export function findDuplicate(sha256: string): { contractId: number; title: stri
 export function listAttachableContracts(): { id: number; title: string }[] {
   return db.contracts.filter((c) => c.status !== 'archived').map((c) => ({ id: c.id, title: c.title }))
 }
+
+// ---------- Document Management (GET /api/v1/documents, DELETE /api/v1/documents/{id}) ----------
+
+export type DocumentRowStatus = 'completed' | 'processing' | 'failed'
+
+/** One row on the Documents page: a file plus the contract it belongs to. */
+export interface DocumentRow {
+  id: number
+  originalFilename: string
+  fileSizeBytes: number
+  pageCount: number
+  isScanned: boolean
+  uploadedAt: string
+  status: DocumentRowStatus
+  /** Pipeline stage + percentage while processing. */
+  stage: ProcessingStage | null
+  progress: number
+  errorMessage: string | null
+  contractId: number
+  contractTitle: string
+  contractArchived: boolean
+  /** Extracted text per page (empty until processing has finished). */
+  pages: { pageNumber: number; text: string }[]
+  /** Deleting the last file of a contract isn't allowed — the analysis would have no source. */
+  isOnlyDocument: boolean
+  /** A failed upload that created its own draft contract (deleting the file removes that draft too). */
+  ownsDraftContract: boolean
+}
+
+export async function listDocuments(): Promise<DocumentRow[]> {
+  await new Promise((r) => setTimeout(r, 400))
+  advanceJobs()
+  const rows: DocumentRow[] = []
+  const pendingJobs = db.jobs.filter((j) => jobStatus(j).stage !== 'completed')
+  // A brand-new contract that is still processing (or failed) shows the real uploaded file,
+  // not the placeholder document generated for its mock analysis.
+  const replaced = new Set(pendingJobs.filter((j) => j.isNewContract).map((j) => j.contractId))
+
+  for (const c of db.contracts) {
+    if (replaced.has(c.id)) continue
+    const docs = analysisFor(c).documents
+    for (const d of docs) {
+      rows.push({
+        id: d.id,
+        originalFilename: d.originalFilename,
+        fileSizeBytes: d.fileSizeBytes,
+        pageCount: d.pageCount,
+        isScanned: d.isScanned,
+        uploadedAt: d.uploadedAt,
+        status: d.status === 'completed' ? 'completed' : d.status === 'failed' ? 'failed' : 'processing',
+        stage: d.status === 'completed' || d.status === 'uploaded' ? null : (d.status as ProcessingStage),
+        progress: d.status === 'completed' ? 100 : 60,
+        errorMessage: d.status === 'failed' ? 'Processing failed.' : null,
+        contractId: c.id,
+        contractTitle: c.title,
+        contractArchived: c.status === 'archived',
+        pages: d.status === 'completed' ? d.pages : [],
+        isOnlyDocument: docs.length <= 1,
+        ownsDraftContract: false,
+      })
+    }
+  }
+
+  for (const job of pendingJobs) {
+    const c = db.contracts.find((x) => x.id === job.contractId)
+    if (!c) continue
+    const s = jobStatus(job)
+    rows.push({
+      id: job.documentId,
+      originalFilename: job.fileName,
+      fileSizeBytes: job.fileSizeBytes,
+      pageCount: job.pageCount,
+      isScanned: job.isScanned,
+      uploadedAt: new Date(job.startedAt).toISOString().slice(0, 10),
+      status: s.stage === 'failed' ? 'failed' : 'processing',
+      stage: s.stage,
+      progress: s.progress,
+      errorMessage: s.errorMessage,
+      contractId: c.id,
+      contractTitle: c.title,
+      contractArchived: c.status === 'archived',
+      pages: [],
+      isOnlyDocument: false,
+      ownsDraftContract: job.isNewContract,
+    })
+  }
+  return rows
+}
+
+/** Thrown when deleting would leave a contract without any source document. */
+export class LastDocumentError extends Error {}
+
+export async function deleteDocument(documentId: number): Promise<void> {
+  await new Promise((r) => setTimeout(r, 300))
+  const job = db.jobs.find((j) => j.documentId === documentId)
+  if (job && jobStatus(job).stage !== 'completed') {
+    db.jobs = db.jobs.filter((j) => j !== job)
+    if (job.isNewContract) {
+      // The failed/unfinished upload created a draft contract that has nothing else in it.
+      db.contracts = db.contracts.filter((c) => c.id !== job.contractId)
+      db.analyses.delete(job.contractId)
+    }
+    return
+  }
+  for (const analysis of db.analyses.values()) {
+    const idx = analysis.documents.findIndex((d) => d.id === documentId)
+    if (idx === -1) continue
+    if (analysis.documents.length <= 1) throw new LastDocumentError('This is the only document of the contract. Delete the contract instead.')
+    analysis.documents.splice(idx, 1)
+    db.jobs = db.jobs.filter((j) => j.documentId !== documentId)
+    return
+  }
+  throw new Error('Document not found')
+}

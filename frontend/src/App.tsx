@@ -8,6 +8,7 @@ import { ComingSoonPage } from '@/pages/ComingSoonPage'
 import { ContractDetailsPage } from '@/pages/ContractDetailsPage'
 import { ContractsPage } from '@/pages/ContractsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
+import { DocumentsPage } from '@/pages/DocumentsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { UiKitPage } from '@/pages/UiKitPage'
 import { UploadPage } from '@/pages/UploadPage'
@@ -30,6 +31,7 @@ const builtPages: Record<string, ReactNode> = {
   '/dashboard': <DashboardPage />,
   '/contracts': <ContractsPage />,
   '/upload': <UploadPage />,
+  '/documents': <DocumentsPage />,
 }
 
 

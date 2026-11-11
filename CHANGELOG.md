@@ -12,6 +12,14 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Document Management page
+- `/documents`: every uploaded file across all contracts, with stats (documents, pages read / OCR, storage used against a 1 GB meter, items needing attention).
+- Status tabs (All / Processed / Processing / Failed) with counts, debounced search over file and contract names, sorting, pagination — all in the URL.
+- Live status: processing rows show the current stage and progress and refresh every 2 s until done.
+- Row actions: view extracted text, open contract, download (Phase 7 notice), try processing again (failed files), and delete with a confirmation that explains the consequences. You can't delete a contract's only document; deleting a failed first upload also removes its empty draft contract.
+- Table on desktop (Uploaded column folds under the file name below 1280 px) and cards on phones.
+- `listDocuments` / `deleteDocument` in `services/documents.ts`.
+
 ### Added — Document Upload page
 - `/upload`: drag-and-drop or file picker, up to 10 PDFs at once.
 - Checks in the browser before upload (`lib/pdf.ts`): real file type from the `%PDF-` magic bytes, 20 MB limit, empty files, password-protected PDFs (`/Encrypt`), scanned-PDF detection (no `/Font` → OCR badge), page count, and a SHA-256 fingerprint for duplicate detection (in the list = blocked; uploaded before = warning with a link).

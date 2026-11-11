@@ -3,6 +3,12 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added — Phase 1 foundation
+- `frontend/` app: Vite 8, React 19, TypeScript, Tailwind CSS v4, React Router 7, Lucide, Recharts, Framer Motion, React Hot Toast.
+- Design tokens with light/dark themes and a persisted theme switcher (light / dark / system).
+- UI components: Button, Card, Badge, RiskBadge, Input, Textarea, Select, Modal, Tabs, Skeleton, EmptyState, Avatar, PageHeader.
+- App layout: collapsible sidebar, mobile navigation drawer, top bar with search (⌘K), notifications and account menus.
+- Routes for all 12 pages (placeholders), `/ui-kit` design-system showcase, 404 page.
 
 ## [0.0.0-planning] — 2026-11-11
 ### Added

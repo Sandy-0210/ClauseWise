@@ -125,15 +125,17 @@ sequenceDiagram
 ### 4.1 Technology choices
 | Tech | Role | Why |
 |---|---|---|
-| **React 18/19** | UI library | Component-based, huge ecosystem, industry standard. |
-| **Vite** | Dev server & bundler | Starts in milliseconds, instant hot reload; much faster than old Create-React-App. |
+| **React 19** | UI library | Component-based, huge ecosystem, industry standard. |
+| **Vite 8** | Dev server & bundler | Starts in milliseconds, instant hot reload; much faster than old Create-React-App. |
 | **TypeScript** | Typed JavaScript | Catches bugs before running (e.g. passing a string where a number is expected); self-documenting data shapes. |
-| **Tailwind CSS** | Styling | Utility classes keep styles next to markup; design tokens (colours, spacing) in one config; easy dark mode. |
+| **Tailwind CSS v4** | Styling | Utility classes keep styles next to markup. v4 is configured in CSS (`src/index.css` `@theme`) — there is no `tailwind.config` file. |
 | **React Router DOM** | Page navigation | URL → page mapping, protected routes, nested layouts. |
 | **Lucide React** | Icons | Clean, consistent, tree-shakeable icon set. |
 | **Recharts** | Charts | Declarative React charts for dashboard/risk pages. |
 | **Framer Motion** | Animation | Smooth page transitions, modals, list animations. |
 | **React Hot Toast** | Notifications | Lightweight success/error toasts. |
+| **clsx + tailwind-merge** | Class helpers | `cn()` joins conditional classes and resolves Tailwind conflicts. |
+| **oxlint** | Linter | Very fast Rust-based linter (Vite's default template); catches bugs like misuse of hooks. |
 
 ### 4.2 Layers
 ```
@@ -172,11 +174,14 @@ Context   (AuthContext, ThemeContext)           ← global state
 - **Local state**: `useState` inside components (open modal, form fields).
 - No Redux — unnecessary for this app's size.
 
-### 4.5 Design system (planned)
-- Font: **Inter** (UI) + **JetBrains Mono** (numbers/code).
-- Primary colour: deep indigo; semantic colours for risk: green (low), amber (medium), orange (high), red (critical).
-- Dark mode via Tailwind `class` strategy toggled on `<html>`.
-- 8 px spacing grid, rounded-xl cards, subtle borders and shadows.
+### 4.5 Design system (implemented in Phase 1 foundation)
+- **Tokens:** colours are CSS variables in `src/index.css` — one set in `:root` (light), one in `.dark`. Tailwind's `@theme inline` turns them into utilities (`bg-surface`, `text-fg-muted`, `border-border`, `bg-primary`, `bg-danger-soft`…). Components never hard-code hex colours, so dark mode works automatically.
+- **Theme:** `ThemeProvider` (`src/context/ThemeContext.tsx`) stores `light | dark | system` in `localStorage` and toggles the `dark` class on `<html>`. An inline script in `index.html` applies it before React loads (no white flash).
+- **Fonts:** Inter (UI) and JetBrains Mono (numbers/shortcuts) from Google Fonts.
+- **Risk colours:** low = green, medium = amber, high = orange, critical = red (`src/lib/risk.ts`).
+- **Components** (`src/components/ui/`): Button, Card/CardHeader/CardContent, Badge, RiskBadge, Input, Textarea, Select, Modal, Tabs, Skeleton, EmptyState, Avatar, PageHeader. Live showcase at `/ui-kit`.
+- **Layout** (`src/components/layout/`): AppLayout (sidebar + topbar + animated `<Outlet/>`), Sidebar (collapsible on desktop, slide-in drawer below 1024 px), Topbar (search with ⌘K, theme toggle, notifications, account menu).
+- **Navigation config** (`src/lib/navigation.ts`) is the single source for sidebar links and routes.
 
 ---
 
@@ -243,8 +248,7 @@ ClauseWise/
 │   ├── index.html
 │   ├── package.json
 │   ├── vite.config.ts
-│   ├── tailwind.config.ts
-│   ├── tsconfig.json
+│   ├── tsconfig.app.json         ("@/" path alias → src/)
 │   ├── .env.example             (VITE_API_BASE_URL)
 │   └── src/
 │       ├── main.tsx             app entry
@@ -265,8 +269,8 @@ ClauseWise/
 │       ├── services/            api client + per-resource modules
 │       ├── mocks/               realistic mock data (Phase 1)
 │       ├── types/               TypeScript interfaces
-│       ├── lib/                 utils (formatDate, cn, riskColor)
-│       └── styles/index.css
+│       ├── lib/                 utils.ts (cn), navigation.ts, risk.ts
+│       └── index.css            Tailwind + design tokens
 │
 ├── backend/                     ← Phases 2–6
 │   ├── requirements.txt

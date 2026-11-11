@@ -70,4 +70,6 @@ python -m tests.rag_eval.run
 
 | Date | Phase | Command | Result | Notes |
 |---|---|---|---|---|
-| — | — | — | — | No application code yet (Phase 0) |
+| 2026-11-11 | 1 (foundation) | `npm run lint` (oxlint) | ✅ 0 warnings, 0 errors | |
+| 2026-11-11 | 1 (foundation) | `npm run build` (tsc + vite) | ✅ built | Warning: single JS chunk 531 KB — code splitting planned |
+| 2026-11-11 | 1 (foundation) | Manual browser test, desktop + 375 px mobile | ✅ | Theme toggle + persistence, modal open/Escape/confirm, toasts, account & notification menus, sidebar collapse (persisted), mobile drawer navigates and closes, search → `/contracts?q=`, 404 page, no horizontal scroll at 375 px, no console errors |

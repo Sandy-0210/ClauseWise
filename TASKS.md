@@ -15,14 +15,14 @@ A task is marked **Completed** only after verification.
 | 0.7 | Folder structure | Completed |
 | 0.8 | Roadmap, testing strategy, deployment strategy, challenges | Completed |
 | 0.9 | README, TASKS, CHANGELOG, .gitignore, Git init | Completed |
-| 0.10 | **Your review and approval of Phase 0** | In Progress |
+| 0.10 | Your review and approval of Phase 0 | Completed |
 
 ## Phase 1 — Frontend
 | # | Task | Status |
 |---|---|---|
-| 1.1 | Vite + React + TS + Tailwind setup | Not Started |
-| 1.2 | Design system & theme (light/dark) | Not Started |
-| 1.3 | App layout (sidebar, topbar, mobile) | Not Started |
+| 1.1 | Vite + React + TS + Tailwind setup | Completed |
+| 1.2 | Design system & theme (light/dark) | Testing — awaiting your approval |
+| 1.3 | App layout (sidebar, topbar, mobile) | Testing — awaiting your approval |
 | 1.4 | Login page | Not Started |
 | 1.5 | Registration page | Not Started |
 | 1.6 | Dashboard | Not Started |
@@ -35,7 +35,10 @@ A task is marked **Completed** only after verification.
 | 1.13 | Reminders | Not Started |
 | 1.14 | Reports | Not Started |
 | 1.15 | Settings | Not Started |
-| 1.16 | 404 + responsive polish + frontend approval | Not Started |
+| 1.16 | 404 + responsive polish + frontend approval | In Progress (404 page done) |
+
+## Notes
+- Production bundle is ~530 KB (one chunk). We'll add route-based code splitting (`React.lazy`) once the real pages exist.
 
 ## Phases 2–10
 | Phase | Status |

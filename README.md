@@ -8,7 +8,7 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ## Status
 
-🟡 **Phase 0 — Planning** (no application code yet). See [TASKS.md](TASKS.md).
+🟡 **Phase 1 — Frontend** (foundation done: design system + layout; pages in progress). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -35,4 +35,15 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ## Getting Started
 
-Setup instructions will be added in Phase 1 (frontend) and Phase 3 (backend).
+### Frontend
+Requires Node.js 20+.
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Other scripts: `npm run lint`, `npm run build`, `npm run preview`.
+
+Backend setup will be added in Phase 3.

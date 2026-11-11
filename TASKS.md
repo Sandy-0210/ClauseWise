@@ -29,7 +29,7 @@ A task is marked **Completed** only after verification.
 | 1.7 | All Contracts | Completed |
 | 1.8 | Contract Details | Completed |
 | 1.9 | Document Upload | Completed |
-| 1.10 | Document Management | Testing — awaiting your approval |
+| 1.10 | Document Management | Completed |
 | 1.11 | AI Assistant (mock) | Not Started |
 | 1.12 | Risk Analysis | Not Started |
 | 1.13 | Reminders | Not Started |

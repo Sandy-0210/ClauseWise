@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Modal, PageHeader, Pagination, Skeleton } fro
 import { ContractCardList } from '@/components/contracts/ContractCardList'
 import { ContractFilters } from '@/components/contracts/ContractFilters'
 import { ContractTable } from '@/components/contracts/ContractTable'
+import { errorMessage } from '@/hooks/useAsync'
 import { useContractQuery } from '@/hooks/useContractQuery'
 import { downloadCsv } from '@/lib/csv'
 import { contractTypeLabels } from '@/lib/format'
@@ -128,7 +129,13 @@ export function ContractsPage() {
   }
 
   const archive = async (ids: number[]) => {
-    const previous = await setContractsStatus(ids, 'archived')
+    let previous: Awaited<ReturnType<typeof setContractsStatus>>
+    try {
+      previous = await setContractsStatus(ids, 'archived')
+    } catch (e) {
+      toast.error(errorMessage(e))
+      return
+    }
     setSelected(new Set())
     refresh()
     toast(
@@ -139,9 +146,13 @@ export function ContractsPage() {
             className="cursor-pointer font-semibold text-primary hover:underline"
             onClick={async () => {
               toast.dismiss(t.id)
-              await restoreContractsStatus(previous)
+              try {
+                await restoreContractsStatus(previous)
+                toast.success('Restored')
+              } catch (e) {
+                toast.error(errorMessage(e))
+              }
               refresh()
-              toast.success('Restored')
             }}
           >
             Undo
@@ -153,16 +164,26 @@ export function ContractsPage() {
   }
 
   const restore = async (c: Contract) => {
-    await restoreContract(c.id)
+    try {
+      await restoreContract(c.id)
+      toast.success('Contract restored')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
     refresh()
-    toast.success('Contract restored')
   }
 
   const confirmDelete = async () => {
     if (!pendingDelete) return
     setDeleting(true)
-    await deleteContracts(pendingDelete.map((c) => c.id))
-    setDeleting(false)
+    try {
+      await deleteContracts(pendingDelete.map((c) => c.id))
+    } catch (e) {
+      toast.error(errorMessage(e)) // the confirm dialog stays open so the user can retry or cancel
+      return
+    } finally {
+      setDeleting(false)
+    }
     toast.success(pendingDelete.length === 1 ? 'Contract deleted' : `${pendingDelete.length} contracts deleted`)
     setPendingDelete(null)
     setSelected(new Set())
@@ -171,7 +192,13 @@ export function ContractsPage() {
 
   const exportCsv = async () => {
     // Export every matching contract, not just the visible page.
-    const all = await listContracts({ ...query, page: 1, pageSize: 10_000 })
+    let all: Awaited<ReturnType<typeof listContracts>>
+    try {
+      all = await listContracts({ ...query, page: 1, pageSize: 10_000 })
+    } catch (e) {
+      toast.error(errorMessage(e))
+      return
+    }
     downloadCsv(
       `clausewise-contracts-${new Date().toISOString().slice(0, 10)}.csv`,
       ['Title', 'Type', 'Counterparty', 'Status', 'Risk level', 'Risk score', 'Value (INR)', 'Effective date', 'Expiry date', 'Auto-renewal', 'Notice (days)'],

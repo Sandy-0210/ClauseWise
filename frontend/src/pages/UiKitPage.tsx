@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { FileText, Mail, Plus, Search, Trash2, Upload } from 'lucide-react'
 import {
@@ -35,6 +35,9 @@ const swatches = [
  * Lets us check the design in light and dark mode before building real pages.
  */
 export function UiKitPage() {
+  useEffect(() => {
+    document.title = 'Design system · ClauseWise'
+  }, [])
   const [tab, setTab] = useState('buttons')
   const [modalOpen, setModalOpen] = useState(false)
   const [email, setEmail] = useState('')

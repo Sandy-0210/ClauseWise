@@ -69,6 +69,7 @@ export async function updateSettings(patch: { notifications?: Partial<UserSettin
     notifications: { ...db.settings.notifications, ...patch.notifications },
     ai: { ...db.settings.ai, ...patch.ai },
   }
+  emitDbChange() // e.g. "In-app alerts" changes the sidebar badge and the bell right away
   return structuredClone(db.settings)
 }
 

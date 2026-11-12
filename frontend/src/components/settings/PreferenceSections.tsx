@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { Info, Lock, Monitor, Moon, Sun } from 'lucide-react'
-import { Card, CardContent, CardHeader, Select, Skeleton, Switch } from '@/components/ui'
+import { Card, CardContent, CardHeader, LoadError, Select, Skeleton, Switch } from '@/components/ui'
+import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
 import { getSettings, updateSettings } from '@/services/settings'
-import type { UserSettings } from '@/types'
 
 /** A group of radio "cards" — bigger click targets than tiny radio buttons. */
 function RadioCards<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; title: string; hint: string; icon?: ReactNode }[]; onChange: (v: T) => void }) {
@@ -68,10 +68,7 @@ export function AppearanceSection() {
  * optimistic update: the switch flips at once, and flips back if saving fails.
  */
 function useSettings() {
-  const [settings, setSettings] = useState<UserSettings | null>(null)
-  useEffect(() => {
-    getSettings().then(setSettings)
-  }, [])
+  const { data: settings, setData: setSettings, error, retry } = useAsync(getSettings)
 
   const save = async (patch: Parameters<typeof updateSettings>[0]) => {
     const previous = settings
@@ -84,11 +81,12 @@ function useSettings() {
       toast.error('Could not save that setting.')
     }
   }
-  return { settings, save }
+  return { settings, save, error, retry }
 }
 
 export function NotificationsSection() {
-  const { settings, save } = useSettings()
+  const { settings, save, error, retry } = useSettings()
+  if (!settings && error) return <LoadError title="Couldn't load your notification settings" message={error} onRetry={retry} />
   if (!settings) return <Skeleton className="h-72 rounded-2xl" />
   const n = settings.notifications
   return (
@@ -123,7 +121,8 @@ export function NotificationsSection() {
 }
 
 export function AiSection() {
-  const { settings, save } = useSettings()
+  const { settings, save, error, retry } = useSettings()
+  if (!settings && error) return <LoadError title="Couldn't load your AI settings" message={error} onRetry={retry} />
   if (!settings) return <Skeleton className="h-96 rounded-2xl" />
   const a = settings.ai
   return (

@@ -118,7 +118,7 @@ export function RegisterPage() {
             </span>
           </label>
           {errors.terms && (
-            <p id="terms-error" role="alert" className="mt-1.5 text-xs text-danger">
+            <p id="terms-error" role="alert" className="mt-1.5 text-xs text-danger-soft-fg">
               {errors.terms}
             </p>
           )}

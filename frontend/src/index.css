@@ -21,7 +21,7 @@
   --border-strong: #d0d5dd;
   --fg: #101828;
   --fg-muted: #475467;
-  --fg-subtle: #98a2b3;
+  --fg-subtle: #5f6b7d; /* was #98a2b3 (2.3–2.6:1, failed WCAG AA). Now ≥4.86:1 on every light background */
 
   --primary: #4f46e5;
   --primary-hover: #4338ca;
@@ -36,7 +36,7 @@
   --warning: #f79009;
   --warning-soft: #fffaeb;
   --warning-soft-fg: #b54708;
-  --danger: #f04438;
+  --danger: #d92d20; /* fill colour (white text 4.83:1). Red TEXT uses --danger-soft-fg */
   --danger-soft: #fef3f2;
   --danger-soft-fg: #b42318;
   --info: #2e90fa;
@@ -69,11 +69,12 @@
   --border-strong: #333a48;
   --fg: #f2f4f7;
   --fg-muted: #a4adbd;
-  --fg-subtle: #697386;
+  --fg-subtle: #8590a2; /* was #697386 (3.5:1). Now ≥5.17:1 */
 
-  --primary: #6366f1;
-  --primary-hover: #818cf8;
-  --primary-fg: #ffffff;
+  /* Lighter indigo so links/text pass (6.1:1); buttons then use DARK text on it (≈6.9:1). */
+  --primary: #818cf8;
+  --primary-hover: #a5b4fc;
+  --primary-fg: #0b0d12;
   --primary-soft: rgb(99 102 241 / 0.14);
   --primary-soft-fg: #a5b4fc;
 

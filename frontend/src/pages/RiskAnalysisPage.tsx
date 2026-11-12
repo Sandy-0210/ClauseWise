@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Bot, Download, Info, Search, ShieldCheck, X } from 'lucide-react'
-import { Button, Card, CardContent, CardHeader, EmptyState, Input, PageHeader, Pagination, Skeleton, Tabs } from '@/components/ui'
+import { Button, Card, CardContent, CardHeader, EmptyState, Input, LoadError, PageHeader, Pagination, Skeleton, Tabs } from '@/components/ui'
 import { DocumentPreviewModal } from '@/components/contract-details/DocumentPreviewModal'
 import { RiskCard } from '@/components/risk/RiskCard'
 import { CategoryBars, RiskiestContracts, SeverityTiles } from '@/components/risk/RiskSummary'
+import { errorMessage, useAsync } from '@/hooks/useAsync'
 import { useDebounce } from '@/hooks/useDebounce'
 import { downloadCsv } from '@/lib/csv'
 import { reviewStatusLabels, riskCategoryLabels } from '@/lib/labels'
 import { getContractDetails, updateRiskStatus } from '@/services/contractDetails'
-import { listPortfolioRisks, type PortfolioRisk, type RiskyContract } from '@/services/risks'
+import { listPortfolioRisks, type PortfolioRisk } from '@/services/risks'
 import type { ContractDocument, RiskCategory, RiskLevel, RiskReviewStatus } from '@/types'
 
 type StatusTab = RiskReviewStatus | 'all'
@@ -44,8 +45,9 @@ export function RiskAnalysisPage() {
       { replace: 'q' in changes },
     )
 
-  const [risks, setRisks] = useState<PortfolioRisk[] | null>(null)
-  const [contracts, setContracts] = useState<RiskyContract[]>([])
+  const { data, setData, error, retry } = useAsync(listPortfolioRisks)
+  const risks = data?.risks ?? null
+  const contracts = data?.contracts ?? []
   const [preview, setPreview] = useState<{ doc: ContractDocument; page: number } | null>(null)
 
   const [text, setText] = useState(query)
@@ -59,18 +61,6 @@ export function RiskAnalysisPage() {
     if (debounced !== query) setParam({ q: debounced })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced])
-
-  useEffect(() => {
-    let ignore = false
-    listPortfolioRisks().then((r) => {
-      if (ignore) return
-      setRisks(r.risks)
-      setContracts(r.contracts)
-    })
-    return () => {
-      ignore = true
-    }
-  }, [])
 
   // ---------- derived data (each view ignores its OWN filter, so its numbers stay useful) ----------
   const q = query.trim().toLowerCase()
@@ -103,10 +93,22 @@ export function RiskAnalysisPage() {
   // ---------- actions ----------
   const setStatus = async (risk: PortfolioRisk, next: RiskReviewStatus, silent = false) => {
     const previous = risk.reviewStatus
-    setRisks((rs) => rs && rs.map((r) => (r.id === risk.id ? { ...r, reviewStatus: next } : r))) // optimistic
-    // Keep the "open" counts in the riskiest-contracts list in step.
-    setContracts((cs) => cs.map((c) => (c.id === risk.contractId ? { ...c, openRisks: c.openRisks + (previous === 'open' ? -1 : 0) + (next === 'open' ? 1 : 0) } : c)))
-    await updateRiskStatus(risk.contractId, risk.id, next)
+    // Optimistic: show the change now. Also keep the "open" counts in the riskiest-contracts list in step.
+    const apply = (from: RiskReviewStatus, to: RiskReviewStatus) =>
+      setData((d) =>
+        d && {
+          risks: d.risks.map((r) => (r.id === risk.id ? { ...r, reviewStatus: to } : r)),
+          contracts: d.contracts.map((c) => (c.id === risk.contractId ? { ...c, openRisks: c.openRisks + (from === 'open' ? -1 : 0) + (to === 'open' ? 1 : 0) } : c)),
+        },
+      )
+    apply(previous, next)
+    try {
+      await updateRiskStatus(risk.contractId, risk.id, next)
+    } catch (e) {
+      apply(next, previous) // roll back
+      toast.error(errorMessage(e))
+      return
+    }
     if (silent) return
     toast(
       (t) => (
@@ -162,7 +164,9 @@ export function RiskAnalysisPage() {
         <p>These are potential risks spotted by AI — preliminary assistance, not legal advice. Review each one against the cited page, and consult a lawyer for important decisions.</p>
       </div>
 
-      {risks === null ? (
+      {risks === null && error ? (
+        <LoadError title="Couldn't load risks" message={error} onRetry={retry} />
+      ) : risks === null ? (
         <div aria-busy="true" aria-label="Loading risks" className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {LEVELS.map((l) => <Skeleton key={l} className="h-28 rounded-2xl" />)}

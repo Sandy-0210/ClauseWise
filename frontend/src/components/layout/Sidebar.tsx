@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronsLeft, ChevronsRight, Info, X } from 'lucide-react'
+import { useInAppAlerts } from '@/hooks/useNotifications'
 import { useReminderBadge } from '@/hooks/useReminderBadge'
 import { navGroups } from '@/lib/navigation'
 import { preloadPage } from '@/lib/pageLoaders'
@@ -18,7 +19,8 @@ interface SidebarProps {
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   // Live badge values per path (only Reminders has one today). Zero hides the badge.
   const reminderCount = useReminderBadge()
-  const badges: Record<string, number> = { '/reminders': reminderCount }
+  const alertsOn = useInAppAlerts() // Settings → "In-app alerts" off hides the badge
+  const badges: Record<string, number> = { '/reminders': alertsOn ? reminderCount : 0 }
   return (
     <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
       {navGroups.map((group) => (

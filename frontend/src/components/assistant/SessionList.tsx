@@ -14,10 +14,13 @@ interface Props {
   onRename: (id: number, title: string) => Promise<void>
   onDelete: (id: number) => Promise<void>
   onNavigate?: () => void
+  /** Set when the history failed to load; shows a retry link instead of "Loading…". */
+  error?: string | null
+  onRetry?: () => void
 }
 
 /** Left column: chat history (FR-6.5 — revisit, rename, delete sessions). */
-export function SessionList({ sessions, onNewChat, onRename, onDelete, onNavigate }: Props) {
+export function SessionList({ sessions, onNewChat, onRename, onDelete, onNavigate, error, onRetry }: Props) {
   const [renaming, setRenaming] = useState<SessionSummary | null>(null)
   const [title, setTitle] = useState('')
   const [deleting, setDeleting] = useState<SessionSummary | null>(null)
@@ -27,9 +30,14 @@ export function SessionList({ sessions, onNewChat, onRename, onDelete, onNavigat
     e.preventDefault()
     if (!renaming || !title.trim()) return
     setBusy(true)
-    await onRename(renaming.id, title)
-    setBusy(false)
-    setRenaming(null)
+    try {
+      await onRename(renaming.id, title)
+      setRenaming(null)
+    } catch {
+      // The page already showed the error; keep the dialog open so the user can retry.
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -41,7 +49,16 @@ export function SessionList({ sessions, onNewChat, onRename, onDelete, onNavigat
       </div>
       <p className="px-4 pb-1 text-[11px] font-semibold tracking-wider text-fg-subtle uppercase">Recent chats</p>
       <nav aria-label="Chat history" className="flex-1 overflow-y-auto px-2 pb-3">
-        {sessions === null ? (
+        {sessions === null && error ? (
+          <div role="alert" className="px-2 py-3 text-sm text-fg-muted">
+            <p>Couldn't load your chats.</p>
+            {onRetry && (
+              <button onClick={onRetry} className="mt-1 cursor-pointer font-medium text-primary hover:underline">
+                Try again
+              </button>
+            )}
+          </div>
+        ) : sessions === null ? (
           <p className="px-2 py-3 text-sm text-fg-muted">Loading…</p>
         ) : sessions.length === 0 ? (
           <p className="px-2 py-3 text-sm text-fg-muted">No chats yet. Ask your first question!</p>
@@ -116,9 +133,14 @@ export function SessionList({ sessions, onNewChat, onRename, onDelete, onNavigat
               onClick={async () => {
                 if (!deleting) return
                 setBusy(true)
-                await onDelete(deleting.id)
-                setBusy(false)
-                setDeleting(null)
+                try {
+                  await onDelete(deleting.id)
+                  setDeleting(null)
+                } catch {
+                  // Error already shown by the page; the dialog stays open.
+                } finally {
+                  setBusy(false)
+                }
               }}
             >
               Delete chat

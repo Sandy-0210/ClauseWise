@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import { AlertTriangle, RotateCw } from 'lucide-react'
 import { cn, initials } from '@/lib/utils'
+import { Button } from './Button'
 
 /** Grey shimmering block shown while data loads. */
 export function Skeleton({ className }: { className?: string }) {
@@ -30,6 +32,27 @@ export function EmptyState({
       <h3 className="text-base font-semibold">{title}</h3>
       {description && <p className="mt-1 max-w-sm text-sm text-fg-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  )
+}
+
+/**
+ * Shown when data fails to load. role="alert" makes screen readers announce it,
+ * and "Try again" re-runs the request — the user is never stuck on a spinner.
+ */
+export function LoadError({ title, message, onRetry, className }: { title: string; message?: string | null; onRetry: () => void; className?: string }) {
+  return (
+    <div role="alert" className={cn('rounded-2xl border border-border bg-surface shadow-card', className)}>
+      <EmptyState
+        icon={<AlertTriangle />}
+        title={title}
+        description={message ?? 'Something went wrong. Please try again.'}
+        action={
+          <Button variant="outline" leftIcon={<RotateCw className="size-4" />} onClick={onRetry}>
+            Try again
+          </Button>
+        }
+      />
     </div>
   )
 }

@@ -7,9 +7,13 @@ import { Avatar } from '@/components/ui'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { useTheme } from '@/hooks/useTheme'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { useInAppAlerts, useNotifications } from '@/hooks/useNotifications'
 import { logout } from '@/services/auth'
-import { mockNotifications } from '@/mocks/user'
+import { markNotificationsRead, type AppNotification } from '@/services/notifications'
 import { cn } from '@/lib/utils'
+
+/** Unread dot colour by urgency: overdue/risks red, due soon amber, AI updates indigo. */
+const TONE_DOT: Record<AppNotification['tone'], string> = { danger: 'bg-danger', warning: 'bg-warning', info: 'bg-primary' }
 
 const dropdownMotion = {
   initial: { opacity: 0, y: -6, scale: 0.98 },
@@ -46,7 +50,8 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { theme, setTheme, resolvedTheme, toggleTheme } = useTheme()
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<'notifications' | 'user' | null>(null)
-  const [notifications, setNotifications] = useState(mockNotifications)
+  const notifications = useNotifications()
+  const alertsOn = useInAppAlerts()
   const searchRef = useRef<HTMLInputElement>(null)
   const menusRef = useRef<HTMLDivElement>(null)
 
@@ -74,6 +79,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   }
 
   const unread = notifications.filter((n) => n.unread).length
+  const showDot = alertsOn && unread > 0
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface/80 px-4 backdrop-blur-md sm:px-6 print:hidden">
@@ -105,9 +111,13 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 
         {/* Notifications */}
         <div className="relative">
-          <IconButton label="Notifications" active={menu === 'notifications'} onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}>
+          <IconButton
+            label={showDot ? `Notifications, ${unread} unread` : 'Notifications'}
+            active={menu === 'notifications'}
+            onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}
+          >
             <Bell className="size-[18px]" />
-            {unread > 0 && <span className="absolute top-2 right-2 size-2 rounded-full bg-danger ring-2 ring-surface" />}
+            {showDot && <span className="absolute top-2 right-2 size-2 rounded-full bg-danger ring-2 ring-surface" aria-hidden />}
           </IconButton>
           <AnimatePresence>
             {menu === 'notifications' && (
@@ -117,22 +127,46 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                   <button
                     className="cursor-pointer text-xs font-medium text-primary hover:underline disabled:cursor-default disabled:text-fg-subtle disabled:no-underline"
                     disabled={unread === 0}
-                    onClick={() => setNotifications((list) => list.map((n) => ({ ...n, unread: false })))}
+                    onClick={() => markNotificationsRead(notifications.map((n) => n.id))}
                   >
                     Mark all read
                   </button>
                 </div>
-                <ul className="max-h-80 overflow-y-auto py-1">
-                  {notifications.map((n) => (
-                    <li key={n.id} className="flex gap-3 px-4 py-2.5 hover:bg-surface-muted">
-                      <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.unread ? 'bg-primary' : 'bg-transparent')} />
-                      <div className="min-w-0">
-                        <p className={cn('text-sm', n.unread ? 'font-medium text-fg' : 'text-fg-muted')}>{n.title}</p>
-                        <p className="text-xs text-fg-subtle">{n.time}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                {!alertsOn && (
+                  <p className="border-b border-border bg-surface-muted px-4 py-2 text-xs text-fg-muted">
+                    In-app alerts are off, so the bell won't show a dot.{' '}
+                    <Link to="/settings?tab=notifications" onClick={closeMenu} className="font-medium text-primary hover:underline">
+                      Change
+                    </Link>
+                  </p>
+                )}
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-sm text-fg-muted">You're all caught up.</p>
+                ) : (
+                  <ul className="max-h-80 overflow-y-auto py-1">
+                    {notifications.map((n) => (
+                      <li key={n.id}>
+                        <Link
+                          to={n.href}
+                          onClick={() => {
+                            markNotificationsRead([n.id])
+                            closeMenu()
+                          }}
+                          className="flex gap-3 px-4 py-2.5 hover:bg-surface-muted"
+                        >
+                          <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.unread ? TONE_DOT[n.tone] : 'bg-transparent')} aria-hidden />
+                          <span className="min-w-0">
+                            <span className={cn('block text-sm', n.unread ? 'font-medium text-fg' : 'text-fg-muted')}>
+                              {n.unread && <span className="sr-only">Unread: </span>}
+                              {n.title}
+                            </span>
+                            <span className="block text-xs text-fg-subtle">{n.detail}</span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <Link to="/reminders" onClick={closeMenu} className="block border-t border-border px-4 py-2.5 text-center text-sm font-medium text-primary hover:bg-surface-muted">
                   View all reminders
                 </Link>
@@ -146,9 +180,11 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           <button
             onClick={() => setMenu(menu === 'user' ? null : 'user')}
             className="flex cursor-pointer items-center gap-2 rounded-lg p-1 hover:bg-surface-muted"
-            aria-label="Account menu"
+            // Name = "Account menu" + the visible name (WCAG 2.5.3): voice users can say "click Priya Sharma".
+            aria-haspopup="menu"
             aria-expanded={menu === 'user'}
           >
+            <span className="sr-only">Account menu: </span>
             <Avatar name={user.fullName} />
             <span className="hidden text-left md:block">
               <span className="block text-sm leading-tight font-medium">{user.fullName}</span>
@@ -197,7 +233,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                     logout('user') // RequireAuth then redirects to a fresh /login (Phase 7: also POST /auth/logout)
                     toast.success('Signed out')
                   }}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger hover:bg-danger-soft"
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger-soft-fg hover:bg-danger-soft"
                 >
                   <LogOut className="size-4" /> Sign out
                 </button>

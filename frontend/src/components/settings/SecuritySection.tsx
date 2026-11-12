@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import toast from 'react-hot-toast'
 import { Check, Eye, EyeOff, Laptop, Smartphone, X } from 'lucide-react'
-import { Badge, Button, Card, CardContent, CardHeader, Input } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, Input, Skeleton } from '@/components/ui'
+import { errorMessage, useAsync } from '@/hooks/useAsync'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { changePassword, listLoginSessions, passwordProblems, signOutOtherSessions, ValidationError, type LoginSession } from '@/services/settings'
+import { changePassword, listLoginSessions, passwordProblems, signOutOtherSessions, ValidationError } from '@/services/settings'
 
 /** Show/hide button inside a password field. aria-pressed tells screen readers its state. */
 function Reveal({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
@@ -26,12 +27,8 @@ export function SecuritySection() {
   const [show, setShow] = useState({ current: false, next: false })
   const [errors, setErrors] = useState<Partial<Record<'current' | 'next' | 'confirm', string>>>({})
   const [saving, setSaving] = useState(false)
-  const [sessions, setSessions] = useState<LoginSession[] | null>(null)
+  const { data: sessions, setData: setSessions, error: sessionsError, retry } = useAsync(listLoginSessions)
   const [signingOut, setSigningOut] = useState(false)
-
-  useEffect(() => {
-    listLoginSessions().then(setSessions)
-  }, [])
 
   const set = (k: keyof typeof form, v: string) => {
     setForm((f) => ({ ...f, [k]: v }))
@@ -126,10 +123,15 @@ export function SecuritySection() {
                 loading={signingOut}
                 onClick={async () => {
                   setSigningOut(true)
-                  const n = await signOutOtherSessions()
-                  setSessions((s) => s && s.filter((x) => x.current))
-                  setSigningOut(false)
-                  toast.success(`Signed out of ${n} other session${n === 1 ? '' : 's'}`)
+                  try {
+                    const n = await signOutOtherSessions()
+                    setSessions((s) => s && s.filter((x) => x.current))
+                    toast.success(`Signed out of ${n} other session${n === 1 ? '' : 's'}`)
+                  } catch (e) {
+                    toast.error(errorMessage(e))
+                  } finally {
+                    setSigningOut(false)
+                  }
                 }}
               >
                 Sign out others
@@ -138,6 +140,19 @@ export function SecuritySection() {
           }
         />
         <CardContent className="pt-3">
+          {!sessions && sessionsError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-fg-muted">
+              Couldn't load your sign-ins.
+              <button onClick={retry} className="cursor-pointer font-medium text-primary hover:underline">
+                Try again
+              </button>
+            </div>
+          ) : !sessions ? (
+            <div className="space-y-2 py-1" aria-busy="true" aria-label="Loading sign-ins">
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+            </div>
+          ) : null}
           <ul className="-mx-5 divide-y divide-border">
             {(sessions ?? []).map((s) => (
               <li key={s.id} className="flex items-center gap-3 px-5 py-3">

@@ -54,7 +54,8 @@ export function EditContractModal({ contract, open, onClose, onSave }: Props) {
     setErrors(e)
     if (Object.keys(e).length) return
     setSaving(true)
-    await onSave({
+    try {
+      await onSave({
       title: form.title.trim(),
       counterparty: form.counterparty.trim(),
       contractType: form.contractType,
@@ -63,8 +64,10 @@ export function EditContractModal({ contract, open, onClose, onSave }: Props) {
       noticePeriodDays: form.noticePeriodDays ? Number(form.noticePeriodDays) : null,
       contractValue: form.contractValue ? Number(form.contractValue) : null,
       autoRenewal: form.autoRenewal,
-    })
-    setSaving(false)
+      })
+    } finally {
+      setSaving(false) // even after a failed save, so the user can try again
+    }
   }
 
   return (

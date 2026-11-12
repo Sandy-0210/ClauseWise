@@ -70,7 +70,7 @@ export function Composer({ value, onChange, onSend, onStop, busy, disabled = fal
         className="block w-full resize-none bg-transparent px-4 pt-3 text-sm text-fg placeholder:text-fg-subtle focus:outline-none disabled:opacity-60"
       />
       <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-1">
-        <span className={cn('text-[11px]', over ? 'text-danger' : 'text-fg-subtle')}>
+        <span className={cn('text-[11px]', over ? 'text-danger-soft-fg' : 'text-fg-subtle')}>
           {over ? `${value.length - MAX_QUESTION_LENGTH} characters too long` : 'Enter to send · Shift+Enter for a new line'}
         </span>
         {busy ? (

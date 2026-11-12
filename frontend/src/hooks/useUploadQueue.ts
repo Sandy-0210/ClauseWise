@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+import { errorMessage } from './useAsync'
 import { inspectPdf, MAX_FILE_BYTES, titleFromFilename, type PdfInspection } from '@/lib/pdf'
 import {
   findDuplicate,
@@ -181,7 +182,12 @@ export function useUploadQueue(defaultContractId: number | null) {
     async (id: string) => {
       const item = itemsRef.current.find((i) => i.id === id)
       if (!item?.processing) return
-      await reprocessDocument(item.processing.documentId)
+      try {
+        await reprocessDocument(item.processing.documentId)
+      } catch (e) {
+        toast.error(errorMessage(e))
+        return
+      }
       update(id, (it) => ({ status: 'processing', error: null, processing: it.processing && { ...it.processing, stage: 'extracting', progress: 0, errorMessage: null } }))
     },
     [update],
@@ -198,7 +204,12 @@ export function useUploadQueue(defaultContractId: number | null) {
     const timer = setInterval(async () => {
       for (const item of itemsRef.current) {
         if (item.status !== 'processing' || !item.processing) continue
-        const status = await getProcessingStatus(item.processing.documentId)
+        let status
+        try {
+          status = await getProcessingStatus(item.processing.documentId)
+        } catch {
+          continue // a missed status check isn't a failed upload — just ask again on the next tick
+        }
         if (status.stage === 'completed') {
           update(item.id, { status: 'completed', processing: status })
           toast.success(`“${item.meta.title}” is analysed`)

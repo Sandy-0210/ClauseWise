@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { FileBarChart, FileText, LayoutDashboard, Loader2, Trash2 } from 'lucide-react'
-import { Badge, Button, Card, CardContent, CardHeader, Checkbox, EmptyState, Modal, PageHeader, RiskBadge, Select, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, CardContent, CardHeader, Checkbox, EmptyState, LoadError, Modal, PageHeader, RiskBadge, Select, Skeleton } from '@/components/ui'
+import { errorMessage, useAsync } from '@/hooks/useAsync'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { ALL_SECTIONS, deleteReport, generateReport, listReportableContracts, listReports, type ReportSummary } from '@/services/reports'
@@ -28,13 +29,9 @@ export function ReportsPage() {
   const [sections, setSections] = useState<ReportSection[]>(ALL_SECTIONS)
   const [progress, setProgress] = useState<{ step: string; pct: number } | null>(null)
 
-  const [reports, setReports] = useState<ReportSummary[] | null>(null)
+  const { data: reports, setData: setReports, error, retry } = useAsync(listReports)
   const [pendingDelete, setPendingDelete] = useState<ReportSummary | null>(null)
   const [deleting, setDeleting] = useState(false)
-
-  useEffect(() => {
-    listReports().then(setReports)
-  }, [])
 
   const canGenerate = !progress && (kind === 'portfolio' || (contractId !== null && sections.length > 0))
 
@@ -53,9 +50,15 @@ export function ReportsPage() {
   const confirmDelete = async () => {
     if (!pendingDelete) return
     setDeleting(true)
-    await deleteReport(pendingDelete.id)
+    try {
+      await deleteReport(pendingDelete.id)
+    } catch (e) {
+      toast.error(errorMessage(e)) // the dialog stays open so the user can retry or cancel
+      return
+    } finally {
+      setDeleting(false)
+    }
     setReports((rs) => rs && rs.filter((r) => r.id !== pendingDelete.id))
-    setDeleting(false)
     setPendingDelete(null)
     toast.success('Report deleted')
   }
@@ -112,7 +115,7 @@ export function ReportsPage() {
                       </label>
                     ))}
                   </div>
-                  {sections.length === 0 && <p className="mt-2 text-xs text-danger">Choose at least one section.</p>}
+                  {sections.length === 0 && <p className="mt-2 text-xs text-danger-soft-fg">Choose at least one section.</p>}
                 </fieldset>
               </>
             )}
@@ -137,7 +140,9 @@ export function ReportsPage() {
         {/* Saved reports */}
         <div className="xl:col-span-3">
           <h2 className="mb-3 text-sm font-semibold">Saved reports</h2>
-          {reports === null ? (
+          {reports === null && error ? (
+            <LoadError title="Couldn't load your reports" message={error} onRetry={retry} />
+          ) : reports === null ? (
             <div className="space-y-2" aria-busy="true" aria-label="Loading reports">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
             </div>
@@ -160,7 +165,7 @@ export function ReportsPage() {
                       <span>{formatRelativeTime(r.generatedAt)}</span>
                     </p>
                   </Link>
-                  <button onClick={() => setPendingDelete(r)} aria-label={`Delete report ${r.title}`} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-subtle hover:bg-danger-soft hover:text-danger">
+                  <button onClick={() => setPendingDelete(r)} aria-label={`Delete report ${r.title}`} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-subtle hover:bg-danger-soft hover:text-danger-soft-fg">
                     <Trash2 className="size-4" />
                   </button>
                 </li>

@@ -40,8 +40,11 @@ export function ReminderFormModal({ open, mode, initial, contracts, onClose, onS
     setErrors(errs)
     if (Object.keys(errs).length) return
     setSaving(true)
-    await onSubmit({ ...form, title: form.title.trim() })
-    setSaving(false)
+    try {
+      await onSubmit({ ...form, title: form.title.trim() })
+    } finally {
+      setSaving(false) // even if saving failed, so the user can try again
+    }
   }
 
   return (

@@ -4,6 +4,7 @@ import { Download, Trash2 } from 'lucide-react'
 import { Button, Card, CardContent, CardHeader, Input, Modal } from '@/components/ui'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { logout } from '@/services/auth'
+import { errorMessage } from '@/hooks/useAsync'
 import { exportMyData, requestAccountDeletion, ValidationError } from '@/services/settings'
 
 export function AccountSection() {
@@ -16,15 +17,20 @@ export function AccountSection() {
 
   const exportData = async () => {
     setExporting(true)
-    const json = await exportMyData()
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `clausewise-export-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setExporting(false)
-    toast.success('Your data was exported')
+    try {
+      const json = await exportMyData()
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `clausewise-export-${new Date().toISOString().slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success('Your data was exported')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setExporting(false)
+    }
   }
 
   const deleteAccount = async () => {

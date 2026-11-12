@@ -43,7 +43,7 @@ export function DocumentStats({ rows }: { rows: DocumentRow[] }) {
         label="Needs attention"
         value={String(failed + processing)}
         detail={failed ? `${failed} failed · ${processing} processing` : processing ? `${processing} processing` : 'All files processed'}
-        icon={<AlertTriangle className={failed ? 'text-danger' : undefined} />}
+        icon={<AlertTriangle className={failed ? 'text-danger-soft-fg' : undefined} />}
       />
     </div>
   )

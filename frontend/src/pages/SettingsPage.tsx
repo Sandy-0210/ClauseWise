@@ -42,7 +42,7 @@ export function SettingsPage() {
                   className={cn(
                     'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors',
                     section === id ? 'bg-primary-soft text-primary-soft-fg' : 'text-fg-muted hover:bg-surface-muted hover:text-fg',
-                    id === 'account' && section !== id && 'text-danger/90 hover:text-danger',
+                    id === 'account' && section !== id && 'text-danger-soft-fg/90 hover:text-danger-soft-fg',
                   )}
                 >
                   <Icon className="size-4" aria-hidden /> {label}

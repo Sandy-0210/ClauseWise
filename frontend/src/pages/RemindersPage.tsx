@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { BellOff, CalendarDays, CalendarPlus, List, Plus, Search } from 'lucide-react'
-import { Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Tabs } from '@/components/ui'
+import { Button, Card, EmptyState, Input, LoadError, PageHeader, Select, Skeleton, Tabs } from '@/components/ui'
 import { ReminderCalendar } from '@/components/reminders/ReminderCalendar'
 import { ReminderFormModal } from '@/components/reminders/ReminderFormModal'
 import { ReminderList } from '@/components/reminders/ReminderList'
+import { errorMessage, useAsync } from '@/hooks/useAsync'
 import { daysUntil, formatDate, isoDate } from '@/lib/format'
 import { reminderTypeLabels } from '@/lib/labels'
 import { cn } from '@/lib/utils'
@@ -60,14 +61,10 @@ export function RemindersPage() {
     [setParams],
   )
 
-  const [rows, setRows] = useState<ReminderRow[] | null>(null)
+  const { data: rows, setData: setRows, error, retry: reload } = useAsync(listReminders)
   const [contracts] = useState(listReminderContracts)
   const [form, setForm] = useState<{ mode: 'create' | 'edit'; id?: number; initial: ReminderInput; key: number } | null>(null)
 
-  const reload = useCallback(() => {
-    listReminders().then(setRows)
-  }, [])
-  useEffect(reload, [reload])
 
   // ---------- filtering ----------
   const all = rows ?? []
@@ -88,10 +85,9 @@ export function RemindersPage() {
           {message}
           <button
             className="cursor-pointer font-semibold text-primary hover:underline"
-            onClick={async () => {
+            onClick={() => {
               toast.dismiss(t.id)
-              await undo()
-              reload()
+              void safely(undo)
             }}
           >
             Undo
@@ -101,29 +97,51 @@ export function RemindersPage() {
       { duration: 5000 },
     )
 
+  /**
+   * Runs a change, then reloads to pick up server-side changes.
+   * If it fails: show why and put the list back exactly as it was before the optimistic update.
+   * (We restore a snapshot instead of only reloading — during an outage the reload would fail too,
+   * leaving the wrong state on screen.)
+   */
+  const safely = async (action: () => Promise<unknown>, snapshot?: ReminderRow[] | null) => {
+    try {
+      await action()
+    } catch (e) {
+      if (snapshot !== undefined) setRows(snapshot)
+      toast.error(errorMessage(e))
+    }
+    reload()
+  }
+
   const handlers = {
-    onToggleComplete: async (r: ReminderRow) => {
+    onToggleComplete: (r: ReminderRow) => {
       const done = r.status !== 'completed'
+      const before = rows
       setRows((rs) => rs && rs.map((x) => (x.id === r.id ? { ...x, status: done ? 'completed' : 'pending' } : x))) // optimistic
-      if (done) {
-        await completeReminder(r.id)
-        undoToast('Marked as done', () => reopenReminder(r.id))
-      } else {
-        await reopenReminder(r.id)
-        toast.success('Moved back to To do')
-      }
+      return safely(async () => {
+        if (done) {
+          await completeReminder(r.id)
+          undoToast('Marked as done', () => reopenReminder(r.id))
+        } else {
+          await reopenReminder(r.id)
+          toast.success('Moved back to To do')
+        }
+      }, before)
     },
-    onSnooze: async (r: ReminderRow, days: number) => {
-      const newDate = await snoozeReminder(r.id, days)
-      reload()
-      undoToast(`Snoozed to ${formatDate(newDate)}`, () => updateReminder(r.id, { dueDate: r.dueDate }))
-    },
+    onSnooze: (r: ReminderRow, days: number) =>
+      safely(async () => {
+        const newDate = await snoozeReminder(r.id, days)
+        undoToast(`Snoozed to ${formatDate(newDate)}`, () => updateReminder(r.id, { dueDate: r.dueDate }))
+      }),
     onEdit: (r: ReminderRow) =>
       setForm({ mode: 'edit', id: r.id, key: Date.now(), initial: { title: r.title, dueDate: r.dueDate, reminderType: r.reminderType, priority: r.priority, contractId: r.contractId } }),
-    onDelete: async (r: ReminderRow) => {
-      setRows((rs) => rs && rs.filter((x) => x.id !== r.id))
-      const removed = await deleteReminder(r.id)
-      undoToast('Reminder deleted', () => restoreReminder(removed))
+    onDelete: (r: ReminderRow) => {
+      const before = rows
+      setRows((rs) => rs && rs.filter((x) => x.id !== r.id)) // optimistic
+      return safely(async () => {
+        const removed = await deleteReminder(r.id)
+        undoToast('Reminder deleted', () => restoreReminder(removed))
+      }, before)
     },
   }
 
@@ -132,12 +150,17 @@ export function RemindersPage() {
 
   const submitForm = async (input: ReminderInput) => {
     if (!form) return
-    if (form.mode === 'create') {
-      await createReminder(input)
-      toast.success('Reminder created')
-    } else if (form.id) {
-      await updateReminder(form.id, input)
-      toast.success('Reminder updated')
+    try {
+      if (form.mode === 'create') {
+        await createReminder(input)
+        toast.success('Reminder created')
+      } else if (form.id) {
+        await updateReminder(form.id, input)
+        toast.success('Reminder updated')
+      }
+    } catch (e) {
+      toast.error(errorMessage(e)) // the form stays open with the user's input, ready to retry
+      return
     }
     setForm(null)
     reload()
@@ -179,7 +202,9 @@ export function RemindersPage() {
         }
       />
 
-      {rows === null ? (
+      {rows === null && error ? (
+        <LoadError title="Couldn't load reminders" message={error} onRetry={reload} />
+      ) : rows === null ? (
         <div aria-busy="true" aria-label="Loading reminders" className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
@@ -192,7 +217,7 @@ export function RemindersPage() {
           <div className="mb-5 grid grid-cols-3 gap-3 sm:gap-4">
             {(
               [
-                ['Overdue', summary.overdue, summary.overdue ? 'text-danger' : 'text-fg'],
+                ['Overdue', summary.overdue, summary.overdue ? 'text-danger-soft-fg' : 'text-fg'],
                 ['Next 7 days', summary.week, 'text-fg'],
                 ['Later', summary.later, 'text-fg'],
               ] as const

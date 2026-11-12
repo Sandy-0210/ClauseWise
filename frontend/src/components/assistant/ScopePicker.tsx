@@ -92,7 +92,7 @@ export function ScopePicker({ value, contracts, onChange, disabled }: Props) {
               ))}
               {visible.length === 0 && <li className="px-3 py-4 text-center text-sm text-fg-muted">No contracts match.</li>}
             </ul>
-            <p className={cn('mt-2 text-xs', invalid ? 'text-danger' : 'text-fg-muted')}>
+            <p className={cn('mt-2 text-xs', invalid ? 'text-danger-soft-fg' : 'text-fg-muted')}>
               {invalid ? 'Select at least one contract.' : `${draft.contractIds.length} selected`}
             </p>
           </div>

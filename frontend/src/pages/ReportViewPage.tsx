@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ArrowLeft, FileQuestion, Printer, RefreshCw } from 'lucide-react'
-import { Button, Card, EmptyState, Skeleton } from '@/components/ui'
+import { Button, Card, EmptyState, LoadError, Skeleton } from '@/components/ui'
+import { useAsync } from '@/hooks/useAsync'
 import { ReportDocument } from '@/components/reports/ReportDocument'
 import { generateReport, getReport } from '@/services/reports'
-import type { Report } from '@/types'
 
 /**
  * Printing always uses the LIGHT theme: dark backgrounds waste ink and many browsers drop
@@ -36,17 +36,10 @@ export function ReportViewPage() {
   const { reportId } = useParams()
   const id = Number(reportId)
   const navigate = useNavigate()
-  const [result, setResult] = useState<{ id: number; report: Report | null } | null>(null)
+  // Remember which id the answer belongs to, so a stale report never shows after navigating to another one.
+  const { data: result, error, retry } = useAsync(() => getReport(id).then((report) => ({ id, report })), [id])
   const [regenerating, setRegenerating] = useState(false)
   usePrintInLightMode()
-
-  useEffect(() => {
-    let ignore = false
-    getReport(id).then((report) => !ignore && setResult({ id, report }))
-    return () => {
-      ignore = true
-    }
-  }, [id])
 
   const loading = !result || result.id !== id
   const report = loading ? null : result.report
@@ -89,7 +82,9 @@ export function ReportViewPage() {
         )}
       </div>
 
-      {loading ? (
+      {loading && error ? (
+        <LoadError className="mx-auto max-w-3xl" title="Couldn't load this report" message={error} onRetry={retry} />
+      ) : loading ? (
         <div className="mx-auto max-w-3xl space-y-3" aria-busy="true" aria-label="Loading report">
           <Skeleton className="h-24 rounded-2xl" />
           <Skeleton className="h-96 rounded-2xl" />

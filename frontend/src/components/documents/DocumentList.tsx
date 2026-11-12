@@ -19,7 +19,7 @@ function StatusCell({ row }: { row: DocumentRow }) {
   if (row.status === 'completed') return <Badge variant="success" dot>Processed</Badge>
   if (row.status === 'failed')
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger" title={row.errorMessage ?? undefined}>
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger-soft-fg" title={row.errorMessage ?? undefined}>
         <AlertTriangle className="size-3.5" aria-hidden /> Failed
       </span>
     )
@@ -54,7 +54,7 @@ function FileCell({ row, wide = false }: { row: DocumentRow; wide?: boolean }) {
               <ScanLine className="size-3" aria-hidden /> OCR
             </span>
           )}
-          {row.status === 'failed' && row.errorMessage && <span className="max-w-40 truncate text-danger xl:max-w-72">{row.errorMessage}</span>}
+          {row.status === 'failed' && row.errorMessage && <span className="max-w-40 truncate text-danger-soft-fg xl:max-w-72">{row.errorMessage}</span>}
         </div>
       </div>
     </div>

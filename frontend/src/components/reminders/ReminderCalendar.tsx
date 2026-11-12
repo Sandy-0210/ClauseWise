@@ -102,20 +102,26 @@ export function ReminderCalendar({ month, selectedDay, rows, onNavigate }: Props
         ))}
       </div>
 
-      <div ref={gridRef} role="grid" aria-label={`Reminders in ${monthLabel}`} onKeyDown={onKeyDown} className="grid grid-cols-7">
-        {cells.map((day, i) => {
+      {/* ARIA grid structure: grid → row (one per week) → gridcell. Cells directly inside the grid
+          (without rows) are invalid, and screen readers then can't announce row/column positions. */}
+      <div ref={gridRef} role="grid" aria-label={`Reminders in ${monthLabel}`} onKeyDown={onKeyDown}>
+        {Array.from({ length: weeks }, (_, w) => (
+          <div key={w} role="row" className="grid grid-cols-7">
+        {cells.slice(w * 7, w * 7 + 7).map((day, j) => {
+          const i = w * 7 + j
           const items = byDay.get(day) ?? []
           const inMonth = day.slice(0, 7) === month
           const isToday = day === today
           const isSelected = day === selectedDay
-          const label = `${parseDate(day).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}, ${items.length ? `${items.length} reminder${items.length > 1 ? 's' : ''}` : 'no reminders'}`
+          // Screen-reader-only context. The cell's spoken name = visible day number + this + visible chip titles,
+          // so it always CONTAINS the visible text (WCAG 2.5.3) — an aria-label would replace it.
+          const srContext = `, ${parseDate(day).toLocaleDateString('en-IN', { weekday: 'long', month: 'long' })}, ${items.length ? `${items.length} reminder${items.length > 1 ? 's' : ''}` : 'no reminders'}${items.length ? ':' : ''}`
           return (
             <button
               key={day}
               data-day={day}
               role="gridcell"
               aria-selected={isSelected}
-              aria-label={label}
               tabIndex={day === tabStop ? 0 : -1}
               onClick={() => onNavigate(day.slice(0, 7) !== month ? { month: day.slice(0, 7), day } : { day })}
               className={cn(
@@ -134,6 +140,7 @@ export function ReminderCalendar({ month, selectedDay, rows, onNavigate }: Props
               >
                 {parseDate(day).getDate()}
               </span>
+              <span className="sr-only">{srContext}</span>
               {/* Phones: coloured dots. Wider screens: up to 2 title chips + "+n more". */}
               {items.length > 0 && (
                 <>
@@ -142,7 +149,7 @@ export function ReminderCalendar({ month, selectedDay, rows, onNavigate }: Props
                       <span key={r.id} className={cn('size-1.5 rounded-full', r.status === 'completed' ? 'bg-border-strong' : daysUntil(r.dueDate) < 0 ? 'bg-danger' : 'bg-primary')} />
                     ))}
                   </span>
-                  <span className="hidden space-y-0.5 sm:block" aria-hidden>
+                  <span className="hidden space-y-0.5 sm:block">
                     {items.slice(0, 2).map((r) => (
                       <span
                         key={r.id}
@@ -165,6 +172,8 @@ export function ReminderCalendar({ month, selectedDay, rows, onNavigate }: Props
             </button>
           )
         })}
+          </div>
+        ))}
       </div>
     </div>
   )

@@ -145,7 +145,7 @@ export function ChatMessageView({ message: m, highlightedSource, onCite, onOpenS
                 aria-pressed={m.feedback === 'down'}
                 aria-label="Not helpful"
                 title="Not helpful"
-                className={cn('cursor-pointer rounded-md p-1.5 hover:bg-surface-muted hover:text-fg', m.feedback === 'down' && 'text-danger')}
+                className={cn('cursor-pointer rounded-md p-1.5 hover:bg-surface-muted hover:text-fg', m.feedback === 'down' && 'text-danger-soft-fg')}
               >
                 <ThumbsDown className="size-3.5" />
               </button>

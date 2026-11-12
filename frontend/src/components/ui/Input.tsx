@@ -26,7 +26,7 @@ function FieldWrapper({ id, label, hint, error, children }: FieldWrapperProps) {
       )}
       {children}
       {error ? (
-        <p id={`${id}-msg`} className="text-xs text-danger" role="alert">
+        <p id={`${id}-msg`} className="text-xs text-danger-soft-fg" role="alert">
           {error}
         </p>
       ) : hint ? (

@@ -7,7 +7,6 @@ import { RouteError } from '@/components/layout/RouteError'
 import { allNavItems } from '@/lib/navigation'
 import { pageLoaders } from '@/lib/pageLoaders'
 // Small, always-needed screens stay in the main bundle.
-import { ComingSoonPage } from '@/pages/ComingSoonPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // Every real page is code-split: React.lazy renders it once its chunk has downloaded.
@@ -27,8 +26,8 @@ const UiKitPage = lazy(pageLoaders['/ui-kit'])
 const LoginPage = lazy(pageLoaders['/login'])
 const RegisterPage = lazy(pageLoaders['/register'])
 
-/** Pages that are built. Any nav item not listed here still shows the "being built" placeholder. */
-const builtPages: Record<string, ReactNode> = {
+/** The page for each sidebar item. (Every Phase 1 page is built, so the old "coming soon" placeholder is gone.) */
+const navPages: Record<string, ReactNode> = {
   '/dashboard': <DashboardPage />,
   '/contracts': <ContractsPage />,
   '/upload': <UploadPage />,
@@ -87,7 +86,7 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="/dashboard" replace /> },
       ...allNavItems.map((item) => ({
         path: routePathOverrides[item.path] ?? item.path.slice(1),
-        element: builtPages[item.path] ?? <ComingSoonPage item={item} />,
+        element: navPages[item.path] ?? <NotFoundPage />,
       })),
       // `:id` is a URL parameter: /contracts/101 matches with id = "101".
       { path: 'contracts/:id', element: <ContractDetailsPage /> },

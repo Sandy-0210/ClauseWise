@@ -23,8 +23,8 @@ A task is marked **Completed** only after verification.
 | 1.1 | Vite + React + TS + Tailwind setup | Completed |
 | 1.2 | Design system & theme (light/dark) | Completed |
 | 1.3 | App layout (sidebar, topbar, mobile) | Completed |
-| 1.4 | Login page | Testing — awaiting your approval |
-| 1.5 | Registration page | Testing — awaiting your approval |
+| 1.4 | Login page | Completed |
+| 1.5 | Registration page | Completed |
 | 1.6 | Dashboard | Completed |
 | 1.7 | All Contracts | Completed |
 | 1.8 | Contract Details | Completed |
@@ -35,9 +35,10 @@ A task is marked **Completed** only after verification.
 | 1.13 | Reminders | Completed |
 | 1.14 | Reports | Completed |
 | 1.15 | Settings | Completed |
-| 1.16 | 404 + responsive polish + frontend approval | In Progress (404 page done) |
+| 1.16 | 404 + responsive polish + frontend approval | Testing — awaiting your approval |
 
 ## Notes
+- 2026-11-13 polish (1.16): every route checked at 3 sizes; axe-core accessibility audit 0 violations (light + dark); fault injection added and every page now shows an error with "Try again" instead of a stuck skeleton; failed saves roll back; real notifications in the bell; "In-app alerts" setting now works; dead "coming soon" page removed.
 - 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
 - Code splitting done (2026-11-11): main bundle 1,070 kB → 539 kB (323 → 173 kB gzipped); pages load on demand. Optional later win: framer-motion `LazyMotion` (≈30 kB gzipped).
 - Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.

@@ -1,9 +1,14 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { FileQuestion } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { Logo } from '@/components/layout/Logo'
 
 export function NotFoundPage() {
+  // This page sits outside the app layout, so it sets its own tab title (it used to keep the previous page's).
+  useEffect(() => {
+    document.title = 'Page not found · ClauseWise'
+  }, [])
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
       <Logo className="mb-10" />

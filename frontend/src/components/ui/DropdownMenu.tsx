@@ -128,7 +128,7 @@ export function DropdownMenu({ trigger, items, width = 232 }: DropdownMenuProps)
                     className={cn(
                       'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4',
                       item.danger
-                        ? 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft'
+                        ? 'text-danger-soft-fg hover:bg-danger-soft focus-visible:bg-danger-soft'
                         : 'text-fg-muted hover:bg-surface-muted hover:text-fg focus-visible:bg-surface-muted focus-visible:text-fg',
                     )}
                   >

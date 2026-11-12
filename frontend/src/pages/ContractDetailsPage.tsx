@@ -13,6 +13,7 @@ import { ReminderFormModal } from '@/components/reminders/ReminderFormModal'
 import { RisksTab } from '@/components/contract-details/RisksTab'
 import { TimelineTab } from '@/components/contract-details/TimelineTab'
 import type { TimelineEvent } from '@/lib/timeline'
+import { errorMessage } from '@/hooks/useAsync'
 import { useContractDetails } from '@/hooks/useContractDetails'
 import { cn } from '@/lib/utils'
 import { deleteContracts, restoreContract, setContractsStatus, toggleFavorite } from '@/services/contracts'
@@ -149,53 +150,105 @@ export function ContractDetailsPage() {
         : { title: '', dueDate: '', reminderType: 'custom', priority: 'medium', contractId: c.id },
     })
 
-  const onToggleFavorite = async () => {
-    patch((d) => ({ ...d, contract: { ...d.contract, isFavorite: !d.contract.isFavorite } }))
-    const now = await toggleFavorite(c.id)
-    toast.success(now ? 'Added to favourites' : 'Removed from favourites')
+  /**
+   * Every change below follows the same rule: if the server call fails, show why and
+   * put the screen back the way it was (`undo`), so the page never shows a change that wasn't saved.
+   */
+  const attempt = async (action: () => Promise<void>, undo?: () => void) => {
+    try {
+      await action()
+    } catch (e) {
+      undo?.()
+      toast.error(errorMessage(e))
+    }
+  }
+
+  const onToggleFavorite = () => {
+    const was = c.isFavorite
+    patch((d) => ({ ...d, contract: { ...d.contract, isFavorite: !was } })) // optimistic
+    return attempt(
+      async () => {
+        const now = await toggleFavorite(c.id)
+        toast.success(now ? 'Added to favourites' : 'Removed from favourites')
+      },
+      () => patch((d) => ({ ...d, contract: { ...d.contract, isFavorite: was } })),
+    )
   }
 
   const onSaveEdit = async (changes: ContractPatch) => {
-    await updateContract(c.id, changes)
+    try {
+      await updateContract(c.id, changes)
+    } catch (e) {
+      toast.error(errorMessage(e)) // the form stays open with the user's edits
+      return
+    }
     setEditOpen(false)
     toast.success('Contract updated')
     reload() // refetch: entities, timeline and status all depend on the edited values
   }
 
-  const onVerify = async (entityId: number) => {
-    patch((d) => ({ ...d, entities: d.entities.map((e) => (e.id === entityId ? { ...e, userVerified: true } : e)) }))
-    await verifyEntity(c.id, entityId)
-    toast.success('Marked as correct')
+  const onVerify = (entityId: number) => {
+    const setVerified = (v: boolean) => patch((d) => ({ ...d, entities: d.entities.map((e) => (e.id === entityId ? { ...e, userVerified: v } : e)) }))
+    const was = data.entities.find((e) => e.id === entityId)?.userVerified ?? false
+    setVerified(true) // optimistic
+    return attempt(
+      async () => {
+        await verifyEntity(c.id, entityId)
+        toast.success('Marked as correct')
+      },
+      () => setVerified(was),
+    )
   }
 
-  const onRiskStatus = async (riskId: number, status: RiskReviewStatus) => {
-    patch((d) => ({ ...d, risks: d.risks.map((r) => (r.id === riskId ? { ...r, reviewStatus: status } : r)) }))
-    await updateRiskStatus(c.id, riskId, status)
-    toast.success(status === 'open' ? 'Risk reopened' : `Risk marked ${status}`)
+  const onRiskStatus = (riskId: number, status: RiskReviewStatus) => {
+    const setStatus = (s: RiskReviewStatus) => patch((d) => ({ ...d, risks: d.risks.map((r) => (r.id === riskId ? { ...r, reviewStatus: s } : r)) }))
+    const was = data.risks.find((r) => r.id === riskId)?.reviewStatus ?? 'open'
+    setStatus(status) // optimistic
+    return attempt(
+      async () => {
+        await updateRiskStatus(c.id, riskId, status)
+        toast.success(status === 'open' ? 'Risk reopened' : `Risk marked ${status}`)
+      },
+      () => setStatus(was),
+    )
   }
 
   const onCreateReminder = async (draft: ReminderInput) => {
-    const created = await createReminder({ ...draft, contractId: c.id })
+    let created
+    try {
+      created = await createReminder({ ...draft, contractId: c.id })
+    } catch (e) {
+      toast.error(errorMessage(e)) // the form stays open, ready to retry
+      return
+    }
     patch((d) => ({ ...d, reminders: [...d.reminders, created] }))
     setReminder(null)
     toast.success('Reminder created')
   }
 
-  const onArchive = async () => {
-    const previous = await setContractsStatus([c.id], 'archived')
-    patch((d) => ({ ...d, contract: { ...d.contract, status: 'archived' } }))
-    toast.success(`Archived (was ${previous[c.id]?.replace('_', ' ')})`)
-  }
+  const onArchive = () =>
+    attempt(async () => {
+      const previous = await setContractsStatus([c.id], 'archived')
+      patch((d) => ({ ...d, contract: { ...d.contract, status: 'archived' } }))
+      toast.success(`Archived (was ${previous[c.id]?.replace('_', ' ')})`)
+    })
 
-  const onRestore = async () => {
-    await restoreContract(c.id)
-    reload()
-    toast.success('Contract restored')
-  }
+  const onRestore = () =>
+    attempt(async () => {
+      await restoreContract(c.id)
+      reload()
+      toast.success('Contract restored')
+    })
 
   const onDelete = async () => {
     setDeleting(true)
-    await deleteContracts([c.id])
+    try {
+      await deleteContracts([c.id])
+    } catch (e) {
+      toast.error(errorMessage(e)) // the confirm dialog stays open
+      setDeleting(false)
+      return
+    }
     toast.success('Contract deleted')
     navigate('/contracts', { replace: true }) // replace: Back shouldn't return to a deleted contract
   }
@@ -230,7 +283,7 @@ export function ContractDetailsPage() {
             <ProcessingCard />
           ) : (
             <Card className="flex flex-col gap-3 border-danger/30 p-6 sm:flex-row sm:items-center">
-              <AlertTriangle className="size-5 shrink-0 text-danger" aria-hidden />
+              <AlertTriangle className="size-5 shrink-0 text-danger-soft-fg" aria-hidden />
               <div className="flex-1">
                 <h2 className="font-semibold">We couldn't analyse this document</h2>
                 <p className="text-sm text-fg-muted">The PDF may be damaged. Export it again from the original app and upload the new file.</p>

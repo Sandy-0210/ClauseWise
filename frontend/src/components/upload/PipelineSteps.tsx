@@ -25,7 +25,7 @@ export function PipelineSteps({ status, scanned }: { status: ProcessingStatus; s
         {PIPELINE.map((p, i) => {
           const state = i < currentIndex ? 'done' : i === currentIndex ? (failed ? 'failed' : 'active') : 'todo'
           return (
-            <li key={p.stage} className={cn('flex items-center gap-1.5 text-xs', state === 'todo' ? 'text-fg-subtle' : state === 'failed' ? 'text-danger' : 'text-fg')}>
+            <li key={p.stage} className={cn('flex items-center gap-1.5 text-xs', state === 'todo' ? 'text-fg-subtle' : state === 'failed' ? 'text-danger-soft-fg' : 'text-fg')}>
               {state === 'done' && <Check className="size-3.5 text-success" aria-hidden />}
               {state === 'active' && <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />}
               {state === 'failed' && <X className="size-3.5" aria-hidden />}

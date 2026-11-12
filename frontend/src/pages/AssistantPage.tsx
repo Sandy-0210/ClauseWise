@@ -2,8 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bot, History, Info, Loader2, MessagesSquare, Sparkles, X } from 'lucide-react'
-import { Button, EmptyState } from '@/components/ui'
+import { Bot, History, Info, Loader2, MessagesSquare, RotateCw, Sparkles, X } from 'lucide-react'
+import { Button, EmptyState, LoadError } from '@/components/ui'
+import { errorMessage, useAsync } from '@/hooks/useAsync'
 import { ChatMessageView, MessageContent } from '@/components/assistant/ChatMessageView'
 import { Composer } from '@/components/assistant/Composer'
 import { ScopePicker } from '@/components/assistant/ScopePicker'
@@ -22,9 +23,7 @@ import {
   updateScope,
 } from '@/services/chat'
 import { getContractDetails } from '@/services/contractDetails'
-import type { ChatSession, ChatSource, ContractDocument, ContractType } from '@/types'
-
-type SessionSummary = Omit<ChatSession, 'messages'>
+import type { ChatSession, ChatSource, ContractDocument } from '@/types'
 
 /** An answer that is still being produced (not yet saved as a message). */
 interface Pending {
@@ -44,10 +43,14 @@ export function AssistantPage() {
   const linkedContract = Number(params.get('contract')) || null
   const linkedQuestion = params.get('q')
 
-  const [contracts, setContracts] = useState<{ id: number; title: string; contractType: ContractType }[]>([])
-  const [sessions, setSessions] = useState<SessionSummary[] | null>(null)
+  const contractsLoad = useAsync(listChatContracts)
+  const contracts = contractsLoad.data ?? []
+  const { data: sessions, error: sessionsError, retry: refreshSessions } = useAsync(listSessions)
   const [session, setSession] = useState<ChatSession | null>(null)
   const [notFoundId, setNotFoundId] = useState<number | null>(null)
+  // A saved chat that failed to open: which id, why, and a counter that "Try again" bumps to re-run the load.
+  const [sessionError, setSessionError] = useState<{ id: number; message: string } | null>(null)
+  const [sessionAttempt, setSessionAttempt] = useState(0)
   const [draftScope, setDraftScope] = useState<ScopeValue>(() => (linkedContract ? { scope: 'selected', contractIds: [linkedContract] } : { scope: 'all', contractIds: [] }))
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
@@ -66,32 +69,34 @@ export function AssistantPage() {
 
   // The session on screen is only "active" if it matches the URL. (Derived, so no reset effect is needed.)
   const active = session && session.id === sessionId ? session : null
-  const loadingSession = sessionId !== null && !active && notFoundId !== sessionId
+  const sessionFailed = sessionId !== null && sessionError?.id === sessionId
+  const loadingSession = sessionId !== null && !active && notFoundId !== sessionId && !sessionFailed
   const scope: ScopeValue = active ? { scope: active.scope, contractIds: active.contractIds } : draftScope
 
-  const refreshSessions = useCallback(() => {
-    listSessions().then(setSessions)
-  }, [])
-
   useEffect(() => {
-    refreshSessions()
-    listChatContracts().then(setContracts)
     return () => abortRef.current?.abort() // leaving the page stops any answer in progress
-  }, [refreshSessions])
+  }, [])
 
   // Load the session named in the URL (skipped when it's the one we just created and already hold).
   useEffect(() => {
     if (sessionId === null || sessionRef.current?.id === sessionId) return
     let ignore = false
-    getSession(sessionId).then((s) => {
-      if (ignore) return
-      if (s) setSession(s)
-      else setNotFoundId(sessionId)
-    })
+    getSession(sessionId)
+      .then((s) => {
+        if (ignore) return
+        if (s) setSession(s)
+        else setNotFoundId(sessionId)
+      })
+      .catch((e) => !ignore && setSessionError({ id: sessionId, message: errorMessage(e) }))
     return () => {
       ignore = true
     }
-  }, [sessionId])
+  }, [sessionId, sessionAttempt])
+
+  const retrySession = () => {
+    setSessionError(null)
+    setSessionAttempt((a) => a + 1)
+  }
 
   useEffect(() => {
     document.title = `${active?.title ?? 'AI Assistant'} · ClauseWise`
@@ -119,7 +124,13 @@ export function AssistantPage() {
       let target = sessionRef.current && sessionRef.current.id === sessionId ? sessionRef.current : null
       if (!target) {
         // First question of a new chat: create the session, titled after the question.
-        target = await createSession({ title: titleFromQuestion(question), ...draftScope })
+        try {
+          target = await createSession({ title: titleFromQuestion(question), ...draftScope })
+        } catch (e) {
+          setInput(question) // give the question back so nothing the user typed is lost
+          toast.error(errorMessage(e))
+          return
+        }
         sessionRef.current = target
         setSession(target)
         navigate(`/assistant/${target.id}`, { replace: true }) // replace: also drops ?contract=&q= from the URL
@@ -164,8 +175,14 @@ export function AssistantPage() {
   // ---------- other actions ----------
   const changeScope = async (v: ScopeValue) => {
     if (active) {
-      setSession({ ...active, ...v })
-      await updateScope(active.id, v.scope, v.contractIds)
+      setSession({ ...active, ...v }) // optimistic
+      try {
+        await updateScope(active.id, v.scope, v.contractIds)
+      } catch (e) {
+        setSession(active) // roll back
+        toast.error(errorMessage(e))
+        return
+      }
       refreshSessions()
       toast.success('Scope updated — new questions use these contracts')
     } else {
@@ -181,15 +198,22 @@ export function AssistantPage() {
     navigate('/assistant')
   }
 
+  // Rename/delete: show the error, then re-throw so the dialog in SessionList stays open.
   const onRename = async (id: number, title: string) => {
-    await renameSession(id, title)
+    await renameSession(id, title).catch((e) => {
+      toast.error(errorMessage(e))
+      throw e
+    })
     if (active?.id === id) setSession({ ...active, title: title.trim() })
     refreshSessions()
     toast.success('Chat renamed')
   }
 
   const onDelete = async (id: number) => {
-    await deleteSession(id)
+    await deleteSession(id).catch((e) => {
+      toast.error(errorMessage(e))
+      throw e
+    })
     refreshSessions()
     toast.success('Chat deleted')
     if (active?.id === id) navigate('/assistant', { replace: true })
@@ -219,7 +243,7 @@ export function AssistantPage() {
   const showPending = pending && pending.sessionId === (active?.id ?? -1)
   const isEmpty = !active || (active.messages.length === 0 && !showPending)
 
-  const history = <SessionList sessions={sessions} onNewChat={newChat} onRename={onRename} onDelete={onDelete} onNavigate={() => setHistoryOpen(false)} />
+  const history = <SessionList sessions={sessions} error={sessionsError} onRetry={refreshSessions} onNewChat={newChat} onRename={onRename} onDelete={onDelete} onNavigate={() => setHistoryOpen(false)} />
 
   return (
     // Bleed to the edges of the content area and fill the screen height under the top bar (4 rem).
@@ -259,14 +283,22 @@ export function AssistantPage() {
           </div>
           <div className="flex min-w-0 items-center gap-2">
             <span className="hidden text-xs text-fg-subtle sm:inline">Searching:</span>
-            <ScopePicker value={scope} contracts={contracts} onChange={changeScope} disabled={!!pending} />
+            {contractsLoad.error && !contractsLoad.data ? (
+              <Button variant="outline" size="sm" leftIcon={<RotateCw className="size-3.5" />} onClick={contractsLoad.retry} title={contractsLoad.error}>
+                Retry loading contracts
+              </Button>
+            ) : (
+              <ScopePicker value={scope} contracts={contracts} onChange={changeScope} disabled={!!pending} />
+            )}
           </div>
         </div>
 
         {/* Messages */}
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite" aria-busy={!!pending}>
           <div className="mx-auto max-w-3xl space-y-6">
-            {notFoundId === sessionId && sessionId !== null ? (
+            {sessionFailed ? (
+              <LoadError title="Couldn't open this chat" message={sessionError?.message} onRetry={retrySession} />
+            ) : notFoundId === sessionId && sessionId !== null ? (
               <EmptyState icon={<MessagesSquare />} title="Chat not found" description="It may have been deleted." action={<Button onClick={newChat}>Start a new chat</Button>} />
             ) : loadingSession ? (
               <div className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">

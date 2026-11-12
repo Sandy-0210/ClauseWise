@@ -3,6 +3,23 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 1 polish
+#### Added
+- **Error states everywhere:** a shared `LoadError` ("Couldn't load … / Try again", announced to screen readers) and a `useAsync` hook. Risk Analysis, Reminders, Reports, a single report, the AI Assistant (history, contract picker, saved chat) and Settings (sign-ins, notifications, AI) used to stay on a skeleton forever when loading failed.
+- **Failed saves roll back:** optimistic changes (risk status, reminder done/delete, favourite, "Mark as correct", chat scope) return to their old value with an error toast. Forms and confirm dialogs stay open with the user's input so they can retry.
+- **Real notifications:** the bell lists reminders that are overdue or due within 7 days and recent AI results (analysis complete, risks found), each linking to the right page. "Mark all read" works and clicking an item marks it read.
+- **"In-app alerts" setting works:** turning it off hides the bell dot and the sidebar Reminders badge right away.
+- Dev-only tools: `simulateFailures(true|false)` (fault injection in `mockDelay`) and `runA11y()` (axe-core audit). Neither ships in production.
+
+#### Fixed
+- **Accessibility (axe-core, WCAG 2.1 AA):** text colours with too little contrast (`--fg-subtle`, danger text, dark-mode primary); visible labels not part of the accessible name ("p. 4" chips, account button, calendar days); calendar grid missing its `row` elements. Result: 0 violations, light and dark.
+- `/ui-kit` and the 404 page kept the previous page's tab title.
+- Upload progress polling crashed on a single failed status check; it now skips that check and retries.
+- Two document requests skipped the shared `mockDelay`.
+
+#### Removed
+- `ComingSoonPage` and the mock notification list (all pages are built; notifications are real).
+
 ### Added — Phase 1 foundation
 - `frontend/` app: Vite 8, React 19, TypeScript, Tailwind CSS v4, React Router 7, Lucide, Recharts, Framer Motion, React Hot Toast.
 - Design tokens with light/dark themes and a persisted theme switcher (light / dark / system).

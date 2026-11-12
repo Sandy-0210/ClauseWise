@@ -102,7 +102,7 @@ function ReminderItem({ r, ...h }: { r: ReminderRow } & ReminderHandlers) {
 
 /** Time buckets for pending reminders, in the order people act on them. */
 const BUCKETS = [
-  { key: 'overdue', label: 'Overdue', test: (d: number) => d < 0, tone: 'text-danger' },
+  { key: 'overdue', label: 'Overdue', test: (d: number) => d < 0, tone: 'text-danger-soft-fg' },
   { key: 'today', label: 'Today', test: (d: number) => d === 0, tone: 'text-warning-soft-fg' },
   { key: 'week', label: 'Next 7 days', test: (d: number) => d >= 1 && d <= 7, tone: 'text-fg' },
   { key: 'later', label: 'Later', test: (d: number) => d > 7, tone: 'text-fg' },

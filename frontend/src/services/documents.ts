@@ -1,9 +1,10 @@
 import { buildContractDetails } from '@/mocks/contractDetails'
 import { mockActivity } from '@/mocks/activity'
-import { db, type ProcessingJob, type ProcessingStage } from '@/mocks/db'
+import { db, emitDbChange, type ProcessingJob, type ProcessingStage } from '@/mocks/db'
 import type { Contract, ContractType, RiskLevel } from '@/types'
 import { analysisFor } from './contractDetails'
 import { statusFromDates } from './contracts'
+import { mockDelay } from './mockApi'
 
 /**
  * Documents service — simulates the planned backend flow (docs/architecture.md § 3.1):
@@ -181,6 +182,7 @@ function finishJob(job: ProcessingJob, status: ProcessingStatus) {
   else analysis.documents.unshift(doc)
 
   mockActivity.unshift({ id: Date.now() + 1, action: 'analyzed', message: `Analysis complete: ${c.title}`, contractId: c.id, createdAt: new Date().toISOString() })
+  emitDbChange() // the bell shows "Analysis complete" straight away
 }
 
 /**
@@ -255,7 +257,7 @@ export interface DocumentRow {
 }
 
 export async function listDocuments(): Promise<DocumentRow[]> {
-  await new Promise((r) => setTimeout(r, 400))
+  await mockDelay(400)
   advanceJobs()
   const rows: DocumentRow[] = []
   const pendingJobs = db.jobs.filter((j) => jobStatus(j).stage !== 'completed')
@@ -318,7 +320,7 @@ export async function listDocuments(): Promise<DocumentRow[]> {
 export class LastDocumentError extends Error {}
 
 export async function deleteDocument(documentId: number): Promise<void> {
-  await new Promise((r) => setTimeout(r, 300))
+  await mockDelay(300)
   const job = db.jobs.find((j) => j.documentId === documentId)
   if (job && jobStatus(job).stage !== 'completed') {
     db.jobs = db.jobs.filter((j) => j !== job)

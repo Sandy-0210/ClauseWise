@@ -32,8 +32,8 @@ A task is marked **Completed** only after verification.
 | 1.10 | Document Management | Completed |
 | 1.11 | AI Assistant (mock) | Completed |
 | 1.12 | Risk Analysis | Completed |
-| 1.13 | Reminders | Testing — awaiting your approval |
-| 1.14 | Reports | Not Started |
+| 1.13 | Reminders | Completed |
+| 1.14 | Reports | Testing — awaiting your approval |
 | 1.15 | Settings | Not Started |
 | 1.16 | 404 + responsive polish + frontend approval | In Progress (404 page done) |
 

@@ -20,6 +20,8 @@ export const pageLoaders = {
   '/assistant': () => import('@/pages/AssistantPage').then((m) => ({ default: m.AssistantPage })),
   '/risk-analysis': () => import('@/pages/RiskAnalysisPage').then((m) => ({ default: m.RiskAnalysisPage })),
   '/reminders': () => import('@/pages/RemindersPage').then((m) => ({ default: m.RemindersPage })),
+  '/reports': () => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+  '/reports/:reportId': () => import('@/pages/ReportViewPage').then((m) => ({ default: m.ReportViewPage })),
   '/ui-kit': () => import('@/pages/UiKitPage').then((m) => ({ default: m.UiKitPage })),
 } as const
 

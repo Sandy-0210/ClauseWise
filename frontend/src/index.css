@@ -174,3 +174,16 @@
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* Printing (reports → "Save as PDF"): white page, A4 margins, no app chrome (see print: utilities). */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact; /* keep risk badge colours */
+    print-color-adjust: exact;
+  }
+}

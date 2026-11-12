@@ -20,6 +20,8 @@ const DocumentsPage = lazy(pageLoaders['/documents'])
 const AssistantPage = lazy(pageLoaders['/assistant'])
 const RiskAnalysisPage = lazy(pageLoaders['/risk-analysis'])
 const RemindersPage = lazy(pageLoaders['/reminders'])
+const ReportsPage = lazy(pageLoaders['/reports'])
+const ReportViewPage = lazy(pageLoaders['/reports/:reportId'])
 const UiKitPage = lazy(pageLoaders['/ui-kit'])
 
 /** Temporary auth placeholder — replaced by the real Login/Registration pages next. */
@@ -44,6 +46,7 @@ const builtPages: Record<string, ReactNode> = {
   '/assistant': <AssistantPage />,
   '/risk-analysis': <RiskAnalysisPage />,
   '/reminders': <RemindersPage />,
+  '/reports': <ReportsPage />,
 }
 
 
@@ -81,6 +84,7 @@ const router = createBrowserRouter([
       })),
       // `:id` is a URL parameter: /contracts/101 matches with id = "101".
       { path: 'contracts/:id', element: <ContractDetailsPage /> },
+      { path: 'reports/:reportId', element: <ReportViewPage /> },
       { path: 'ui-kit', element: <UiKitPage /> },
         ],
       },

@@ -68,7 +68,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh">
       <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
-      <div className={cn('flex min-h-dvh flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[72px]' : 'lg:pl-64')}>
+      <div className={cn('flex min-h-dvh flex-col transition-[padding] duration-200 print:pl-0', collapsed ? 'lg:pl-[72px]' : 'lg:pl-64')}>
         <Topbar onOpenMobileNav={() => setMobileOpen(true)} />
         {/* A new key replays the fade-in — and REMOUNTS the page. Keying on the matched route (not the URL)
             means /contracts → /contracts/101 animates, but /assistant → /assistant/3 keeps the same
@@ -78,7 +78,7 @@ export function AppLayout() {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:max-w-none print:p-0"
         >
           {/* Suspense: while a lazily-loaded page downloads, show the fallback — sidebar and top bar stay put. */}
           <Suspense fallback={<PageFallback />}>

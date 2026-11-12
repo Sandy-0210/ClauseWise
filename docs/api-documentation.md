@@ -145,7 +145,7 @@
 | POST | `/reports` | `{contract_id, report_type}` → generate |
 | GET | `/reports` | List generated reports |
 | GET | `/reports/{id}` | Report JSON |
-| GET | `/reports/{id}/download` | PDF download |
+| GET | `/reports/{id}/download` | PDF download, rendered on the server (e.g. WeasyPrint) from the stored JSON snapshot. Phase 1 uses the browser's print-to-PDF with print CSS |
 | DELETE | `/reports/{id}` | Delete |
 
 ## 3. Example: upload a contract

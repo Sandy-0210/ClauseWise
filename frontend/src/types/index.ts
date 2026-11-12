@@ -201,3 +201,41 @@ export interface ChatSession {
   createdAt: string
   updatedAt: string
 }
+
+// ---------- Reports (the `reports` table; `content` is a JSON snapshot) ----------
+
+export type ReportKind = 'contract' | 'portfolio'
+export type ReportSection = 'summary' | 'key_terms' | 'clauses' | 'risks' | 'payments_dates'
+
+/** A contract report frozen at generation time — later edits to the contract don't change it. */
+export interface ContractReportContent {
+  kind: 'contract'
+  contract: { id: number; title: string; contractType: ContractType; counterparty: string; status: ContractStatus; riskScore: number | null; riskLevel: RiskLevel | null; contractValue: number | null }
+  sections: ReportSection[]
+  executiveSummary: string
+  detailedSummary: string[]
+  keyTerms: { label: string; value: string; page: number; verified: boolean }[]
+  clauses: { title: string; clauseType: ClauseType; plainEnglish: string; importance: Clause['importance']; page: number }[]
+  risks: { title: string; severity: RiskLevel; category: RiskCategory; explanation: string; recommendation: string; page: number; reviewStatus: RiskReviewStatus }[]
+  payments: { description: string; amount: number; frequency: PaymentObligation['frequency']; dueRule: string; page: number }[]
+  dates: { label: string; date: string }[]
+}
+
+export interface PortfolioReportContent {
+  kind: 'portfolio'
+  totals: { contracts: number; active: number; portfolioValue: number; openRisks: number; expiringIn30Days: number; overdueReminders: number }
+  byType: { type: ContractType; count: number }[]
+  riskDistribution: { level: RiskLevel; count: number }[]
+  riskiest: { title: string; riskScore: number; riskLevel: RiskLevel; openRisks: number }[]
+  expiring: { title: string; expiryDate: string; autoRenewal: boolean | null }[]
+  upcoming: { title: string; contractTitle: string | null; dueDate: string }[]
+}
+
+export interface Report {
+  id: number
+  kind: ReportKind
+  title: string
+  contractId: number | null
+  generatedAt: string
+  content: ContractReportContent | PortfolioReportContent
+}

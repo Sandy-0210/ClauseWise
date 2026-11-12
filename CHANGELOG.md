@@ -12,6 +12,15 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Reports page
+- `/reports`: generator for a **contract report** (choose a contract and sections: summary, key terms, risks, clauses, payments & dates) or a **portfolio summary**, with step-by-step progress. Saved-reports list with delete confirmation. `/reports?contract=101` (from "Generate report") pre-selects the contract.
+- `/reports/:id`: document-style report with page references to the original PDF and an AI disclaimer. **Save as PDF** uses the browser's print dialog with print styles: app shell hidden, A4 margins, light theme while printing, no page breaks inside items. **Regenerate** makes a new snapshot from current data.
+- Reports are JSON snapshots (`reports.content`): later contract changes don't alter a saved report.
+- `services/reports.ts`; generated reports appear in the activity feed.
+
+### Fixed
+- Report section checklist order now matches the printed order. Delete wording fits portfolio reports. The report header logo no longer squeezes the title on phones.
+
 ### Added — Reminders page
 - `/reminders`: summary (overdue / next 7 days / later), search, type filter, and tabs (To do / Overdue / Completed / All). The list is grouped Overdue → Today → Next 7 days → Later → Completed.
 - One-click done (with Undo), snooze 1 day or 1 week (overdue items snooze from today), edit, and delete with Undo instead of a confirmation dialog. Auto-created reminders are marked "Auto".

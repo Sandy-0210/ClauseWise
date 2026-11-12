@@ -73,7 +73,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const unread = notifications.filter((n) => n.unread).length
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface/80 px-4 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface/80 px-4 backdrop-blur-md sm:px-6 print:hidden">
       <div className="lg:hidden">
         <IconButton label="Open menu" onClick={onOpenMobileNav}>
           <Menu className="size-5" />

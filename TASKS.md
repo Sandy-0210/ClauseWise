@@ -23,8 +23,8 @@ A task is marked **Completed** only after verification.
 | 1.1 | Vite + React + TS + Tailwind setup | Completed |
 | 1.2 | Design system & theme (light/dark) | Completed |
 | 1.3 | App layout (sidebar, topbar, mobile) | Completed |
-| 1.4 | Login page | Not Started |
-| 1.5 | Registration page | Not Started |
+| 1.4 | Login page | Testing — awaiting your approval |
+| 1.5 | Registration page | Testing — awaiting your approval |
 | 1.6 | Dashboard | Completed |
 | 1.7 | All Contracts | Completed |
 | 1.8 | Contract Details | Completed |
@@ -34,7 +34,7 @@ A task is marked **Completed** only after verification.
 | 1.12 | Risk Analysis | Completed |
 | 1.13 | Reminders | Completed |
 | 1.14 | Reports | Completed |
-| 1.15 | Settings | Testing — awaiting your approval |
+| 1.15 | Settings | Completed |
 | 1.16 | 404 + responsive polish + frontend approval | In Progress (404 page done) |
 
 ## Notes
@@ -42,6 +42,9 @@ A task is marked **Completed** only after verification.
 - Code splitting done (2026-11-11): main bundle 1,070 kB → 539 kB (323 → 173 kB gzipped); pages load on demand. Optional later win: framer-motion `LazyMotion` (≈30 kB gzipped).
 - Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.
 - Seed contract "Vendor Agreement — PrintHaus" is permanently "processing" (no job behind it), so the Documents page keeps polling every 2 s while it is listed. Harmless with mock data; real jobs always finish or fail.
+- **Before any deployment (Phase 7/9): remove the mock layer.** The production bundle currently contains the mock database, including the demo account's password. That's harmless for mock data, but it shows that anything in frontend code is public.
+- **Data isolation is mocked:** every account (including newly registered ones) sees the same sample workspace. Real per-user isolation (NFR-2) is enforced by the backend in Phase 3 (every query filtered by the JWT's user id).
+- Newly registered mock accounts last until reload; a restored session stays signed in but can't sign in again by password after a reload (passwords are never stored in the browser).
 - Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. Phase 3 replaces it with bcrypt hashes in MySQL.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 

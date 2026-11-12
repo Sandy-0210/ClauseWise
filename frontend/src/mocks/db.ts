@@ -11,6 +11,17 @@ import { DEMO_PASSWORD, mockUser } from './user'
  */
 const favoriteIds = new Set([101, 102, 105])
 
+/** A signed-in session: the (mock) access token plus who it belongs to. */
+export interface Session {
+  /** JWT-shaped string: header.payload.signature (Phase 1: unsigned mock). */
+  token: string
+  user: User
+  /** Epoch ms when the session ends. */
+  expiresAt: number
+  /** "Remember me": kept in localStorage (survives closing the browser) instead of sessionStorage. */
+  remember: boolean
+}
+
 /** AI analysis per contract id (clauses, risks, entities, …), built on first use. */
 export type StoredAnalysis = Omit<ContractDetails, 'contract' | 'reminders'>
 
@@ -48,8 +59,13 @@ export const db: {
   reports: Report[] | null
   /** The logged-in user. Replaced (not mutated) on change, so useSyncExternalStore sees a new object. */
   user: User
-  /** Mock only — the real backend stores a bcrypt hash, never the password. */
-  password: string
+  /**
+   * Registered accounts (mock). The real backend stores a bcrypt HASH, never the password itself,
+   * and never sends it to the browser. New accounts last until the page reloads.
+   */
+  accounts: (User & { password: string })[]
+  /** The signed-in session, or null when signed out (see services/auth.ts). */
+  session: Session | null
   settings: UserSettings
 } = {
   contracts: mockContracts.map((c) => ({ ...c, isFavorite: favoriteIds.has(c.id) })),
@@ -59,7 +75,8 @@ export const db: {
   chatSessions: null,
   reports: null,
   user: { ...mockUser },
-  password: DEMO_PASSWORD,
+  accounts: [{ ...mockUser, password: DEMO_PASSWORD }],
+  session: null,
   settings: {
     notifications: { emailReminders: true, remindDaysBefore: 7, weeklyDigest: true, inAppAlerts: true },
     ai: { explanationStyle: 'simple', answerLength: 'concise', defaultScope: 'all' },

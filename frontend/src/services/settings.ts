@@ -1,5 +1,6 @@
 import { db, emitDbChange } from '@/mocks/db'
 import type { UserSettings } from '@/types'
+import { currentAccount, updateSessionUser } from './auth'
 import { mockDelay } from './mockApi'
 
 /**
@@ -29,8 +30,12 @@ export async function updateProfile(input: { fullName: string; email: string; or
   await mockDelay(500)
   const email = input.email.trim().toLowerCase() // emails are stored lowercase (docs/database-design.md)
   if (!EMAIL_PATTERN.test(email)) throw new ValidationError('email', 'Enter a valid email address.')
-  if (email === 'taken@example.com') throw new ValidationError('email', 'This email is already used by another account.') // shows the 409 path
+  if (email !== db.user.email && db.accounts.some((a) => a.email === email)) throw new ValidationError('email', 'This email is already used by another account.')
+  const before = db.user.email
   db.user = { ...db.user, fullName: input.fullName.trim(), email, organization: input.organization.trim() || undefined } // new object → subscribers update
+  const account = db.accounts.find((a) => a.email === before)
+  if (account) Object.assign(account, { fullName: db.user.fullName, email, organization: db.user.organization })
+  updateSessionUser(db.user) // so a page reload keeps the new name
   emitDbChange()
 }
 
@@ -46,10 +51,11 @@ export function passwordProblems(pw: string): string[] {
 export async function changePassword(current: string, next: string): Promise<void> {
   await mockDelay(600)
   // Mock comparison only. The real server compares bcrypt hashes and rate-limits attempts.
-  if (current !== db.password) throw new ValidationError('current', 'Your current password is incorrect.')
+  const account = currentAccount()
+  if (!account || current !== account.password) throw new ValidationError('current', 'Your current password is incorrect.')
   if (passwordProblems(next).length) throw new ValidationError('next', 'The new password is too weak.')
   if (next === current) throw new ValidationError('next', 'Choose a password different from your current one.')
-  db.password = next
+  account.password = next
 }
 
 export async function getSettings(): Promise<UserSettings> {

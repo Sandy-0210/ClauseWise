@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Download, Trash2 } from 'lucide-react'
 import { Button, Card, CardContent, CardHeader, Input, Modal } from '@/components/ui'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { logout } from '@/services/auth'
 import { exportMyData, requestAccountDeletion, ValidationError } from '@/services/settings'
 
 export function AccountSection() {
   const user = useCurrentUser()
-  const navigate = useNavigate()
   const [exporting, setExporting] = useState(false)
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
@@ -33,8 +32,8 @@ export function AccountSection() {
     try {
       await requestAccountDeletion(confirm)
       setOpen(false)
+      logout('user')
       toast.success('Demo: account deletion requested — nothing was actually deleted.', { duration: 6000 })
-      navigate('/login')
     } catch (e) {
       setError(e instanceof ValidationError ? e.message : 'Could not delete the account.')
     } finally {

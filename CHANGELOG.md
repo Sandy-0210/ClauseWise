@@ -12,6 +12,18 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Login and Registration
+- `/login`: email and password (show/hide), "Keep me signed in" (localStorage, 30 days, vs sessionStorage, 8 h), a generic "Email or password is incorrect" error, **lockout after 5 failed attempts per email** with a countdown, a forgot-password flow with an identical confirmation for any email, and a **development-only** demo account helper.
+- `/register`: name, email, password and confirmation with a live rules checklist, required terms acceptance, an "already exists → Sign in instead" message, and automatic sign-in.
+- Split-screen `AuthLayout` (brand panel on desktop, theme toggle, its own Suspense).
+- **Protected routes:** `RequireAuth` redirects signed-out visitors to `/login` and returns them to the page they wanted after sign-in; it also signs out automatically when the session expires. `PublicOnly` keeps signed-in users out of the login pages. Sessions are restored on reload.
+- Mock auth service (`services/auth.ts`) with a JWT-shaped token; Sign out in the top bar and account deletion now really end the session. Settings' password change and profile email now use the account store.
+
+### Fixed (found while testing)
+- The lockout disabled sign-in for **every** email, not just the locked one.
+- An explicit sign-out still showed "continue where you left off" (two redirects raced; now one, decided by the sign-out reason).
+- Restored mock accounts got an empty password; they now get an unguessable random one.
+
 ### Added — Settings page
 - `/settings` with sections in the URL (`?tab=`): a vertical list on desktop, a dropdown on phones.
 - **Profile:** name, organisation and email with validation (including the "email already used" path); live avatar preview; Save and Discard; **unsaved-changes guard** (`useBlocker` + `beforeunload`). Saving updates the top bar, greeting and report header live.

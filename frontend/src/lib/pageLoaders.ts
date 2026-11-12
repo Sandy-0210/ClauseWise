@@ -23,6 +23,8 @@ export const pageLoaders = {
   '/reports': () => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
   '/reports/:reportId': () => import('@/pages/ReportViewPage').then((m) => ({ default: m.ReportViewPage })),
   '/settings': () => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+  '/login': () => import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+  '/register': () => import('@/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })),
   '/ui-kit': () => import('@/pages/UiKitPage').then((m) => ({ default: m.UiKitPage })),
 } as const
 

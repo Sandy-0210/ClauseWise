@@ -32,7 +32,7 @@
 | 409 | Conflict (email already registered, duplicate file) |
 | 413 | File too large |
 | 422 | Validation error (Pydantic) |
-| 429 | Too many requests (rate limit) |
+| 429 | Too many requests (rate limit; e.g. 5 failed logins per email → 30 s lock) |
 | 500 | Server error (logged with request ID) |
 
 ## 2. Endpoints
@@ -49,6 +49,8 @@
 | POST | `/auth/login` | `{email, password}` | `{access_token, refresh_token, token_type, user}` |
 | POST | `/auth/refresh` | `{refresh_token}` | new `{access_token, refresh_token}` |
 | POST | `/auth/logout` | `{refresh_token}` | `204` |
+| POST | `/auth/forgot-password` | `{email}` | `202` always, whether or not the account exists (no account enumeration) |
+| POST | `/auth/reset-password` | `{token, new_password}` | `204` |
 | GET | `/auth/me` | — | `{user}` |
 
 ### 2.3 Users — `/users`

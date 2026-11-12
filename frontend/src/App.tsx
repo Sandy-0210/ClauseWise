@@ -1,9 +1,9 @@
 import { lazy, type ReactNode } from 'react'
-import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
+import { PublicOnly, RequireAuth } from '@/components/auth/RouteGuards'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Logo } from '@/components/layout/Logo'
+import { AuthLayout } from '@/components/layout/AuthLayout'
 import { RouteError } from '@/components/layout/RouteError'
-import { Button } from '@/components/ui'
 import { allNavItems } from '@/lib/navigation'
 import { pageLoaders } from '@/lib/pageLoaders'
 // Small, always-needed screens stay in the main bundle.
@@ -24,19 +24,8 @@ const ReportsPage = lazy(pageLoaders['/reports'])
 const ReportViewPage = lazy(pageLoaders['/reports/:reportId'])
 const SettingsPage = lazy(pageLoaders['/settings'])
 const UiKitPage = lazy(pageLoaders['/ui-kit'])
-
-/** Temporary auth placeholder — replaced by the real Login/Registration pages next. */
-function AuthPlaceholder({ title }: { title: string }) {
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
-      <Logo />
-      <h1 className="text-xl font-semibold">{title} page — coming next</h1>
-      <Link to="/dashboard">
-        <Button variant="outline">Go to dashboard</Button>
-      </Link>
-    </div>
-  )
-}
+const LoginPage = lazy(pageLoaders['/login'])
+const RegisterPage = lazy(pageLoaders['/register'])
 
 /** Pages that are built. Any nav item not listed here still shows the "being built" placeholder. */
 const builtPages: Record<string, ReactNode> = {
@@ -63,16 +52,32 @@ const routePathOverrides: Record<string, string> = {
 
 /**
  * Route table.
- * - Public routes (login/register) render without the sidebar.
- * - Everything under AppLayout gets sidebar + top bar.
+ * - Public routes (login/register) use AuthLayout and redirect signed-in users into the app.
+ * - Everything under AppLayout needs a session (RequireAuth) and gets the sidebar + top bar.
  * Pages not built yet show a placeholder generated from the navigation config.
  */
 const router = createBrowserRouter([
-  { path: '/login', element: <AuthPlaceholder title="Login" /> },
-  { path: '/register', element: <AuthPlaceholder title="Registration" /> },
+  // Public pages: no sidebar; a signed-in user is redirected into the app.
+  {
+    element: (
+      <PublicOnly>
+        <AuthLayout />
+      </PublicOnly>
+    ),
+    errorElement: <RouteError />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+    ],
+  },
+  // Everything else needs a session.
   {
     path: '/',
-    element: <AppLayout />,
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
     children: [
       {
         // A "pathless layout route": it adds no URL segment, only an error boundary, so a crash

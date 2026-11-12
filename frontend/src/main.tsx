@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { Toaster } from 'react-hot-toast'
 import { ThemeProvider } from '@/context/ThemeContext'
 import App from './App.tsx'
+import { restoreSession } from '@/services/auth'
 import './index.css'
+
+// Restore a saved sign-in BEFORE the first render, so a signed-in user never sees the login page flash.
+restoreSession()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

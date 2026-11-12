@@ -11,12 +11,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-/** "Priya Sharma" -> "PS" (used by Avatar). */
+/** "Priya Sharma" -> "PS", "Priya S. Rao" -> "PR" (first + last name; used by Avatar). */
 export function initials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('')
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  const first = parts[0]![0]!
+  const last = parts.length > 1 ? parts[parts.length - 1]![0]! : ''
+  return (first + last).toUpperCase()
 }

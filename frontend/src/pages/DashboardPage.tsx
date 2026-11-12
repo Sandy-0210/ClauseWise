@@ -11,7 +11,7 @@ import { StatCard } from '@/components/dashboard/StatCard'
 import { UpcomingDeadlines } from '@/components/dashboard/UpcomingDeadlines'
 import { useDashboard } from '@/hooks/useDashboard'
 import { daysUntil, formatCompactINR } from '@/lib/format'
-import { mockUser } from '@/mocks/user'
+import { useCurrentUser } from '@/hooks/useCurrentUser'
 import type { DashboardData } from '@/services/dashboard'
 import { completeReminder } from '@/services/reminders'
 
@@ -74,7 +74,7 @@ function DashboardSkeleton() {
 
 export function DashboardPage() {
   const { data, setData, loading, error, reload } = useDashboard()
-  const firstName = mockUser.fullName.split(' ')[0]
+  const firstName = useCurrentUser().fullName.split(' ')[0]
 
   const handleComplete = async (id: number) => {
     const item = data?.upcomingDeadlines.find((r) => r.id === id)

@@ -33,8 +33,8 @@ A task is marked **Completed** only after verification.
 | 1.11 | AI Assistant (mock) | Completed |
 | 1.12 | Risk Analysis | Completed |
 | 1.13 | Reminders | Completed |
-| 1.14 | Reports | Testing — awaiting your approval |
-| 1.15 | Settings | Not Started |
+| 1.14 | Reports | Completed |
+| 1.15 | Settings | Testing — awaiting your approval |
 | 1.16 | 404 + responsive polish + frontend approval | In Progress (404 page done) |
 
 ## Notes
@@ -42,6 +42,7 @@ A task is marked **Completed** only after verification.
 - Code splitting done (2026-11-11): main bundle 1,070 kB → 539 kB (323 → 173 kB gzipped); pages load on demand. Optional later win: framer-motion `LazyMotion` (≈30 kB gzipped).
 - Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.
 - Seed contract "Vendor Agreement — PrintHaus" is permanently "processing" (no job behind it), so the Documents page keeps polling every 2 s while it is listed. Harmless with mock data; real jobs always finish or fail.
+- Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. Phase 3 replaces it with bcrypt hashes in MySQL.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 
 ## Phases 2–10

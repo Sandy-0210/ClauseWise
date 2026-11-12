@@ -239,3 +239,21 @@ export interface Report {
   generatedAt: string
   content: ContractReportContent | PortfolioReportContent
 }
+
+// ---------- Settings ----------
+
+export interface UserSettings {
+  notifications: {
+    emailReminders: boolean
+    /** How many days before a deadline the email goes out. */
+    remindDaysBefore: 1 | 3 | 7 | 14
+    weeklyDigest: boolean
+    inAppAlerts: boolean
+  }
+  ai: {
+    /** How the assistant phrases explanations. */
+    explanationStyle: 'simple' | 'standard' | 'legal'
+    answerLength: 'concise' | 'detailed'
+    defaultScope: 'all' | 'ask'
+  }
+}

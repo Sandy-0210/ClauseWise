@@ -22,6 +22,7 @@ export const pageLoaders = {
   '/reminders': () => import('@/pages/RemindersPage').then((m) => ({ default: m.RemindersPage })),
   '/reports': () => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
   '/reports/:reportId': () => import('@/pages/ReportViewPage').then((m) => ({ default: m.ReportViewPage })),
+  '/settings': () => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
   '/ui-kit': () => import('@/pages/UiKitPage').then((m) => ({ default: m.UiKitPage })),
 } as const
 

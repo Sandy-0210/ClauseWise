@@ -4,7 +4,7 @@ import { RiskBadge } from '@/components/ui'
 import { contractTypeLabels, formatCompactINR, formatDate } from '@/lib/format'
 import { clauseTypeLabels, frequencyLabels, reviewStatusLabels, riskCategoryLabels } from '@/lib/labels'
 import { cn } from '@/lib/utils'
-import { mockUser } from '@/mocks/user' // Phase 7: the logged-in user's organisation
+import { useCurrentUser } from '@/hooks/useCurrentUser'
 import type { ContractReportContent, PortfolioReportContent, Report } from '@/types'
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`
@@ -239,6 +239,7 @@ function PortfolioBody({ p }: { p: PortfolioReportContent }) {
  * the app shell is hidden and the card's border/shadow/padding are removed (print: utilities).
  */
 export function ReportDocument({ report, className }: { report: Report; className?: string }) {
+  const user = useCurrentUser()
   return (
     <article className={cn('mx-auto max-w-3xl rounded-2xl border border-border bg-surface p-6 text-fg shadow-card sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none', className)}>
       <header className="mb-8 flex items-start justify-between gap-4 border-b border-border pb-6">
@@ -246,7 +247,7 @@ export function ReportDocument({ report, className }: { report: Report; classNam
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">{report.kind === 'contract' ? 'Contract intelligence report' : 'Portfolio summary'}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{report.content.kind === 'contract' ? report.content.contract.title : 'Your contract portfolio'}</h1>
           <p className="mt-1 text-sm text-fg-muted">
-            Generated {new Date(report.generatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · {mockUser.organization}
+            Generated {new Date(report.generatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} · {user.organization}
           </p>
         </div>
         {/* Hidden on phones (it squeezed the title); always shown on paper. */}

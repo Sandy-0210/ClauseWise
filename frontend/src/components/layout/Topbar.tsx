@@ -6,7 +6,8 @@ import toast from 'react-hot-toast'
 import { Avatar } from '@/components/ui'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { useTheme } from '@/hooks/useTheme'
-import { mockNotifications, mockUser } from '@/mocks/user'
+import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { mockNotifications } from '@/mocks/user'
 import { cn } from '@/lib/utils'
 
 const dropdownMotion = {
@@ -39,6 +40,7 @@ function IconButton({ label, onClick, children, active }: { label: string; onCli
 }
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
+  const user = useCurrentUser()
   const navigate = useNavigate()
   const { theme, setTheme, resolvedTheme, toggleTheme } = useTheme()
   const [query, setQuery] = useState('')
@@ -146,18 +148,18 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             aria-label="Account menu"
             aria-expanded={menu === 'user'}
           >
-            <Avatar name={mockUser.fullName} />
+            <Avatar name={user.fullName} />
             <span className="hidden text-left md:block">
-              <span className="block text-sm leading-tight font-medium">{mockUser.fullName}</span>
-              <span className="block text-xs leading-tight text-fg-subtle">{mockUser.organization}</span>
+              <span className="block text-sm leading-tight font-medium">{user.fullName}</span>
+              <span className="block text-xs leading-tight text-fg-subtle">{user.organization}</span>
             </span>
           </button>
           <AnimatePresence>
             {menu === 'user' && (
               <motion.div {...dropdownMotion} className="absolute right-0 mt-2 w-60 origin-top-right rounded-xl border border-border bg-surface p-1 shadow-pop">
                 <div className="px-3 py-2.5">
-                  <p className="text-sm font-medium">{mockUser.fullName}</p>
-                  <p className="truncate text-xs text-fg-subtle">{mockUser.email}</p>
+                  <p className="text-sm font-medium">{user.fullName}</p>
+                  <p className="truncate text-xs text-fg-subtle">{user.email}</p>
                 </div>
                 <div className="my-1 h-px bg-border" />
                 <Link to="/settings" onClick={closeMenu} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-fg-muted hover:bg-surface-muted hover:text-fg">

@@ -1,6 +1,7 @@
-import type { ChatSession, Contract, ContractDetails, ContractType, Reminder, Report } from '@/types'
+import type { ChatSession, Contract, ContractDetails, ContractType, Reminder, Report, User, UserSettings } from '@/types'
 import { mockContracts } from './contracts'
 import { mockReminders } from './reminders'
+import { DEMO_PASSWORD, mockUser } from './user'
 
 /**
  * A tiny in-memory "database" shared by every mock service.
@@ -45,6 +46,11 @@ export const db: {
   chatSessions: ChatSession[] | null
   /** null until first used (seed reports are generated from current data). */
   reports: Report[] | null
+  /** The logged-in user. Replaced (not mutated) on change, so useSyncExternalStore sees a new object. */
+  user: User
+  /** Mock only — the real backend stores a bcrypt hash, never the password. */
+  password: string
+  settings: UserSettings
 } = {
   contracts: mockContracts.map((c) => ({ ...c, isFavorite: favoriteIds.has(c.id) })),
   reminders: [...mockReminders],
@@ -52,6 +58,12 @@ export const db: {
   jobs: [],
   chatSessions: null,
   reports: null,
+  user: { ...mockUser },
+  password: DEMO_PASSWORD,
+  settings: {
+    notifications: { emailReminders: true, remindDaysBefore: 7, weeklyDigest: true, inAppAlerts: true },
+    ai: { explanationStyle: 'simple', answerLength: 'concise', defaultScope: 'all' },
+  },
 }
 
 /**

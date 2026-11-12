@@ -106,7 +106,7 @@
 | Method | Path | Description |
 |---|---|---|
 | GET | `/contracts/{id}/risks` | Risks for one contract (+ overall score) |
-| GET | `/risks` | All risks across portfolio (filters: severity, category, review_status) |
+| GET | `/risks` | All risks across the portfolio, each with contract id/title, document id and source clause title (filters: severity, category, review_status, q; paginated) |
 | GET | `/risks/summary` | Counts by severity/category, top risky contracts — for charts |
 | PATCH | `/risks/{risk_id}` | Update `review_status` |
 

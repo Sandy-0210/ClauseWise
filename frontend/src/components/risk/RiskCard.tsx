@@ -53,16 +53,14 @@ export function RiskCard({ risk: r, clauseTitle, contract, onOpenPage, onChangeS
         </div>
       </div>
       <h3 className={cn('mt-3 font-semibold', closed && 'line-through decoration-fg-subtle')}>{r.title}</h3>
-      <p className="mt-0.5 text-xs text-fg-subtle">
+      {/* Two separate pieces that wrap independently (a " · " separator dangled at line ends on phones). */}
+      <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-fg-subtle">
         {contract && (
-          <>
-            <Link to={`/contracts/${contract.id}?tab=risks`} className="font-medium text-fg-muted hover:text-primary hover:underline">
-              {contract.title}
-            </Link>
-            {clauseTitle && ' · '}
-          </>
+          <Link to={`/contracts/${contract.id}?tab=risks`} className="font-medium text-fg-muted hover:text-primary hover:underline">
+            {contract.title}
+          </Link>
         )}
-        {clauseTitle && <>From clause: {clauseTitle}</>}
+        {clauseTitle && <span>From clause: {clauseTitle}</span>}
       </p>
       <p className="mt-2 text-sm leading-relaxed text-fg">{r.explanation}</p>
       <div className="mt-3 flex gap-2.5 rounded-lg bg-surface-muted px-3 py-2.5 text-sm">

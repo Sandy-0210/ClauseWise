@@ -12,6 +12,16 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Risk Analysis page
+- `/risk-analysis`: severity tiles that double as filters, open risks by category (clickable bars), and riskiest contracts with score meters. Severity and category cross-filter each other.
+- Status tabs (Open / Reviewed / Accepted / Dismissed / All) with counts, search, pagination, all in the URL. Dashboard links such as `?level=critical` work.
+- Risk cards show the contract and source clause, a page reference that opens the extracted text, a review status with Undo, and "Ask AI about this". CSV export of the filtered list.
+- Reviewing a risk updates the tiles, tabs and riskiest-contracts counts at once, and the Dashboard's open-risk count.
+- Shared `RiskCard` component, now also used by the contract Risks tab.
+
+### Fixed
+- The contract and clause line under a risk title no longer leaves a dangling "·" when it wraps on phones.
+
 ### Added — AI Assistant page (mock RAG)
 - `/assistant` and `/assistant/:sessionId`: chat history (new, rename, delete), a scope picker (all contracts or selected ones), suggested questions based on contract type, and a composer (Enter to send, Shift+Enter for a new line, auto-grow, 1,000-character limit).
 - Answers stream word by word with Stop (keeps the partial answer, marked as stopped). Inline `[n]` citations highlight their source card, and source cards open the extracted text at the cited page. Copy and thumbs up / down on each answer.

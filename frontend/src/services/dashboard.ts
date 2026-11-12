@@ -99,8 +99,3 @@ export async function getDashboard(): Promise<DashboardData> {
   }
 }
 
-/** Phase 7: POST /api/v1/reminders/{id}/complete */
-export async function completeReminder(id: number): Promise<void> {
-  await mockDelay(300)
-  db.reminders = db.reminders.map((r) => (r.id === id ? { ...r, status: 'completed' } : r))
-}

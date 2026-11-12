@@ -1,4 +1,4 @@
-import { db } from '@/mocks/db'
+import { db, emitDbChange } from '@/mocks/db'
 import { contractTypeLabels, daysUntil } from '@/lib/format'
 import type { Contract, ContractStatus, ContractType, RiskLevel } from '@/types'
 import { advanceJobs } from './documents'
@@ -151,4 +151,5 @@ export async function deleteContracts(ids: number[]): Promise<void> {
   await mockDelay(400)
   db.contracts = db.contracts.filter((c) => !ids.includes(c.id))
   db.reminders = db.reminders.filter((r) => r.contractId === null || !ids.includes(r.contractId))
+  emitDbChange() // their reminders are gone → badge must update
 }

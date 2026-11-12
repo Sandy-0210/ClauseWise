@@ -19,6 +19,7 @@ const UploadPage = lazy(pageLoaders['/upload'])
 const DocumentsPage = lazy(pageLoaders['/documents'])
 const AssistantPage = lazy(pageLoaders['/assistant'])
 const RiskAnalysisPage = lazy(pageLoaders['/risk-analysis'])
+const RemindersPage = lazy(pageLoaders['/reminders'])
 const UiKitPage = lazy(pageLoaders['/ui-kit'])
 
 /** Temporary auth placeholder — replaced by the real Login/Registration pages next. */
@@ -42,6 +43,7 @@ const builtPages: Record<string, ReactNode> = {
   '/documents': <DocumentsPage />,
   '/assistant': <AssistantPage />,
   '/risk-analysis': <RiskAnalysisPage />,
+  '/reminders': <RemindersPage />,
 }
 
 

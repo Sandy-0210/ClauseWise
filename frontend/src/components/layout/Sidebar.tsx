@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronsLeft, ChevronsRight, Info, X } from 'lucide-react'
+import { useReminderBadge } from '@/hooks/useReminderBadge'
 import { navGroups } from '@/lib/navigation'
 import { preloadPage } from '@/lib/pageLoaders'
 import { cn } from '@/lib/utils'
@@ -15,6 +16,9 @@ interface SidebarProps {
 
 /** The navigation list — shared by the desktop sidebar and the mobile drawer. */
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  // Live badge values per path (only Reminders has one today). Zero hides the badge.
+  const reminderCount = useReminderBadge()
+  const badges: Record<string, number> = { '/reminders': reminderCount }
   return (
     <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
       {navGroups.map((group) => (
@@ -43,11 +47,13 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                 >
                   <item.icon className="size-[18px] shrink-0" aria-hidden />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                  {item.badge !== undefined &&
+                  {(badges[item.path] ?? 0) > 0 &&
                     (collapsed ? (
-                      <span className="absolute top-1.5 right-2 size-2 rounded-full bg-danger" aria-label={`${item.badge} pending`} />
+                      <span className="absolute top-1.5 right-2 size-2 rounded-full bg-danger" aria-label={`${badges[item.path]} due soon`} />
                     ) : (
-                      <span className="rounded-full bg-danger px-1.5 py-px text-[11px] font-semibold text-white">{item.badge}</span>
+                      <span className="rounded-full bg-danger px-1.5 py-px text-[11px] font-semibold text-white" aria-label={`${badges[item.path]} due soon`}>
+                        {badges[item.path]}
+                      </span>
                     ))}
                 </NavLink>
               </li>

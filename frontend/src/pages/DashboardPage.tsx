@@ -12,7 +12,8 @@ import { UpcomingDeadlines } from '@/components/dashboard/UpcomingDeadlines'
 import { useDashboard } from '@/hooks/useDashboard'
 import { daysUntil, formatCompactINR } from '@/lib/format'
 import { mockUser } from '@/mocks/user'
-import { completeReminder, type DashboardData } from '@/services/dashboard'
+import type { DashboardData } from '@/services/dashboard'
+import { completeReminder } from '@/services/reminders'
 
 function greeting() {
   const h = new Date().getHours()

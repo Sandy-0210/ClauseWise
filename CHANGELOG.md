@@ -12,6 +12,18 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
 - Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
 
+### Added — Reminders page
+- `/reminders`: summary (overdue / next 7 days / later), search, type filter, and tabs (To do / Overdue / Completed / All). The list is grouped Overdue → Today → Next 7 days → Later → Completed.
+- One-click done (with Undo), snooze 1 day or 1 week (overdue items snooze from today), edit, and delete with Undo instead of a confirmation dialog. Auto-created reminders are marked "Auto".
+- Month calendar (Monday start): today marked, title chips on wider screens and coloured dots on phones, day panel with "Add" pre-filled to that date, prev / next / Today, and arrow-key navigation with a single tab stop. View, month and day are kept in the URL.
+- Shared `ReminderFormModal` for create and edit (validation, optional contract link), now also used by Contract Details; the old `ReminderModal` was removed.
+- `services/reminders.ts` is now the single owner of reminder changes; the Dashboard and Contract Details use it.
+- **Live sidebar badge** (overdue + due within 7 days) via `useSyncExternalStore` and mock-db change events. It replaces the hard-coded "3".
+
+### Fixed
+- Calendar "Today" (and arrow keys across months) left the wrong month: two URL updates in one click overwrote each other. They are now one combined update.
+- Contract timeline: duplicate React keys when a reminder shared a date and title with an event.
+
 ### Added — Risk Analysis page
 - `/risk-analysis`: severity tiles that double as filters, open risks by category (clickable bars), and riskiest contracts with score meters. Severity and category cross-filter each other.
 - Status tabs (Open / Reviewed / Accepted / Dismissed / All) with counts, search, pagination, all in the URL. Dashboard links such as `?level=critical` work.

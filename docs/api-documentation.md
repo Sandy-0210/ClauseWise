@@ -115,7 +115,7 @@
 |---|---|---|
 | GET | `/reminders` | Filters: `status, from_date, to_date, contract_id, type` |
 | POST | `/reminders` | Create manual reminder |
-| PATCH | `/reminders/{id}` | Edit / snooze |
+| PATCH | `/reminders/{id}` | Edit title / date / type / priority / contract, or snooze (`due_date` moved forward; overdue reminders snooze from today) |
 | POST | `/reminders/{id}/complete` | Mark complete |
 | DELETE | `/reminders/{id}` | Delete |
 | GET | `/reminders/upcoming` | Next N days (dashboard widget) |

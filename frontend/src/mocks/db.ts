@@ -50,3 +50,22 @@ export const db: {
   jobs: [],
   chatSessions: null,
 }
+
+/**
+ * Change notifications ("publish / subscribe").
+ * Parts of the UI that live OUTSIDE a page — like the sidebar's Reminders badge — need to know
+ * when data changes on any page. Services call `emitDbChange()` after writing; components
+ * subscribe via `onDbChange()` (wrapped by React's useSyncExternalStore).
+ * Phase 7: the server is the source of truth, so this becomes "refetch after a mutation"
+ * (or a library like TanStack Query invalidating its cache).
+ */
+const listeners = new Set<() => void>()
+
+export function onDbChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener) // the unsubscribe function
+}
+
+export function emitDbChange() {
+  for (const listener of listeners) listener()
+}

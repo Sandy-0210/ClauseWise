@@ -16,8 +16,6 @@ export interface NavItem {
   path: string
   icon: LucideIcon
   description: string
-  /** Small count bubble in the sidebar (mock for now). */
-  badge?: number
 }
 
 export interface NavGroup {
@@ -55,7 +53,7 @@ export const navGroups: NavGroup[] = [
   {
     label: 'Manage',
     items: [
-      { label: 'Reminders', path: '/reminders', icon: Bell, description: 'Deadlines, renewals, and payment dates.', badge: 3 },
+      { label: 'Reminders', path: '/reminders', icon: Bell, description: 'Deadlines, renewals, and payment dates.' },
       { label: 'Settings', path: '/settings', icon: Settings, description: 'Profile, appearance, security, and AI preferences.' },
     ],
   },

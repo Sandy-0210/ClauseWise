@@ -16,3 +16,11 @@ export const mockReminders: Reminder[] = [
   { id: 8, contractId: 114, title: 'WeWork notice deadline', reminderType: 'renewal_notice', dueDate: daysFromNow(50), priority: 'medium', status: 'pending', source: 'auto' },
   { id: 9, contractId: 107, title: 'Loan EMI — ₹48,500', reminderType: 'payment', dueDate: daysFromNow(-8), priority: 'medium', status: 'completed', source: 'auto' },
 ]
+
+/** A few extra (manual and completed) reminders so the calendar and Completed tab aren't empty. */
+mockReminders.push(
+  { id: 10, contractId: 108, title: 'Send Q4 campaign report to Chai Point', reminderType: 'review', dueDate: daysFromNow(9), priority: 'medium', status: 'pending', source: 'manual' },
+  { id: 11, contractId: null, title: 'Renew professional indemnity insurance', reminderType: 'custom', dueDate: daysFromNow(41), priority: 'high', status: 'pending', source: 'manual' },
+  { id: 12, contractId: 113, title: 'Payroll service fee — October', reminderType: 'payment', dueDate: daysFromNow(-20), priority: 'low', status: 'completed', source: 'auto' },
+  { id: 13, contractId: 105, title: 'Probation review — Kavya Iyer', reminderType: 'review', dueDate: daysFromNow(-35), priority: 'medium', status: 'completed', source: 'manual' },
+)

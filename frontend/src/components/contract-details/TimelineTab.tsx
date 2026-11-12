@@ -28,7 +28,9 @@ export function TimelineTab({ data, onRemind }: { data: ContractDetails; onRemin
           const Icon = kindIcon[e.kind]
           const past = daysUntil(e.date) < 0
           return (
-            <li key={`${e.date}-${e.title}`} className="relative flex gap-4 pb-6 last:pb-0">
+            // Key = position + kind + date. date+title alone collided when a reminder was created from an
+            // event (same date, same title) — React needs every key in a list to be unique.
+            <li key={`${i}-${e.kind}-${e.date}`} className="relative flex gap-4 pb-6 last:pb-0">
               {/* "Today" divider between the past and future events. */}
               {i === firstFuture && i > 0 && (
                 <span className="absolute -top-3 left-12 right-0 flex items-center gap-2 text-[11px] font-semibold tracking-wide text-primary uppercase" aria-hidden>

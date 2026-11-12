@@ -19,6 +19,7 @@ export const pageLoaders = {
   '/documents': () => import('@/pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
   '/assistant': () => import('@/pages/AssistantPage').then((m) => ({ default: m.AssistantPage })),
   '/risk-analysis': () => import('@/pages/RiskAnalysisPage').then((m) => ({ default: m.RiskAnalysisPage })),
+  '/reminders': () => import('@/pages/RemindersPage').then((m) => ({ default: m.RemindersPage })),
   '/ui-kit': () => import('@/pages/UiKitPage').then((m) => ({ default: m.UiKitPage })),
 } as const
 

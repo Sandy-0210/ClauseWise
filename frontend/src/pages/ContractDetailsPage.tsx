@@ -9,14 +9,15 @@ import { DocumentPreviewModal } from '@/components/contract-details/DocumentPrev
 import { DocumentsTab } from '@/components/contract-details/DocumentsTab'
 import { EditContractModal } from '@/components/contract-details/EditContractModal'
 import { OverviewTab } from '@/components/contract-details/OverviewTab'
-import { ReminderModal, type ReminderDraft } from '@/components/contract-details/ReminderModal'
+import { ReminderFormModal } from '@/components/reminders/ReminderFormModal'
 import { RisksTab } from '@/components/contract-details/RisksTab'
 import { TimelineTab } from '@/components/contract-details/TimelineTab'
 import type { TimelineEvent } from '@/lib/timeline'
 import { useContractDetails } from '@/hooks/useContractDetails'
 import { cn } from '@/lib/utils'
 import { deleteContracts, restoreContract, setContractsStatus, toggleFavorite } from '@/services/contracts'
-import { createReminder, updateContract, updateRiskStatus, verifyEntity, type ContractPatch } from '@/services/contractDetails'
+import { updateContract, updateRiskStatus, verifyEntity, type ContractPatch } from '@/services/contractDetails'
+import { createReminder, type ReminderInput } from '@/services/reminders'
 import type { ContractDetails, RiskReviewStatus } from '@/types'
 
 type TabValue = 'overview' | 'clauses' | 'risks' | 'documents' | 'timeline'
@@ -100,7 +101,7 @@ export function ContractDetailsPage() {
 
   const [editOpen, setEditOpen] = useState(false)
   const [preview, setPreview] = useState<{ docId: number; page: number } | null>(null)
-  const [reminder, setReminder] = useState<{ draft: ReminderDraft; key: number } | null>(null)
+  const [reminder, setReminder] = useState<{ draft: ReminderInput; key: number } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -144,8 +145,8 @@ export function ContractDetailsPage() {
     setReminder({
       key: Date.now(), // new key = fresh form state every time it opens
       draft: event
-        ? { title: event.title, dueDate: event.date, reminderType: event.reminderType, priority: event.kind === 'notice' || event.kind === 'expiry' ? 'high' : 'medium' }
-        : { title: '', dueDate: '', reminderType: 'custom', priority: 'medium' },
+        ? { title: event.title, dueDate: event.date, reminderType: event.reminderType, priority: event.kind === 'notice' || event.kind === 'expiry' ? 'high' : 'medium', contractId: c.id }
+        : { title: '', dueDate: '', reminderType: 'custom', priority: 'medium', contractId: c.id },
     })
 
   const onToggleFavorite = async () => {
@@ -173,7 +174,7 @@ export function ContractDetailsPage() {
     toast.success(status === 'open' ? 'Risk reopened' : `Risk marked ${status}`)
   }
 
-  const onCreateReminder = async (draft: ReminderDraft) => {
+  const onCreateReminder = async (draft: ReminderInput) => {
     const created = await createReminder({ ...draft, contractId: c.id })
     patch((d) => ({ ...d, reminders: [...d.reminders, created] }))
     setReminder(null)
@@ -268,7 +269,7 @@ export function ContractDetailsPage() {
       {/* Modals. `key` remounts each form so it starts from fresh values every time. */}
       <EditContractModal key={`edit-${c.id}-${editOpen}`} contract={c} open={editOpen} onClose={() => setEditOpen(false)} onSave={onSaveEdit} />
       <DocumentPreviewModal document={previewDoc} page={preview?.page ?? 1} onPageChange={(page) => setPreview((p) => p && { ...p, page })} onClose={() => setPreview(null)} />
-      {reminder && <ReminderModal key={reminder.key} open initial={reminder.draft} onClose={() => setReminder(null)} onCreate={onCreateReminder} />}
+      {reminder && <ReminderFormModal key={reminder.key} open mode="create" initial={reminder.draft} onClose={() => setReminder(null)} onSubmit={onCreateReminder} />}
       <Modal
         open={confirmDelete}
         onClose={() => !deleting && setConfirmDelete(false)}

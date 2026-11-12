@@ -5,6 +5,18 @@ export function parseDate(iso: string): Date {
   return new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
 }
 
+/** Local calendar date as "YYYY-MM-DD" (toISOString() would use UTC and can be off by a day in India). */
+export function isoDate(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** "2026-11-12" + 7 → "2026-11-19" */
+export function addDays(iso: string, days: number): string {
+  const d = parseDate(iso)
+  d.setDate(d.getDate() + days)
+  return isoDate(d)
+}
+
 /** Whole days from today until `iso` (negative = in the past). */
 export function daysUntil(iso: string): number {
   const today = new Date()

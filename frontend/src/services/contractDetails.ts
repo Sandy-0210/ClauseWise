@@ -1,6 +1,6 @@
 import { buildContractDetails } from '@/mocks/contractDetails'
 import { db, type StoredAnalysis } from '@/mocks/db'
-import type { Contract, ContractDetails, Reminder, RiskReviewStatus } from '@/types'
+import type { Contract, ContractDetails, RiskReviewStatus } from '@/types'
 import { statusFromDates } from './contracts'
 import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
@@ -12,7 +12,6 @@ import { mockDelay } from './mockApi'
  *   PATCH /api/v1/contracts/{id}
  *   PATCH /api/v1/risks/{risk_id}
  *   PATCH /api/v1/entities/{entity_id}
- *   POST  /api/v1/reminders
  */
 
 /** Thrown when the id doesn't exist (or, with the real API, isn't yours → 404). */
@@ -97,11 +96,4 @@ export async function verifyEntity(contractId: number, entityId: number): Promis
   await mockDelay(150)
   const entity = analysisFor(findContract(contractId)).entities.find((e) => e.id === entityId)
   if (entity) entity.userVerified = true
-}
-
-export async function createReminder(input: Omit<Reminder, 'id' | 'status' | 'source'>): Promise<Reminder> {
-  await mockDelay(300)
-  const reminder: Reminder = { ...input, id: Math.max(0, ...db.reminders.map((r) => r.id)) + 1, status: 'pending', source: 'manual' }
-  db.reminders.push(reminder)
-  return reminder
 }

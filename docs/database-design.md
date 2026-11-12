@@ -2,7 +2,8 @@
 
 | Version | Status | Last updated |
 |---|---|---|
-| 0.1 | Phase 0 design — implemented in Phase 2 | 2026-11-11 |
+| 0.1 | Phase 0 design | 2026-11-11 |
+| 0.2 | Phase 2 revision: 8 changes found by comparing the design with the finished frontend (see §7) | 2026-11-13 |
 
 ---
 
@@ -26,6 +27,10 @@ erDiagram
     USERS ||--o{ REMINDERS : has
     USERS ||--o{ CHAT_SESSIONS : has
     USERS ||--o{ ACTIVITY_LOGS : generates
+    USERS ||--|| USER_SETTINGS : has
+    USERS ||--o{ PASSWORD_RESET_TOKENS : has
+    USERS ||--o{ NOTIFICATION_READS : has
+    USERS ||--o{ REPORTS : owns
 
     CONTRACTS ||--o{ DOCUMENTS : contains
     CONTRACTS ||--o{ CLAUSES : has
@@ -33,7 +38,7 @@ erDiagram
     CONTRACTS ||--o{ RISK_ASSESSMENTS : has
     CONTRACTS ||--o{ PAYMENT_OBLIGATIONS : has
     CONTRACTS ||--o{ REMINDERS : triggers
-    CONTRACTS ||--o{ REPORTS : produces
+    CONTRACTS |o--o{ REPORTS : "about (contract reports only)"
 
     DOCUMENTS ||--o{ DOCUMENT_PAGES : has
     DOCUMENTS ||--o{ DOCUMENT_CHUNKS : split_into
@@ -189,7 +194,7 @@ erDiagram
         bigint id PK
         bigint user_id FK
         varchar title
-        enum scope
+        enum scope_all_or_selected
         datetime created_at
         datetime updated_at
     }
@@ -199,6 +204,8 @@ erDiagram
         enum role
         longtext content
         bool grounded
+        bool stopped
+        enum feedback
         int latency_ms
         datetime created_at
     }
@@ -212,8 +219,10 @@ erDiagram
     }
     REPORTS {
         bigint id PK
-        bigint contract_id FK
-        enum report_type
+        bigint user_id FK
+        bigint contract_id FK "nullable"
+        enum kind
+        varchar title
         json content
         varchar file_path
         datetime generated_at
@@ -222,8 +231,42 @@ erDiagram
         bigint id PK
         bigint user_id FK
         char token_hash UK
+        varchar device_label
+        varchar ip_address
+        datetime created_at
+        datetime last_used_at
         datetime expires_at
         datetime revoked_at
+    }
+    USER_SETTINGS {
+        bigint user_id PK
+        bool email_reminders
+        tinyint remind_days_before
+        bool weekly_digest
+        bool in_app_alerts
+        enum explanation_style
+        enum answer_length
+        enum default_scope
+        datetime updated_at
+    }
+    LOGIN_ATTEMPTS {
+        bigint id PK
+        varchar email
+        varchar ip_address
+        bool success
+        datetime attempted_at
+    }
+    PASSWORD_RESET_TOKENS {
+        bigint id PK
+        bigint user_id FK
+        char token_hash UK
+        datetime expires_at
+        datetime used_at
+    }
+    NOTIFICATION_READS {
+        bigint user_id PK
+        varchar notification_key PK
+        datetime read_at
     }
     ACTIVITY_LOGS {
         bigint id PK
@@ -310,12 +353,24 @@ Tracks pipeline progress. `stage` ENUM matches document status; `progress` 0–1
 `reminder_type` ENUM('expiry','renewal_notice','payment','review','custom'); `priority` ENUM('low','medium','high'); `status` ENUM('pending','completed','snoozed','dismissed'); `source` ENUM('auto','manual'). `contract_id` nullable (custom reminders). INDEX `(user_id, status, due_date)`.
 
 ### 3.11 `chat_sessions`, `chat_messages`, `chat_message_sources`
-`scope` ENUM('single','multiple','all'). `role` ENUM('user','assistant','system'). `chat_message_sources.chunk_id` FK ON DELETE SET NULL (keep message even if document deleted; `page_number` duplicated so citation still displays). INDEX `(session_id, created_at)`.
+`scope` ENUM('all','selected') — `selected` uses the `chat_session_contracts` rows. `chat_messages.stopped` (user pressed Stop) and `feedback` ENUM('up','down') NULL. `role` ENUM('user','assistant','system'). `chat_message_sources.chunk_id` FK ON DELETE SET NULL (keep message even if document deleted; `page_number` duplicated so citation still displays). INDEX `(session_id, created_at)`.
 
 ### 3.12 `reports`, `refresh_tokens`, `activity_logs`
-- `reports.content` JSON snapshot of the report so it can be re-rendered.
-- `refresh_tokens.token_hash` — we store a SHA-256 of the token, not the token itself.
+- `reports`: `user_id` FK (owner — a **portfolio** report has no contract), `kind` ENUM('contract','portfolio'), `title`, `contract_id` NULL, FK ON DELETE SET NULL (the snapshot survives the contract), `content` JSON snapshot so it can be re-rendered exactly as generated. INDEX `(user_id, generated_at)`.
+- `refresh_tokens.token_hash` — we store a SHA-256 of the token, not the token itself. `device_label` ("Chrome on macOS"), `ip_address`, `last_used_at` power Settings → "Where you're signed in".
 - `activity_logs` — powers the dashboard "Recent activity" feed.
+
+### 3.13 `user_settings` (one row per user)
+Primary key = `user_id` (FK ON DELETE CASCADE) — a 1:1 table. Columns mirror Settings: `email_reminders`, `remind_days_before` (1/3/7/14, CHECK), `weekly_digest`, `in_app_alerts`, `explanation_style` ENUM('simple','standard','legal'), `answer_length` ENUM('concise','detailed'), `default_scope` ENUM('all','ask'). Separate table so `users` stays small and preferences can grow without touching login data.
+
+### 3.14 `login_attempts`
+`email` (lowercase, **not** an FK — attempts on non-existent emails must be counted too, or attackers could tell which emails have accounts), `ip_address`, `success`, `attempted_at`. INDEX `(email, attempted_at)`: "failures for this email in the last 15 minutes". Old rows are deleted by a cleanup job.
+
+### 3.15 `password_reset_tokens`
+`user_id` FK CASCADE, `token_hash` CHAR(64) UNIQUE (SHA-256; the real token is only in the email), `expires_at` (30 minutes), `used_at` (one use only).
+
+### 3.16 `notification_reads`
+Composite primary key `(user_id, notification_key)`. Notifications are **derived** (due reminders, AI results), so we store only which ones were read, e.g. key `rem-12-2026-11-20` (a snoozed reminder gets a new key and notifies again).
 
 ## 4. Example Queries (what the app will ask)
 
@@ -339,4 +394,16 @@ GROUP BY r.severity;
 - A seed script will insert a demo user and sample contracts for testing.
 
 ## 6. Status
-Design only. Tables are created in **Phase 2** after frontend approval.
+Phase 2 in progress — implemented with SQLAlchemy models and Alembic migrations in `backend/`.
+
+## 7. Changes in v0.2 (found by comparing with the Phase 1 frontend)
+| # | Change | Reason |
+|---|---|---|
+| 1 | `reports`: + `user_id`, `kind`, `title`; `contract_id` nullable | Portfolio reports belong to no contract |
+| 2 | `chat_sessions.scope` → `all` / `selected` | Matches the Assistant's scope picker |
+| 3 | `chat_messages`: + `stopped`, `feedback` | Stop button and 👍/👎 in the Assistant |
+| 4 | New `user_settings` | Settings → Notifications and AI & privacy |
+| 5 | `refresh_tokens`: + `device_label`, `ip_address`, `created_at`, `last_used_at` | "Where you're signed in" |
+| 6 | New `login_attempts` | Lockout after 5 failures per email, without revealing which emails exist |
+| 7 | New `password_reset_tokens` | Forgot-password flow |
+| 8 | New `notification_reads` | Read state for the bell's notifications |

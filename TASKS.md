@@ -50,10 +50,21 @@ A task is marked **Completed** only after verification.
 - Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. Phase 3 replaces it with bcrypt hashes in MySQL.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 
-## Phases 2–10
+## Phase 2 — MySQL Database
+| # | Task | Status |
+|---|---|---|
+| 2.1 | Review design against the frontend (8 changes → design v0.2) | Completed |
+| 2.2 | Start MySQL; create `clausewise` database and app user | In Progress |
+| 2.3 | Backend skeleton: Python 3.11 venv, requirements, `.env.example`, config | Not Started |
+| 2.4 | SQLAlchemy models for all tables | Not Started |
+| 2.5 | First Alembic migration; inspect tables in MySQL | Not Started |
+| 2.6 | Seed script (demo user + sample data) | Not Started |
+| 2.7 | Database tests (constraints, cascades, indexes) | Not Started |
+| 2.8 | Docs, TASKS, Git checkpoint, your approval | Not Started |
+
+## Phases 3–10
 | Phase | Status |
 |---|---|
-| 2 — MySQL Database | Not Started |
 | 3 — FastAPI Backend | Not Started |
 | 4 — Document Processing | Not Started |
 | 5 — RAG | Not Started |
@@ -67,5 +78,5 @@ A task is marked **Completed** only after verification.
 | # | Decision | Default if you don't choose |
 |---|---|---|
 | D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
-| D2 | Backend Python version | Python 3.12 venv (3.14 may lack ML wheels) |
+| D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | Create a private repo when you're ready to push |

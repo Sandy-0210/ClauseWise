@@ -3,6 +3,169 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 1 polish
+#### Added
+- **Error states everywhere:** a shared `LoadError` ("Couldn't load … / Try again", announced to screen readers) and a `useAsync` hook. Risk Analysis, Reminders, Reports, a single report, the AI Assistant (history, contract picker, saved chat) and Settings (sign-ins, notifications, AI) used to stay on a skeleton forever when loading failed.
+- **Failed saves roll back:** optimistic changes (risk status, reminder done/delete, favourite, "Mark as correct", chat scope) return to their old value with an error toast. Forms and confirm dialogs stay open with the user's input so they can retry.
+- **Real notifications:** the bell lists reminders that are overdue or due within 7 days and recent AI results (analysis complete, risks found), each linking to the right page. "Mark all read" works and clicking an item marks it read.
+- **"In-app alerts" setting works:** turning it off hides the bell dot and the sidebar Reminders badge right away.
+- Dev-only tools: `simulateFailures(true|false)` (fault injection in `mockDelay`) and `runA11y()` (axe-core audit). Neither ships in production.
+
+#### Fixed
+- **Accessibility (axe-core, WCAG 2.1 AA):** text colours with too little contrast (`--fg-subtle`, danger text, dark-mode primary); visible labels not part of the accessible name ("p. 4" chips, account button, calendar days); calendar grid missing its `row` elements. Result: 0 violations, light and dark.
+- `/ui-kit` and the 404 page kept the previous page's tab title.
+- Upload progress polling crashed on a single failed status check; it now skips that check and retries.
+- Two document requests skipped the shared `mockDelay`.
+
+#### Removed
+- `ComingSoonPage` and the mock notification list (all pages are built; notifications are real).
+
+### Added — Phase 1 foundation
+- `frontend/` app: Vite 8, React 19, TypeScript, Tailwind CSS v4, React Router 7, Lucide, Recharts, Framer Motion, React Hot Toast.
+- Design tokens with light/dark themes and a persisted theme switcher (light / dark / system).
+- UI components: Button, Card, Badge, RiskBadge, Input, Textarea, Select, Modal, Tabs, Skeleton, EmptyState, Avatar, PageHeader.
+- App layout: collapsible sidebar, mobile navigation drawer, top bar with search (⌘K), notifications and account menus.
+- Routes for all 12 pages (placeholders), `/ui-kit` design-system showcase, 404 page.
+- Theme choice (Light / Dark / System) in the account menu — previously only the light/dark toggle was reachable.
+- Browser tab title follows the current page (e.g. "Risk Analysis · ClauseWise").
+
+### Added — Login and Registration
+- `/login`: email and password (show/hide), "Keep me signed in" (localStorage, 30 days, vs sessionStorage, 8 h), a generic "Email or password is incorrect" error, **lockout after 5 failed attempts per email** with a countdown, a forgot-password flow with an identical confirmation for any email, and a **development-only** demo account helper.
+- `/register`: name, email, password and confirmation with a live rules checklist, required terms acceptance, an "already exists → Sign in instead" message, and automatic sign-in.
+- Split-screen `AuthLayout` (brand panel on desktop, theme toggle, its own Suspense).
+- **Protected routes:** `RequireAuth` redirects signed-out visitors to `/login` and returns them to the page they wanted after sign-in; it also signs out automatically when the session expires. `PublicOnly` keeps signed-in users out of the login pages. Sessions are restored on reload.
+- Mock auth service (`services/auth.ts`) with a JWT-shaped token; Sign out in the top bar and account deletion now really end the session. Settings' password change and profile email now use the account store.
+
+### Fixed (found while testing)
+- The lockout disabled sign-in for **every** email, not just the locked one.
+- An explicit sign-out still showed "continue where you left off" (two redirects raced; now one, decided by the sign-out reason).
+- Restored mock accounts got an empty password; they now get an unguessable random one.
+
+### Added — Settings page
+- `/settings` with sections in the URL (`?tab=`): a vertical list on desktop, a dropdown on phones.
+- **Profile:** name, organisation and email with validation (including the "email already used" path); live avatar preview; Save and Discard; **unsaved-changes guard** (`useBlocker` + `beforeunload`). Saving updates the top bar, greeting and report header live.
+- **Password & security:** change password (current / new / confirm, show-hide, live rule checklist, fields cleared after success); signed-in devices with "Sign out others".
+- **Appearance:** Light / Dark / System, plus a **Reduce animations** switch (framer-motion `MotionConfig` + CSS; the OS setting is always respected).
+- **Notifications** and **AI & privacy:** auto-saving switches and choices; "Show sources" is locked on by design; plain-language note on how documents are used.
+- **Data & account:** export everything as JSON (no password included); delete account behind a type-your-email confirmation (demo: nothing is deleted).
+- New `Switch` UI component, `services/settings.ts`, `useCurrentUser` hook.
+
+### Fixed
+- Avatar initials use first + last name ("Priya S. Rao" → PR).
+
+### Added — Reports page
+- `/reports`: generator for a **contract report** (choose a contract and sections: summary, key terms, risks, clauses, payments & dates) or a **portfolio summary**, with step-by-step progress. Saved-reports list with delete confirmation. `/reports?contract=101` (from "Generate report") pre-selects the contract.
+- `/reports/:id`: document-style report with page references to the original PDF and an AI disclaimer. **Save as PDF** uses the browser's print dialog with print styles: app shell hidden, A4 margins, light theme while printing, no page breaks inside items. **Regenerate** makes a new snapshot from current data.
+- Reports are JSON snapshots (`reports.content`): later contract changes don't alter a saved report.
+- `services/reports.ts`; generated reports appear in the activity feed.
+
+### Fixed
+- Report section checklist order now matches the printed order. Delete wording fits portfolio reports. The report header logo no longer squeezes the title on phones.
+
+### Added — Reminders page
+- `/reminders`: summary (overdue / next 7 days / later), search, type filter, and tabs (To do / Overdue / Completed / All). The list is grouped Overdue → Today → Next 7 days → Later → Completed.
+- One-click done (with Undo), snooze 1 day or 1 week (overdue items snooze from today), edit, and delete with Undo instead of a confirmation dialog. Auto-created reminders are marked "Auto".
+- Month calendar (Monday start): today marked, title chips on wider screens and coloured dots on phones, day panel with "Add" pre-filled to that date, prev / next / Today, and arrow-key navigation with a single tab stop. View, month and day are kept in the URL.
+- Shared `ReminderFormModal` for create and edit (validation, optional contract link), now also used by Contract Details; the old `ReminderModal` was removed.
+- `services/reminders.ts` is now the single owner of reminder changes; the Dashboard and Contract Details use it.
+- **Live sidebar badge** (overdue + due within 7 days) via `useSyncExternalStore` and mock-db change events. It replaces the hard-coded "3".
+
+### Fixed
+- Calendar "Today" (and arrow keys across months) left the wrong month: two URL updates in one click overwrote each other. They are now one combined update.
+- Contract timeline: duplicate React keys when a reminder shared a date and title with an event.
+
+### Added — Risk Analysis page
+- `/risk-analysis`: severity tiles that double as filters, open risks by category (clickable bars), and riskiest contracts with score meters. Severity and category cross-filter each other.
+- Status tabs (Open / Reviewed / Accepted / Dismissed / All) with counts, search, pagination, all in the URL. Dashboard links such as `?level=critical` work.
+- Risk cards show the contract and source clause, a page reference that opens the extracted text, a review status with Undo, and "Ask AI about this". CSV export of the filtered list.
+- Reviewing a risk updates the tiles, tabs and riskiest-contracts counts at once, and the Dashboard's open-risk count.
+- Shared `RiskCard` component, now also used by the contract Risks tab.
+
+### Fixed
+- The contract and clause line under a risk title no longer leaves a dangling "·" when it wraps on phones.
+
+### Added — AI Assistant page (mock RAG)
+- `/assistant` and `/assistant/:sessionId`: chat history (new, rename, delete), a scope picker (all contracts or selected ones), suggested questions based on contract type, and a composer (Enter to send, Shift+Enter for a new line, auto-grow, 1,000-character limit).
+- Answers stream word by word with Stop (keeps the partial answer, marked as stopped). Inline `[n]` citations highlight their source card, and source cards open the extracted text at the cited page. Copy and thumbs up / down on each answer.
+- Mock RAG (`services/mockRag.ts`): retrieval limited to the scope, a relevance threshold plus a question-coverage gate, a refusal when evidence is missing, summary and risk intents, and multi-contract answers.
+- RAG evaluation set (`services/ragEval.ts`, 24 cases) available as `runRagEval()` in the dev console; 24/24 pass.
+- Deep links: "Ask AI" buttons (`?contract=…&q=…`) start a scoped chat and ask automatically.
+- Safe rendering: bold, bullets and citations are built as React elements, so no HTML is injected.
+
+### Fixed
+- The page was remounted when `/assistant` became `/assistant/3` (two routes, and a layout keyed by URL), which lost the answer mid-stream. Now one optional-parameter route, with the layout keyed by route id.
+- The message box measured itself before layout and stayed 160 px tall; it now re-measures when its width changes.
+- "CEO's salary" answered with an employee's salary; fixed with a coverage gate. Generic question words ("explain", "clause", "means") no longer cause false refusals.
+- Source cards overflowed on phones (grid without `grid-cols-1`).
+- A Stop pressed before any text arrived no longer saves an empty answer.
+
+### Changed — Performance: code splitting
+- Pages are lazy-loaded (`React.lazy` + `Suspense`), one chunk per page. First load drops from 1,070 kB to 539 kB (323 → 173 kB gzipped); Recharts (≈390 kB) loads only with the Dashboard.
+- Sidebar links preload their page on hover or keyboard focus.
+- New `PageFallback` (skeleton + top loading bar) and `RouteError` (crash / failed chunk → Reload or Go to dashboard, shown inside the app shell; technical details only in development).
+- `chunkSizeWarningLimit` set to 600 kB, just above the framework baseline, so a heavy library leaking into the main bundle still warns.
+- `.claude/launch.json`: `frontend-prod` runs the production build (`vite preview` on port 4173).
+
+### Added — Document Management page
+- `/documents`: every uploaded file across all contracts, with stats (documents, pages read / OCR, storage used against a 1 GB meter, items needing attention).
+- Status tabs (All / Processed / Processing / Failed) with counts, debounced search over file and contract names, sorting, pagination — all in the URL.
+- Live status: processing rows show the current stage and progress and refresh every 2 s until done.
+- Row actions: view extracted text, open contract, download (Phase 7 notice), try processing again (failed files), and delete with a confirmation that explains the consequences. You can't delete a contract's only document; deleting a failed first upload also removes its empty draft contract.
+- Table on desktop (Uploaded column folds under the file name below 1280 px) and cards on phones.
+- `listDocuments` / `deleteDocument` in `services/documents.ts`.
+
+### Added — Document Upload page
+- `/upload`: drag-and-drop or file picker, up to 10 PDFs at once.
+- Checks in the browser before upload (`lib/pdf.ts`): real file type from the `%PDF-` magic bytes, 20 MB limit, empty files, password-protected PDFs (`/Encrypt`), scanned-PDF detection (no `/Font` → OCR badge), page count, and a SHA-256 fingerprint for duplicate detection (in the list = blocked; uploaded before = warning with a link).
+- Per-file details: add as a new contract (title, type guessed from the file name, other party) or as a new version of an existing contract (`/upload?contract=101` pre-selects it).
+- Upload progress with Cancel (`AbortController`), then live processing stages (reading text / OCR → splitting → indexing → AI analysis) by polling a status service; failed files show the reason and Try again.
+- Mock upload pipeline (`services/documents.ts`) that mirrors the planned 202 + background job + status polling design. Jobs finish even after leaving the page; new contracts appear on the Dashboard, the Contracts list, and the activity feed.
+- Warns before closing the tab during an active upload.
+
+### Fixed
+- Two identical files added at the same moment were both accepted (race condition): the duplicate check now runs inside React's functional state update.
+- Document ids came from a module-level counter that reset on hot reload, which gave two documents the same id. Ids are now "largest stored id + 1".
+- Contracts whose analysis failed (status Draft) showed "Analysing…" and template clauses. They now show "Not analysed", an "Analysis failed — upload again" card, and disabled AI actions.
+
+### Added — Contract Details page
+- `/contracts/:id` with breadcrumb, favourite, Ask AI / Generate report links, and an actions menu (edit, add reminder, archive / restore, delete). The active tab is stored in the URL (`?tab=risks`).
+- **Overview:** AI summary + expandable detailed summary, key terms with page references, a low-confidence warning and "Mark as correct", payment obligations, a risk score meter, and the contract's reminders.
+- **Clauses:** filter chips by clause type, search, a plain-English explanation first with the original wording on demand, copy, Ask AI, a linked-risk badge, and AI confidence.
+- **Risks:** legal disclaimer, severity stripe + badge, category, "What you can do" recommendation, and a review status (open / reviewed / accepted / dismissed) that updates the Dashboard's open-risk count.
+- **Documents:** file info, OCR badge, extracted-text viewer with page navigation; every "p. N" chip opens the document at that page.
+- **Timeline:** all key dates (start, payments, notice deadline, expiry, your reminders) with a "Today" divider; one-click reminder pre-filled from an event.
+- Edit-details form with validation (corrected values become "Verified"; status is recalculated from dates), reminder form, and delete confirmation.
+- Loading skeleton, not-found state (`/contracts/999`, `/contracts/abc`), and a processing state that shows the pipeline stages.
+- Mock AI analysis per contract type (`mocks/contractDetails.ts`), plus `services/contractDetails.ts` and `hooks/useContractDetails.ts`.
+
+### Fixed
+- Mock notice periods now match their auto-reminders (the lease notice deadline was inconsistent with the Dashboard).
+- Detail pages get their own browser-tab title (it showed "All Contracts").
+
+### Added — All Contracts page
+- `/contracts`: status tabs with live counts, debounced search, type / risk / favourites filters, sort dropdown + sortable column headers, pagination — all stored in the URL.
+- Table (desktop) and card list (phones); star to favourite (optimistic update); row "⋯" menu (view, ask AI, favourite, archive / restore, delete).
+- Bulk select with archive / delete; archive toast with Undo; delete confirmation dialog listing affected contracts.
+- Export CSV of all matching contracts (formula-injection safe, UTF-8 BOM for Excel).
+- Empty states for no contracts, no matches, and empty tabs; loading skeleton; dims old rows while refetching.
+- Reusable UI: `DropdownMenu` (portal, keyboard navigation, flips upward), `Pagination`, `Checkbox`; hooks `useDebounce`, `useContractQuery`.
+- Shared in-memory mock database (`mocks/db.ts`) used by Dashboard and Contracts services.
+
+### Fixed
+- Restoring an archived contract now recomputes its status from dates (it was always set to Active).
+- `PageHeader` actions no longer stack vertically when the title wraps.
+
+### Added — Dashboard page
+- `/dashboard`: greeting, an attention banner (overdue / due this week / critical risk), and 4 KPI cards that link to filtered pages.
+- Charts: upcoming expiries per month (Recharts, with hover tooltip listing the contracts), risk overview as a segmented bar with legend counts, and contracts by type as ranked bars.
+- Upcoming deadlines list with "Mark done" (animated removal + toast), a "Needs attention" table of the highest risk scores (stacked list on phones), and a recent-activity timeline.
+- Loading skeleton and error state with retry.
+- Mock data layer: `mocks/contracts|reminders|activity.ts` (dates relative to today), `services/dashboard.ts`, `hooks/useDashboard.ts`, `lib/format.ts` (INR lakh/crore, relative dates).
+- Colour-blind-safe chart risk tokens (`--risk-*`) for light and dark themes.
+- `/contracts/:id` placeholder route so dashboard links work before Contract Details exists.
+
+### Fixed
+- Mobile navigation drawer now closes with Escape, locks background scrolling while open, and closes automatically when the window widens to desktop size.
 
 ## [0.0.0-planning] — 2026-11-11
 ### Added

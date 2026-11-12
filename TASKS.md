@@ -15,27 +15,40 @@ A task is marked **Completed** only after verification.
 | 0.7 | Folder structure | Completed |
 | 0.8 | Roadmap, testing strategy, deployment strategy, challenges | Completed |
 | 0.9 | README, TASKS, CHANGELOG, .gitignore, Git init | Completed |
-| 0.10 | **Your review and approval of Phase 0** | In Progress |
+| 0.10 | Your review and approval of Phase 0 | Completed |
 
 ## Phase 1 — Frontend
 | # | Task | Status |
 |---|---|---|
-| 1.1 | Vite + React + TS + Tailwind setup | Not Started |
-| 1.2 | Design system & theme (light/dark) | Not Started |
-| 1.3 | App layout (sidebar, topbar, mobile) | Not Started |
-| 1.4 | Login page | Not Started |
-| 1.5 | Registration page | Not Started |
-| 1.6 | Dashboard | Not Started |
-| 1.7 | All Contracts | Not Started |
-| 1.8 | Contract Details | Not Started |
-| 1.9 | Document Upload | Not Started |
-| 1.10 | Document Management | Not Started |
-| 1.11 | AI Assistant (mock) | Not Started |
-| 1.12 | Risk Analysis | Not Started |
-| 1.13 | Reminders | Not Started |
-| 1.14 | Reports | Not Started |
-| 1.15 | Settings | Not Started |
-| 1.16 | 404 + responsive polish + frontend approval | Not Started |
+| 1.1 | Vite + React + TS + Tailwind setup | Completed |
+| 1.2 | Design system & theme (light/dark) | Completed |
+| 1.3 | App layout (sidebar, topbar, mobile) | Completed |
+| 1.4 | Login page | Completed |
+| 1.5 | Registration page | Completed |
+| 1.6 | Dashboard | Completed |
+| 1.7 | All Contracts | Completed |
+| 1.8 | Contract Details | Completed |
+| 1.9 | Document Upload | Completed |
+| 1.10 | Document Management | Completed |
+| 1.11 | AI Assistant (mock) | Completed |
+| 1.12 | Risk Analysis | Completed |
+| 1.13 | Reminders | Completed |
+| 1.14 | Reports | Completed |
+| 1.15 | Settings | Completed |
+| 1.16 | 404 + responsive polish + frontend approval | Completed |
+
+## Notes
+- 2026-11-13: **Phase 1 approved.** Next: Phase 2 (MySQL database).
+- 2026-11-13 polish (1.16): every route checked at 3 sizes; axe-core accessibility audit 0 violations (light + dark); fault injection added and every page now shows an error with "Try again" instead of a stuck skeleton; failed saves roll back; real notifications in the bell; "In-app alerts" setting now works; dead "coming soon" page removed.
+- 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
+- Code splitting done (2026-11-11): main bundle 1,070 kB → 539 kB (323 → 173 kB gzipped); pages load on demand. Optional later win: framer-motion `LazyMotion` (≈30 kB gzipped).
+- Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.
+- Seed contract "Vendor Agreement — PrintHaus" is permanently "processing" (no job behind it), so the Documents page keeps polling every 2 s while it is listed. Harmless with mock data; real jobs always finish or fail.
+- **Before any deployment (Phase 7/9): remove the mock layer.** The production bundle currently contains the mock database, including the demo account's password. That's harmless for mock data, but it shows that anything in frontend code is public.
+- **Data isolation is mocked:** every account (including newly registered ones) sees the same sample workspace. Real per-user isolation (NFR-2) is enforced by the backend in Phase 3 (every query filtered by the JWT's user id).
+- Newly registered mock accounts last until reload; a restored session stays signed in but can't sign in again by password after a reload (passwords are never stored in the browser).
+- Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. Phase 3 replaces it with bcrypt hashes in MySQL.
+- Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 
 ## Phases 2–10
 | Phase | Status |

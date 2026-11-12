@@ -177,7 +177,16 @@ Rule-based checks complement the LLM (e.g. regex for currency amounts and dates)
   - **Refusal accuracy** — for 5–10 unanswerable questions, does it correctly say "not specified"?
 - Results recorded in `docs/testing-report.md`.
 
-## 7. Configuration (planned `.env` keys)
+## 7. Phase 1 mock and lessons learned (implemented 2026-11-11)
+
+The AI Assistant page already runs a **mock RAG** (`frontend/src/services/mockRag.ts`) with the same contract as the real pipeline: scope filtering → retrieval → relevance gate → answer built only from retrieved passages → numbered citations with document, page and snippet. It uses keyword overlap and a hand-written synonym list where Phase 5 will use embeddings.
+
+Lessons that carry straight into Phase 5:
+1. **A score threshold alone is not enough.** "What is the CEO's salary?" matched an employee's salary clause on the word *salary* and answered confidently, about the wrong person. Fix: a **coverage** check (most of the question's key terms must be covered by the passage). Phase 5 equivalent: combine a similarity threshold with an LLM instruction plus an evaluation case that asks about absent entities.
+2. **Generic question words hurt matching.** "Explain the … clause and what it means for me" was refused because *explain / clause / means* never appear in contract text. Phase 5: embeddings handle this better, but keep such phrasings in the evaluation set.
+3. **Keep an evaluation set from day one.** `frontend/src/services/ragEval.ts` (24 cases: 19 must cite the right page, 5 must refuse) runs in the dev console as `runRagEval()`. It caught both problems above. Current result: 24/24. Phase 5 reruns the same questions against the real pipeline.
+
+## 8. Configuration (planned `.env` keys)
 ```
 LLM_PROVIDER=gemini            # gemini | openai | ollama
 GEMINI_API_KEY=

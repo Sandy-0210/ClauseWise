@@ -8,7 +8,7 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ## Status
 
-🟡 **Phase 0 — Planning** (no application code yet). See [TASKS.md](TASKS.md).
+✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data. Next: Phase 2 (MySQL). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -35,4 +35,29 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ## Getting Started
 
-Setup instructions will be added in Phase 1 (frontend) and Phase 3 (backend).
+### Frontend
+Requires Node.js 20+.
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Other scripts: `npm run lint`, `npm run build`, `npm run preview`.
+
+**Signing in (Phase 1 mock data).** The app has no backend yet, so accounts live in the browser's memory.
+On the login page, click **"Fill in the demo account"** (shown only in development), or create an account on
+the Register page. Everyone sees the same sample workspace until the real backend arrives in Phase 3.
+
+**Developer tools (development only, in the browser console):**
+
+| Command | What it does |
+|---|---|
+| `runRagEval()` | Runs 24 question/answer checks against the mock AI assistant |
+| `runA11y()` | Runs an axe-core accessibility audit of the current screen (WCAG 2.1 AA) |
+| `simulateFailures(true)` | Makes every mock request fail, to check error states and "Try again" (`false` turns it off) |
+
+None of these are included in the production build.
+
+Backend setup will be added in Phase 3.

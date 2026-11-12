@@ -125,15 +125,17 @@ sequenceDiagram
 ### 4.1 Technology choices
 | Tech | Role | Why |
 |---|---|---|
-| **React 18/19** | UI library | Component-based, huge ecosystem, industry standard. |
-| **Vite** | Dev server & bundler | Starts in milliseconds, instant hot reload; much faster than old Create-React-App. |
+| **React 19** | UI library | Component-based, huge ecosystem, industry standard. |
+| **Vite 8** | Dev server & bundler | Starts in milliseconds, instant hot reload; much faster than old Create-React-App. |
 | **TypeScript** | Typed JavaScript | Catches bugs before running (e.g. passing a string where a number is expected); self-documenting data shapes. |
-| **Tailwind CSS** | Styling | Utility classes keep styles next to markup; design tokens (colours, spacing) in one config; easy dark mode. |
+| **Tailwind CSS v4** | Styling | Utility classes keep styles next to markup. v4 is configured in CSS (`src/index.css` `@theme`) — there is no `tailwind.config` file. |
 | **React Router DOM** | Page navigation | URL → page mapping, protected routes, nested layouts. |
 | **Lucide React** | Icons | Clean, consistent, tree-shakeable icon set. |
 | **Recharts** | Charts | Declarative React charts for dashboard/risk pages. |
 | **Framer Motion** | Animation | Smooth page transitions, modals, list animations. |
 | **React Hot Toast** | Notifications | Lightweight success/error toasts. |
+| **clsx + tailwind-merge** | Class helpers | `cn()` joins conditional classes and resolves Tailwind conflicts. |
+| **oxlint** | Linter | Very fast Rust-based linter (Vite's default template); catches bugs like misuse of hooks. |
 
 ### 4.2 Layers
 ```
@@ -172,11 +174,29 @@ Context   (AuthContext, ThemeContext)           ← global state
 - **Local state**: `useState` inside components (open modal, form fields).
 - No Redux — unnecessary for this app's size.
 
-### 4.5 Design system (planned)
-- Font: **Inter** (UI) + **JetBrains Mono** (numbers/code).
-- Primary colour: deep indigo; semantic colours for risk: green (low), amber (medium), orange (high), red (critical).
-- Dark mode via Tailwind `class` strategy toggled on `<html>`.
-- 8 px spacing grid, rounded-xl cards, subtle borders and shadows.
+### 4.5 Design system (implemented in Phase 1 foundation)
+- **Tokens:** colours are CSS variables in `src/index.css` — one set in `:root` (light), one in `.dark`. Tailwind's `@theme inline` turns them into utilities (`bg-surface`, `text-fg-muted`, `border-border`, `bg-primary`, `bg-danger-soft`…). Components never hard-code hex colours, so dark mode works automatically.
+- **Theme:** `ThemeProvider` (`src/context/ThemeContext.tsx`) stores `light | dark | system` in `localStorage` and toggles the `dark` class on `<html>`. An inline script in `index.html` applies it before React loads (no white flash).
+- **Fonts:** Inter (UI) and JetBrains Mono (numbers/shortcuts) from Google Fonts.
+- **Risk colours:** low = green, medium = amber, high = orange, critical = red. Badges use the semantic tokens via `src/lib/risk.ts`. Charts use dedicated `--risk-low/medium/high/critical` tokens (plus a matching `-ink` text colour), validated with a colour-blindness palette checker in **both** themes. The original orange and red were too similar to tell apart (ΔE 7), so the chart set steps clearly from one level to the next.
+- **Data flow for pages (Dashboard is the first example):** `mocks/*` (realistic data, dates relative to today) → `services/*.ts` (async functions with a simulated delay, shaped like the planned API) → `hooks/use*.ts` (loading / error / data state) → page + feature components. Phase 7 replaces only the service bodies with real `fetch` calls. All mock services share one in-memory store, `mocks/db.ts`, so a change on one page (e.g. archiving a contract) shows up on the others. It resets on browser reload.
+- **Discriminated-union state (Contract Details):** `useContractDetails` returns exactly one of `loading | not_found | error | ready`. TypeScript only allows reading `data` when the state is `ready`, so impossible combinations such as "loading *and* error" can't happen.
+- **Source references everywhere:** every AI finding (key term, clause, risk, payment) carries a `pageNumber`, shown as a "p. N" chip that opens the extracted text of that page, so users can check the AI against the document.
+- **Upload pipeline (mocked to match the real design):** `POST /documents/upload` returns 202 right away, a background job moves through extracting → chunking → embedding → analyzing, and the page polls `GET /documents/{id}/status`. In Phase 1 `services/documents.ts` simulates the worker with timers, and `advanceJobs()` runs on every mock read so jobs finish even when nobody is on the Upload page. Each file in the UI follows a small state machine (`useUploadQueue`): checking → invalid | ready → uploading → processing → completed | failed.
+- **Code splitting:** every page is loaded with `React.lazy` from `src/lib/pageLoaders.ts`. Vite builds one chunk per page; `<Suspense fallback={<PageFallback/>}>` in `AppLayout` keeps the sidebar and top bar on screen while a chunk downloads. Hovering or focusing a sidebar link preloads that page's chunk, so the click needs no download. A pathless route with `errorElement: <RouteError/>` catches render crashes and failed chunk downloads (e.g. a tab left open across a deployment) and offers Reload. Result: first load 1,070 kB → 539 kB (323 → 173 kB gzipped). Recharts ships only in the Dashboard chunk.
+- **Authentication (mock in Phase 1):** `services/auth.ts` issues a JWT-shaped token (header.payload.signature; unsigned in the mock) and stores the session in localStorage ("Keep me signed in", 30 days) or sessionStorage (8 h). `restoreSession()` runs before the first render. `RequireAuth` wraps the app shell: signed out → `/login` with `state.from` (except after an explicit sign-out), and auto sign-out on expiry. `PublicOnly` wraps login/register and performs the single post-login redirect (in-app paths only, so it can't be used as an open redirect). Login uses one generic error and a per-email lockout (5 attempts → 30 s); "forgot password" always answers the same. **Phase 7 plan:** access token in memory + refresh token in an httpOnly cookie, and real protection = the API returning 401. The frontend guard only hides screens.
+- **Live current user:** `db.user` is replaced (never mutated) on save and read through `useCurrentUser()` (`useSyncExternalStore`), so the top bar, Dashboard greeting and report header update the moment Settings saves. Phase 7: `GET /auth/me` in an AuthContext.
+- **Unsaved-changes guard (Settings → Profile):** React Router's `useBlocker` intercepts in-app navigation (including `?tab=` switches) while the form is dirty, and `beforeunload` covers closing the tab. "Dirty" is derived from form vs saved values, never stored.
+- **Reports are snapshots:** `reports.content` stores a JSON copy of the data at generation time, so a saved report never changes when the contract does; "Regenerate" creates a new snapshot. PDF in Phase 1 = the browser's "Save as PDF" with print CSS (`print:hidden` on the app shell, A4 `@page`, light theme forced via `beforeprint`/`afterprint`).
+- **Live cross-page data (Reminders badge):** the mock db publishes change events (`onDbChange` / `emitDbChange`); the sidebar badge reads them with React's `useSyncExternalStore`, so completing a reminder on any page updates the badge instantly. `services/reminders.ts` is the single owner of reminder writes. Phase 7: refetch or cache invalidation after mutations.
+- **One URL update per user action:** two `setSearchParams` calls in one click overwrite each other (the second still sees the old URL). Components that change several URL values report them together (e.g. the calendar's `onNavigate({ month, day })`).
+- **Cross-filtering (Risk Analysis):** severity tiles and category bars each count with every filter *except their own*, so clicking "High" shows which categories the high risks fall into (and vice versa). The status tabs count within the severity, category and search filters. One shared `RiskCard` renders risks on both the contract Risks tab and the portfolio page.
+- **Route identity vs URL (lesson from the Assistant):** `/assistant` and `/assistant/3` must be ONE route (`assistant/:sessionId?`) and the page wrapper is keyed by the matched route id, not `location.pathname`. Either mistake remounts the page when the URL gains a session id, which once discarded an answer mid-stream.
+- **URL as state (Contracts page):** search, tab, filters, sort and page live in the query string (`useContractQuery`). Back/Forward work, views can be bookmarked, and other pages deep-link into filters (`/contracts?status=expiring_soon`).
+- **Charts:** Recharts for axis-based charts (e.g. expiry timeline); plain HTML/CSS for simple bars and the segmented risk bar. Chart colours come from CSS variables, so they switch with the theme. Each chart has a hover tooltip and a text or table equivalent.
+- **Components** (`src/components/ui/`): Button, Card/CardHeader/CardContent, Badge, RiskBadge, Input, Textarea, Select, Modal, Tabs, Skeleton, EmptyState, Avatar, PageHeader. Live showcase at `/ui-kit`.
+- **Layout** (`src/components/layout/`): AppLayout (sidebar + topbar + animated `<Outlet/>`), Sidebar (collapsible on desktop, slide-in drawer below 1024 px), Topbar (search with ⌘K, theme toggle, notifications, account menu).
+- **Navigation config** (`src/lib/navigation.ts`) is the single source for sidebar links and routes.
 
 ---
 
@@ -243,8 +263,7 @@ ClauseWise/
 │   ├── index.html
 │   ├── package.json
 │   ├── vite.config.ts
-│   ├── tailwind.config.ts
-│   ├── tsconfig.json
+│   ├── tsconfig.app.json         ("@/" path alias → src/)
 │   ├── .env.example             (VITE_API_BASE_URL)
 │   └── src/
 │       ├── main.tsx             app entry
@@ -265,8 +284,8 @@ ClauseWise/
 │       ├── services/            api client + per-resource modules
 │       ├── mocks/               realistic mock data (Phase 1)
 │       ├── types/               TypeScript interfaces
-│       ├── lib/                 utils (formatDate, cn, riskColor)
-│       └── styles/index.css
+│       ├── lib/                 utils.ts (cn), navigation.ts, risk.ts
+│       └── index.css            Tailwind + design tokens
 │
 ├── backend/                     ← Phases 2–6
 │   ├── requirements.txt

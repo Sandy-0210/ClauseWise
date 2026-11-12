@@ -32,7 +32,7 @@
 | 409 | Conflict (email already registered, duplicate file) |
 | 413 | File too large |
 | 422 | Validation error (Pydantic) |
-| 429 | Too many requests (rate limit) |
+| 429 | Too many requests (rate limit; e.g. 5 failed logins per email → 30 s lock) |
 | 500 | Server error (logged with request ID) |
 
 ## 2. Endpoints
@@ -49,6 +49,8 @@
 | POST | `/auth/login` | `{email, password}` | `{access_token, refresh_token, token_type, user}` |
 | POST | `/auth/refresh` | `{refresh_token}` | new `{access_token, refresh_token}` |
 | POST | `/auth/logout` | `{refresh_token}` | `204` |
+| POST | `/auth/forgot-password` | `{email}` | `202` always, whether or not the account exists (no account enumeration) |
+| POST | `/auth/reset-password` | `{token, new_password}` | `204` |
 | GET | `/auth/me` | — | `{user}` |
 
 ### 2.3 Users — `/users`
@@ -61,12 +63,15 @@
 ### 2.4 Contracts — `/contracts`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts` | List. Query: `search, contract_type, status, risk_level, sort_by, order, page, page_size` |
+| GET | `/contracts` | List. Query: `search, contract_type, status (all\|active\|expiring_soon\|expired\|archived), risk_level, favorites_only, sort_by (created_at\|title\|expiry_date\|risk_score\|contract_value), order, page, page_size`. Response adds `status_counts` (count per status tab, ignoring the status filter) for the tab badges. `all` excludes archived. |
 | POST | `/contracts` | Create empty contract `{title, contract_type, counterparty}` |
 | GET | `/contracts/{id}` | Full details (metadata, summary, key dates, counts) |
 | PATCH | `/contracts/{id}` | Update metadata / correct extracted values |
 | DELETE | `/contracts/{id}` | Delete contract + documents + vectors |
 | POST | `/contracts/{id}/favorite` | Toggle favourite |
+| POST | `/contracts/{id}/archive` | Archive (soft-hide) a contract |
+| POST | `/contracts/{id}/restore` | Un-archive; status is recomputed from dates (expired / expiring_soon / active) |
+| POST | `/contracts/bulk` | `{ids[], action: archive\|delete}` — bulk actions from the list page |
 | POST | `/contracts/{id}/reanalyze` | Re-run AI analysis |
 | GET | `/contracts/{id}/timeline` | Key dates and events |
 | POST | `/contracts/compare` | `{contract_a_id, contract_b_id}` → comparison table |
@@ -75,14 +80,14 @@
 ### 2.5 Documents — `/documents`
 | Method | Path | Description |
 |---|---|---|
-| POST | `/documents/upload` | multipart: `file`, `contract_id?`, `title?`, `contract_type?` → `202 {document_id, contract_id}` |
-| GET | `/documents` | List all documents (filters: status, contract_id) |
+| POST | `/documents/upload` | multipart: `file`, `contract_id?` (new version of an existing contract), `title?`, `contract_type?`, `counterparty?` → `202 {document_id, contract_id}`. The server re-checks magic bytes, size ≤ 20 MB, encryption, and SHA-256 duplicates |
+| GET | `/documents` | List all documents across contracts (filters: status completed\|processing\|failed, contract_id, q; sort). Each row includes contract title, page count, size, OCR flag, stage + progress, error message |
 | GET | `/documents/{id}` | Metadata |
-| GET | `/documents/{id}/status` | `{status, stage, progress, error_message}` — polled by UI |
+| GET | `/documents/{id}/status` | `{document_id, contract_id, stage (extracting\|chunking\|embedding\|analyzing\|completed\|failed), progress 0–100, error_message}`. The UI polls it every 1 s while a file is processing |
 | GET | `/documents/{id}/file` | Stream the original PDF (owner only) |
 | GET | `/documents/{id}/pages/{n}` | Extracted text of a page |
 | POST | `/documents/{id}/reprocess` | Retry failed processing |
-| DELETE | `/documents/{id}` | Delete file + DB rows + vectors |
+| DELETE | `/documents/{id}` | Delete file + DB rows + vectors. **409** if it is the contract's only document (delete the contract instead). Deleting a failed first upload also deletes its empty draft contract |
 
 ### 2.6 Clauses — `/contracts/{id}/clauses`
 | Method | Path | Description |
@@ -103,7 +108,7 @@
 | Method | Path | Description |
 |---|---|---|
 | GET | `/contracts/{id}/risks` | Risks for one contract (+ overall score) |
-| GET | `/risks` | All risks across portfolio (filters: severity, category, review_status) |
+| GET | `/risks` | All risks across the portfolio, each with contract id/title, document id and source clause title (filters: severity, category, review_status, q; paginated) |
 | GET | `/risks/summary` | Counts by severity/category, top risky contracts — for charts |
 | PATCH | `/risks/{risk_id}` | Update `review_status` |
 
@@ -112,7 +117,7 @@
 |---|---|---|
 | GET | `/reminders` | Filters: `status, from_date, to_date, contract_id, type` |
 | POST | `/reminders` | Create manual reminder |
-| PATCH | `/reminders/{id}` | Edit / snooze |
+| PATCH | `/reminders/{id}` | Edit title / date / type / priority / contract, or snooze (`due_date` moved forward; overdue reminders snooze from today) |
 | POST | `/reminders/{id}/complete` | Mark complete |
 | DELETE | `/reminders/{id}` | Delete |
 | GET | `/reminders/upcoming` | Next N days (dashboard widget) |
@@ -126,7 +131,8 @@
 | PATCH | `/chat/sessions/{id}` | Rename / change scope |
 | DELETE | `/chat/sessions/{id}` | Delete |
 | POST | `/chat/sessions/{id}/messages` | `{content}` → `{user_message, assistant_message{content, sources[], grounded}}` |
-| POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events (stretch goal) |
+| POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events: events `retrieved {source_count}` → many `token {text}` → `done {message}`. Closing the connection (Stop) saves the partial answer with `stopped: true`, keeping only sources whose `[n]` marker made it into the text |
+| POST | `/chat/sessions/{id}/messages/{msg_id}/feedback` | `{feedback: up\|down\|null}` — answer quality signal for RAG evaluation |
 
 ### 2.11 Dashboard — `/dashboard`
 | Method | Path | Description |
@@ -141,7 +147,7 @@
 | POST | `/reports` | `{contract_id, report_type}` → generate |
 | GET | `/reports` | List generated reports |
 | GET | `/reports/{id}` | Report JSON |
-| GET | `/reports/{id}/download` | PDF download |
+| GET | `/reports/{id}/download` | PDF download, rendered on the server (e.g. WeasyPrint) from the stored JSON snapshot. Phase 1 uses the browser's print-to-PDF with print CSS |
 | DELETE | `/reports/{id}` | Delete |
 
 ## 3. Example: upload a contract

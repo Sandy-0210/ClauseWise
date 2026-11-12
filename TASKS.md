@@ -35,9 +35,10 @@ A task is marked **Completed** only after verification.
 | 1.13 | Reminders | Completed |
 | 1.14 | Reports | Completed |
 | 1.15 | Settings | Completed |
-| 1.16 | 404 + responsive polish + frontend approval | Testing — awaiting your approval |
+| 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-13: **Phase 1 approved.** Next: Phase 2 (MySQL database).
 - 2026-11-13 polish (1.16): every route checked at 3 sizes; axe-core accessibility audit 0 violations (light + dark); fault injection added and every page now shows an error with "Try again" instead of a stuck skeleton; failed saves roll back; real notifications in the bell; "In-app alerts" setting now works; dead "coming soon" page removed.
 - 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
 - Code splitting done (2026-11-11): main bundle 1,070 kB → 539 kB (323 → 173 kB gzipped); pages load on demand. Optional later win: framer-motion `LazyMotion` (≈30 kB gzipped).

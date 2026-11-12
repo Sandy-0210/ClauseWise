@@ -8,7 +8,7 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ## Status
 
-🟡 **Phase 1 — Frontend** — all pages built and tested with mock data; waiting for final approval. Next: Phase 2 (MySQL). See [TASKS.md](TASKS.md).
+✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data. Next: Phase 2 (MySQL). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 

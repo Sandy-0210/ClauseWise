@@ -72,7 +72,7 @@ A task is marked **Completed** only after verification.
 | 3.4 | Contracts CRUD | Completed |
 | 3.5 | Reminders, risks, key terms, dashboard, profile & settings | Completed |
 | 3.6 | File upload APIs | Completed |
-| 3.7 | Postman collection + Newman run | Not Started |
+| 3.7 | Postman collection + Newman run | Completed |
 | 3.8 | Docs, TASKS, checkpoint, your approval | Not Started |
 
 ## Phases 4–10

@@ -15,6 +15,7 @@
 - **Versioning:** `/api/v1` prefix so a future `/api/v2` doesn't break old clients.
 - **Pagination:** `?page=1&page_size=20` → response `{ "items": [...], "total": 57, "page": 1, "page_size": 20 }`.
 - **Interactive docs:** FastAPI auto-generates Swagger UI at `/docs` and ReDoc at `/redoc`.
+- **Postman:** `postman/ClauseWise.postman_collection.json` + `ClauseWise.local.postman_environment.json` — every endpoint in user order, token saved automatically by the Login request (see `postman/README.md`).
 - **Ownership rule:** any `{id}` belonging to another user returns **404** (not 403) — so attackers cannot even learn that the ID exists.
 
 ### Error format
@@ -246,4 +247,4 @@ contract_type=rental
 ```
 
 ## 4. Status
-Plan only. Endpoints are implemented in Phase 3 and documented here with real request/response examples as they are built. A Postman collection will live in `postman/`.
+Plan only. Endpoints are implemented in Phase 3 and documented here with real request/response examples as they are built. The Postman collection is in `postman/` (see `postman/README.md`): 56 requests with test scripts, run with Newman.

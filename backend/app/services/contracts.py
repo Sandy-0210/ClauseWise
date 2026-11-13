@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 
 from app.core.dates import today
 from app.core.errors import AppError
+from app.core.storage import delete_files
 from app.models import Contract, Document, ExtractedEntity, User
 from app.models.enums import CONTRACT_TYPE_LABELS, ContractStatus, EntityType, ReminderStatus
 from app.schemas.contract import ContractCreate, ContractUpdate, SortField, StatusTab
+from app.services.documents import stored_files_of
 
 EXPIRING_WITHIN_DAYS = 30
 NOT_FOUND = AppError(404, "CONTRACT_NOT_FOUND", "Contract not found.")
@@ -223,9 +225,12 @@ def update_contract(db: Session, user: User, contract_id: int, data: ContractUpd
 
 def delete_contracts(db: Session, user: User, ids: list[int]) -> int:
     """ON DELETE CASCADE removes documents, pages, clauses, risks and reminders in the same statement.
-    (Step 3.6 also deletes the stored PDF files.)"""
+    The database doesn't know about files on disk, so their names are collected first and the files
+    are deleted after the commit (if the commit failed, the files must still be there)."""
+    files = stored_files_of(db, user_id=user.id, contract_ids=ids)
     result = db.execute(delete(Contract).where(Contract.id.in_(ids), Contract.user_id == user.id))
     db.commit()
+    delete_files(files)
     return result.rowcount
 
 

@@ -17,7 +17,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
-from app.core.errors import register_error_handlers
+from app.core.errors import error_response, register_error_handlers
+from app.core.storage import max_bytes
 
 API_PREFIX = "/api/v1"
 
@@ -46,6 +47,16 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
+
+    @app.middleware("http")
+    async def reject_oversized_bodies(request: Request, call_next):
+        """Refuse a too-large upload as soon as its headers arrive, before reading the body.
+        (Bodies without a Content-Length are still capped while being stored — see app/core/storage.py.)"""
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > max_bytes() + 1024 * 1024:  # +1 MB for the form's other fields
+            limit = settings.max_upload_mb
+            return error_response(413, "FILE_TOO_LARGE", f"The file is larger than {limit} MB.", {"max_mb": limit})
+        return await call_next(request)
 
     @app.middleware("http")
     async def add_request_id(request: Request, call_next):

@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     login_lock_after_failures: int = 5  # same rule as the frontend: 5 wrong passwords in a row…
     login_lock_seconds: int = 30  # …lock that email for 30 seconds
 
+    # ---------- uploads (step 3.6) ----------
+    # Where PDFs are stored. Outside app/ and never served directly — files go out only through
+    # GET /documents/{id}/file, after the ownership check. Relative paths are inside backend/.
+    upload_dir: str = "storage/uploads"
+    max_upload_mb: int = 20
+
     # Password for the demo account created by scripts/seed.py (development only).
     # If empty, the seed generates one and saves it to backend/.env.
     seed_demo_password: SecretStr | None = None

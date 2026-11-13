@@ -5,6 +5,10 @@
 # Web API (Phase 3)
 fastapi==0.162.5           # the web framework: routes, validation, automatic docs
 uvicorn==0.54.0            # the server that runs the FastAPI app
+python-multipart==0.0.33   # lets FastAPI read file uploads (multipart/form-data)
+
+# Documents
+pypdf==7.1.0               # opens PDFs: page count, password check (text extraction in Phase 4)
 
 # Database
 SQLAlchemy==2.1.8          # ORM: tables as Python classes, safe parameterised queries

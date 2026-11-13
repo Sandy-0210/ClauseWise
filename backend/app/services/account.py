@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.security import hash_password, verify_password
+from app.core.storage import delete_files
 from app.models import (
     ActivityLog,
     ChatSession,
@@ -21,6 +22,7 @@ from app.models import (
 )
 from app.schemas.account import AccountDeletion, PasswordChange, ProfileUpdate, SettingsPatch
 from app.services.auth import device_label
+from app.services.documents import stored_files_of
 from app.services.users import EMAIL_TAKEN
 
 
@@ -156,7 +158,9 @@ def delete_account(db: Session, user: User, data: AccountDeletion) -> None:
     if not verify_password(data.password, user.password_hash):
         raise _field_error(400, "WRONG_PASSWORD", "password", "Your password is incorrect.")
     email = user.email
-    # ON DELETE CASCADE removes contracts, documents, reminders, chats, reports, tokens… (step 3.6 also deletes files)
+    files = stored_files_of(db, user_id=user.id)
+    # ON DELETE CASCADE removes contracts, documents, reminders, chats, reports, tokens…
     db.execute(delete(User).where(User.id == user.id))
     db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
     db.commit()
+    delete_files(files)  # the uploaded PDFs too, after the database change is saved

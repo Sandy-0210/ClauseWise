@@ -151,17 +151,19 @@ Example — list (`GET /api/v1/contracts?status=expiring_soon&sort_by=expiry_dat
 ```
 Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in JavaScript; `open_risks` is counted live; empty values sort last in both directions; a page beyond the end returns the last page; "today" for status rules uses `APP_TIMEZONE` (Asia/Kolkata). Someone else's contract → the same `404 CONTRACT_NOT_FOUND` as a missing one.
 
-### 2.5 Documents — `/documents`
-| Method | Path | Description |
+### 2.5 Documents — `/documents` ✅
+| Method | Path | Notes |
 |---|---|---|
-| POST | `/documents/upload` | multipart: `file`, `contract_id?` (new version of an existing contract), `title?`, `contract_type?`, `counterparty?` → `202 {document_id, contract_id}`. The server re-checks magic bytes, size ≤ 20 MB, encryption, and SHA-256 duplicates |
-| GET | `/documents` | List all documents across contracts (filters: status completed\|processing\|failed, contract_id, q; sort). Each row includes contract title, page count, size, OCR flag, stage + progress, error message |
-| GET | `/documents/{id}` | Metadata |
-| GET | `/documents/{id}/status` | `{document_id, contract_id, stage (extracting\|chunking\|embedding\|analyzing\|completed\|failed), progress 0–100, error_message}`. The UI polls it every 1 s while a file is processing |
-| GET | `/documents/{id}/file` | Stream the original PDF (owner only) |
-| GET | `/documents/{id}/pages/{n}` | Extracted text of a page |
-| POST | `/documents/{id}/reprocess` | Retry failed processing |
-| DELETE | `/documents/{id}` | Delete file + DB rows + vectors. **409** if it is the contract's only document (delete the contract instead). Deleting a failed first upload also deletes its empty draft contract |
+| POST | `/documents/upload` | multipart: `file` (required), `contract_id?` (new version of one of your non-archived contracts), `title?`, `contract_type?`, `counterparty?` → **`202 {document_id, contract_id, job_id, status, new_contract}`**. Without `contract_id` a contract is created (title from the file name, type guessed from it, status `processing`). Checks on the server: content starts with `%PDF-` (400 `NOT_A_PDF`), opens (400 `PDF_DAMAGED`), not encrypted (400 `PDF_PASSWORD_PROTECTED`), not empty / has pages, ≤ `MAX_UPLOAD_MB` (413 `FILE_TOO_LARGE`, refused from `Content-Length` before reading), not a file you already uploaded (409 `DUPLICATE_FILE` with where it is; per user) |
+| GET | `/documents` | Tabs `status=all\|completed\|processing\|failed` + `status_counts`; `contract_id`, `search` (file name or contract title); `sort_by=uploaded_at\|name\|size\|pages`; pages. Rows include contract title and `is_only_document` |
+| GET | `/documents/{id}` | One row |
+| GET | `/documents/{id}/status` | `{document_id, contract_id, status, job_status, stage, progress, error_message}` — polled by the Upload page |
+| GET | `/documents/{id}/file` | The PDF, streamed: `Content-Disposition: inline; filename*=UTF-8''…`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. 404 `FILE_NOT_AVAILABLE` for seeded demo documents (no real PDF) |
+| GET | `/documents/{id}/pages/{n}` | `{page_number, page_count, text, ocr_used}` · 404 beyond the last page · 409 `TEXT_NOT_READY` until Phase 4 has extracted it |
+| POST | `/documents/{id}/reprocess` | Failed documents only (409 `NOT_FAILED` otherwise) → `202` with a new job |
+| DELETE | `/documents/{id}` | `204` and the file is removed · 409 `ONLY_DOCUMENT` for a contract's only document (delete the contract) — except a failed first upload, whose empty draft contract is deleted with it |
+
+Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid4.pdf` names, mode `600`, written to a hidden temporary name and renamed only after all checks pass. Deleting a contract, many contracts or an account also deletes their files (after the database commit).
 
 ### 2.6 Clauses — `/contracts/{id}/clauses`
 | Method | Path | Description |

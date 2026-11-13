@@ -60,4 +60,15 @@ the Register page. Everyone sees the same sample workspace until the real backen
 
 None of these are included in the production build.
 
-Backend setup will be added in Phase 3.
+### Backend (Phase 2: database layer)
+Requires Python 3.11 and MySQL 8 running locally.
+
+```bash
+cd backend
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env               # then put your real MySQL app password in .env
+.venv/bin/python -m scripts.check_db
+```
+
+`check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running). The API server arrives in Phase 3.

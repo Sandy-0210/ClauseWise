@@ -69,7 +69,19 @@ python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env               # then put your real MySQL app password in .env
 .venv/bin/python -m scripts.check_db
+.venv/bin/alembic upgrade head     # create / update all tables
 .venv/bin/ruff check .             # lint
 ```
+
+**Database migrations (Alembic)** — every schema change is a script in `backend/alembic/versions/`:
+
+| Command | What it does |
+|---|---|
+| `alembic current` | Which migration the database is at |
+| `alembic upgrade head` | Apply all new migrations |
+| `alembic downgrade -1` | Undo the latest migration |
+| `alembic revision --autogenerate -m "…"` | Write a new migration from model changes (always review it!) |
+| `alembic check` | Fails if the models and the database differ |
+| `alembic -x db=test …` | Run any of these against `clausewise_test` instead |
 
 `check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running). The API server arrives in Phase 3.

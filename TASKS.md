@@ -57,7 +57,7 @@ A task is marked **Completed** only after verification.
 | 2.2 | Start MySQL; create `clausewise` database and app user | Completed |
 | 2.3 | Backend skeleton: Python 3.11 venv, requirements, `.env.example`, config | Completed |
 | 2.4 | SQLAlchemy models for all tables | Completed |
-| 2.5 | First Alembic migration; inspect tables in MySQL | Not Started |
+| 2.5 | First Alembic migration; inspect tables in MySQL | Completed |
 | 2.6 | Seed script (demo user + sample data) | Not Started |
 | 2.7 | Database tests (constraints, cascades, indexes) | Not Started |
 | 2.8 | Docs, TASKS, Git checkpoint, your approval | Not Started |

@@ -118,18 +118,20 @@ def authenticate(db: Session, email: str, password: str, client: ClientInfo) -> 
 
 def issue_tokens(db: Session, user: User, client: ClientInfo, *, remember_me: bool) -> IssuedTokens:
     settings = get_settings()
-    access_token, expires_in = create_access_token(user.id)
     refresh_token, refresh_hash = new_refresh_token()
     lifetime = timedelta(days=settings.refresh_token_remember_days) if remember_me else timedelta(hours=settings.refresh_token_hours)
     expires_at = _now() + lifetime
-    db.add(RefreshToken(
+    session = RefreshToken(
         user_id=user.id,
         token_hash=refresh_hash,
         device_label=device_label(client.user_agent),
         ip_address=client.ip_address,
         last_used_at=_now(),
         expires_at=expires_at,
-    ))
+    )
+    db.add(session)
+    db.flush()  # get the row id: it goes into the access token as "sid"
+    access_token, expires_in = create_access_token(user.id, session_id=session.id)
     db.commit()
     db.refresh(user)
     return IssuedTokens(access_token, expires_in, refresh_token, expires_at, user)
@@ -155,16 +157,18 @@ def refresh_session(db: Session, raw_token: str, client: ClientInfo) -> IssuedTo
     # Rotation: the old token dies, a new one is issued with the SAME expiry
     # (refreshing keeps you signed in until the original end — it doesn't extend it forever).
     stored.revoked_at = _now()
-    access_token, expires_in = create_access_token(user.id)
     new_token, new_hash = new_refresh_token()
-    db.add(RefreshToken(
+    session = RefreshToken(
         user_id=user.id,
         token_hash=new_hash,
         device_label=stored.device_label,
         ip_address=client.ip_address,
         last_used_at=_now(),
         expires_at=stored.expires_at,
-    ))
+    )
+    db.add(session)
+    db.flush()
+    access_token, expires_in = create_access_token(user.id, session_id=session.id)
     db.commit()
     return IssuedTokens(access_token, expires_in, new_token, stored.expires_at, user)
 

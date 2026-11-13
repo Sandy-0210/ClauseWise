@@ -19,6 +19,7 @@ Tokens (step 3.3):
 
 import hashlib
 import secrets
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -79,7 +80,15 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def create_access_token(user_id: int, *, now: datetime | None = None, minutes: int | None = None) -> tuple[str, int]:
+@dataclass(frozen=True)
+class AccessClaims:
+    user_id: int
+    session_id: int | None  # the refresh_tokens row this sign-in belongs to ("this device")
+
+
+def create_access_token(
+    user_id: int, *, session_id: int | None = None, now: datetime | None = None, minutes: int | None = None
+) -> tuple[str, int]:
     """Returns (token, lifetime in seconds)."""
     settings = get_settings()
     issued = now or utc_now()
@@ -90,12 +99,15 @@ def create_access_token(user_id: int, *, now: datetime | None = None, minutes: i
         "iat": int(issued.timestamp()),  # issued at
         "exp": int((issued + lifetime).timestamp()),  # expires — PyJWT rejects the token after this
     }
+    if session_id is not None:
+        payload["sid"] = session_id  # which sign-in (device) this is — lets the API mark "this device"
     token = jwt.encode(payload, settings.jwt_secret_key.get_secret_value(), algorithm=settings.jwt_algorithm)
     return token, int(lifetime.total_seconds())
 
 
-def decode_access_token(token: str) -> int:
-    """Returns the user id, or raises TokenError. Never trusts the token's own claim about its algorithm."""
+def decode_access_token(token: str) -> AccessClaims:
+    """Returns who (and which session) the token is for, or raises TokenError.
+    Never trusts the token's own claim about its algorithm."""
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -108,9 +120,10 @@ def decode_access_token(token: str) -> int:
         raise TokenError("TOKEN_EXPIRED", "Your session has expired. Please sign in again.") from None
     except jwt.InvalidTokenError:
         raise TokenError("INVALID_TOKEN", "Invalid access token.") from None
-    if payload.get("type") != "access" or not str(payload["sub"]).isdigit():
+    sid = payload.get("sid")
+    if payload.get("type") != "access" or not str(payload["sub"]).isdigit() or not (sid is None or isinstance(sid, int)):
         raise TokenError("INVALID_TOKEN", "Invalid access token.")
-    return int(payload["sub"])
+    return AccessClaims(user_id=int(payload["sub"]), session_id=sid)
 
 
 # ---------- refresh tokens (random, stored hashed) ----------

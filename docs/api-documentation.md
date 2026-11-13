@@ -107,12 +107,19 @@ POST /api/v1/auth/login
  "user": {"id": 4, "email": "asha@example.com", "full_name": "Asha Verma", …}}
 ```
 
-### 2.3 Users — `/users`
-| Method | Path | Description |
+### 2.3 Users — `/users/me` ✅
+| Method | Path | Body → Response |
 |---|---|---|
-| PATCH | `/users/me` | Update name, organization, theme |
-| POST | `/users/me/change-password` | `{current_password, new_password}` |
-| DELETE | `/users/me` | Delete account and all data |
+| PATCH | `/users/me` | `{full_name?, email?, organization?, theme_preference?}` → `200 {user}` · `409 EMAIL_TAKEN` |
+| POST | `/users/me/change-password` | `{current_password, new_password}` → `200 {revoked}` (other devices signed out; this one kept) · `400 WRONG_PASSWORD` |
+| GET / PATCH | `/users/me/settings` | `{notifications: {email_reminders, remind_days_before (1/3/7/14), weekly_digest, in_app_alerts}, ai: {explanation_style, answer_length, default_scope}}` — PATCH any subset |
+| GET | `/users/me/sessions` | `[{id, device, ip_address, signed_in_at, last_active_at, expires_at, current}]` |
+| POST | `/users/me/sessions/revoke-others` | `200 {revoked}` |
+| DELETE | `/users/me/sessions/{id}` | `204` · `404 SESSION_NOT_FOUND` |
+| GET | `/users/me/export` | JSON file download (`Content-Disposition: attachment`), no hashes |
+| DELETE | `/users/me` | `{confirm_email, password}` → `204` (everything cascades) · `400 WRONG_PASSWORD` · `422` |
+
+Access tokens carry `sid` (the sign-in's `refresh_tokens.id`) so the API knows "this device".
 
 ### 2.4 Contracts — `/contracts`
 | Method | Path | Description |
@@ -168,26 +175,31 @@ Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in
 | Method | Path | Description |
 |---|---|---|
 | GET | `/contracts/{id}/entities` | Parties, dates, amounts… |
-| PATCH | `/entities/{entity_id}` | Correct / verify a value |
+| POST | `/entities/{entity_id}/verify` | ✅ "Mark as correct" → `{entity}` |
+| PATCH | `/entities/{entity_id}` | ✅ `{raw_value?, normalized_value?}` → corrected and verified |
 | GET | `/contracts/{id}/payments` | Payment obligations |
 
 ### 2.8 Risk — `/risks`
 | Method | Path | Description |
 |---|---|---|
 | GET | `/contracts/{id}/risks` | Risks for one contract (+ overall score) |
-| GET | `/risks` | All risks across the portfolio, each with contract id/title, document id and source clause title (filters: severity, category, review_status, q; paginated) |
-| GET | `/risks/summary` | Counts by severity/category, top risky contracts — for charts |
-| PATCH | `/risks/{risk_id}` | Update `review_status` |
+| GET | `/risks` | ✅ All risks of analysed, non-archived contracts, most severe first, each with contract id/title/type, document id and source clause title. Filters: `severity, category, review_status, contract_id, search`; `page, page_size` (≤ 100) |
+| GET | `/risks/summary` | ✅ `{open_by_severity, open_by_category, by_review_status, riskiest_contracts[5]}` (every key present) |
+| PATCH | `/risks/{risk_id}` | ✅ `{review_status}` → `{risk, contract_open_risks}` |
 
 ### 2.9 Reminders — `/reminders`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/reminders` | Filters: `status, from_date, to_date, contract_id, type` |
-| POST | `/reminders` | Create manual reminder |
-| PATCH | `/reminders/{id}` | Edit title / date / type / priority / contract, or snooze (`due_date` moved forward; overdue reminders snooze from today) |
-| POST | `/reminders/{id}/complete` | Mark complete |
-| DELETE | `/reminders/{id}` | Delete |
-| GET | `/reminders/upcoming` | Next N days (dashboard widget) |
+| GET | `/reminders` | ✅ Filters: `status, from_date, to_date, contract_id, type`; dismissed hidden unless `status=dismissed`; sorted by due date; rows include `contract_title` |
+| GET | `/reminders/badge` | ✅ `{count}` — pending, overdue or due within 7 days |
+| POST | `/reminders` | ✅ `{title, due_date (≥ today), reminder_type?, priority?, contract_id?, description?}` → `201` |
+| PATCH | `/reminders/{id}` | ✅ Edit (an overdue date may be kept, not moved into the past) |
+| POST | `/reminders/{id}/snooze` | ✅ `{days}` — overdue reminders snooze from today |
+| POST | `/reminders/{id}/reopen` | ✅ Mark not done |
+| POST | `/reminders/{id}/restore` | ✅ Undo a delete |
+| POST | `/reminders/{id}/complete` | ✅ Mark complete (`completed_at` set) |
+| DELETE | `/reminders/{id}` | ✅ Soft delete (status `dismissed`) → `204` |
+| ~~GET~~ | ~~`/reminders/upcoming`~~ | Replaced by `upcoming_deadlines` in `GET /dashboard` |
 
 ### 2.10 Chat (RAG) — `/chat`
 | Method | Path | Description |
@@ -201,12 +213,10 @@ Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in
 | POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events: events `retrieved {source_count}` → many `token {text}` → `done {message}`. Closing the connection (Stop) saves the partial answer with `stopped: true`, keeping only sources whose `[n]` marker made it into the text |
 | POST | `/chat/sessions/{id}/messages/{msg_id}/feedback` | `{feedback: up\|down\|null}` — answer quality signal for RAG evaluation |
 
-### 2.11 Dashboard — `/dashboard`
-| Method | Path | Description |
+### 2.11 Dashboard ✅
+| Method | Path | Response |
 |---|---|---|
-| GET | `/dashboard/stats` | KPIs: total, active, expiring_30d, high_risk, total_value |
-| GET | `/dashboard/charts` | by_type, risk_distribution, uploads_by_month, expiry_timeline |
-| GET | `/dashboard/activity` | Recent activity feed |
+| GET | `/dashboard` | One response with everything the page shows: `stats {total_contracts, active_contracts, expiring_in_30_days, high_risk_contracts, open_risks, portfolio_value}`, `risk_distribution[4]`, `contracts_by_type[]`, `expiry_timeline[12 months, YYYY-MM]`, `upcoming_deadlines[]` (pending, ≤ 30 days incl. overdue), `needs_attention[5]`, `recent_activity[10]`. (The Phase 0 plan split this into `/stats`, `/charts`, `/activity`; the page always needs all of it, so it is one request.) |
 
 ### 2.12 Reports — `/reports`
 | Method | Path | Description |

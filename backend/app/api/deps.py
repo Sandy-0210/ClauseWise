@@ -32,22 +32,31 @@ _BEARER = {"WWW-Authenticate": "Bearer"}
 
 
 def get_current_user(
+    request: Request,
     db: DbSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> User:
     if credentials is None:
         raise AppError(401, "NOT_AUTHENTICATED", "Please sign in to continue.", headers=_BEARER)
     try:
-        user_id = decode_access_token(credentials.credentials)
+        claims = decode_access_token(credentials.credentials)
     except TokenError as err:
         raise AppError(401, err.code, err.message, headers=_BEARER) from None
-    user = db.get(User, user_id)
+    request.state.session_id = claims.session_id  # read by CurrentSessionId ("this device")
+    user = db.get(User, claims.user_id)
     if user is None or not user.is_active:  # deleted or disabled since the token was issued
         raise AppError(401, "INVALID_TOKEN", "Invalid access token.", headers=_BEARER)
     return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_current_session_id(request: Request, _user: CurrentUser) -> int | None:
+    return getattr(request.state, "session_id", None)
+
+
+CurrentSessionId = Annotated[int | None, Depends(get_current_session_id)]
 
 
 def get_client_info(request: Request) -> ClientInfo:

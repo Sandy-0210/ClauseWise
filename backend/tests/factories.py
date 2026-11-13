@@ -99,3 +99,10 @@ def make_reminder(db: Session, user: User, contract: Contract | None = None, **o
     db.add(reminder)
     db.flush()
     return reminder
+
+
+def auth(user: User, session_id: int | None = None) -> dict[str, str]:
+    """Headers for a signed-in request, without going through /auth/login (tested separately)."""
+    from app.core.security import create_access_token
+
+    return {"Authorization": f"Bearer {create_access_token(user.id, session_id=session_id)[0]}"}

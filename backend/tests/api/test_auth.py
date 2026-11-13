@@ -19,10 +19,6 @@ AUTH = "/api/v1/auth"
 EMAIL, PASSWORD = "lena.test@example.com", "Contract2026"
 
 
-@pytest.fixture(autouse=True)
-def fast_bcrypt(monkeypatch: pytest.MonkeyPatch):
-    """bcrypt cost 4 instead of 12 in these tests only: same logic, ~60x faster."""
-    monkeypatch.setattr(security, "BCRYPT_ROUNDS", 4)
 
 
 @pytest.fixture
@@ -70,6 +66,7 @@ def test_access_token_contents(client: TestClient, user_id: int):
     assert decode(header) == {"alg": "HS256", "typ": "JWT"}
     claims = decode(payload)
     assert claims["sub"] == str(user_id) and claims["type"] == "access"
+    assert isinstance(claims["sid"], int)  # which sign-in (refresh_tokens row) this token belongs to
     assert claims["exp"] - claims["iat"] == 900
     assert EMAIL not in token and PASSWORD not in token  # nothing personal or secret inside
 

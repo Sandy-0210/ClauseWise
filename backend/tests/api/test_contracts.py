@@ -7,23 +7,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.core import security
 from app.core.dates import today
-from app.core.security import create_access_token
 from app.models import Clause, Contract, ExtractedEntity, RiskAssessment, User
-from tests.factories import make_clause, make_contract, make_document, make_reminder, make_risk, make_user
+from tests.factories import auth, make_clause, make_contract, make_document, make_reminder, make_risk, make_user
 
 URL = "/api/v1/contracts"
 
 
-@pytest.fixture(autouse=True)
-def fast_bcrypt(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(security, "BCRYPT_ROUNDS", 4)
 
 
-def auth(user: User) -> dict[str, str]:
-    """Skip the login endpoint (tested elsewhere): make a valid access token directly."""
-    return {"Authorization": f"Bearer {create_access_token(user.id)[0]}"}
 
 
 @pytest.fixture

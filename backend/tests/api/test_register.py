@@ -9,6 +9,11 @@ from app.core.security import verify_password
 from app.models import User, UserSettings
 
 URL = "/api/v1/auth/register"
+
+
+@pytest.fixture(autouse=True)
+def fast_bcrypt():
+    """Opt out of the fast-hash fixture: these tests check the real cost-12 hash."""
 VALID = {"full_name": "Asha Verma", "email": "asha.test@example.com", "password": "Contract2026", "organization": "Verma Legal"}
 
 

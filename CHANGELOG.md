@@ -11,6 +11,8 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - `ruff` linter (`.venv/bin/ruff check .`) and `pyproject.toml`.
 - Alembic set up (`alembic.ini` without secrets; `env.py` reads `.env`, compares types and defaults, `-x db=test` targets the test database). First migration `1a37eaf52546 create all tables` applied to `clausewise`.
 
+- Seed: `frontend/scripts/export-seed-data.mjs` exports the Phase 1 mock data to `backend/seed/sample_data.json` (no passwords); `backend/scripts/seed.py` loads it in one transaction with dates shifted to today, `--reset` and `--test` options, bcrypt-hashed demo password from `SEED_DEMO_PASSWORD` (generated into `.env` if missing).
+
 #### Fixed
 - The generated `downgrade()` failed on MySQL (error 1553: an index needed by a foreign key can't be dropped). It now drops tables only, children first.
 

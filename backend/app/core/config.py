@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # No default: the app must not start without a real password.
     db_password: SecretStr
 
+    # Password for the demo account created by scripts/seed.py (development only).
+    # If empty, the seed generates one and saves it to backend/.env.
+    seed_demo_password: SecretStr | None = None
+
     def database_url(self, *, test: bool = False) -> URL:
         """URL.create() escapes special characters in the password safely (no string formatting)."""
         return URL.create(

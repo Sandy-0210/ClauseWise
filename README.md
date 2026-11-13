@@ -70,6 +70,7 @@ python3.11 -m venv .venv
 cp .env.example .env               # then put your real MySQL app password in .env
 .venv/bin/python -m scripts.check_db
 .venv/bin/alembic upgrade head     # create / update all tables
+.venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over)
 .venv/bin/ruff check .             # lint
 ```
 
@@ -83,5 +84,7 @@ cp .env.example .env               # then put your real MySQL app password in .e
 | `alembic revision --autogenerate -m "…"` | Write a new migration from model changes (always review it!) |
 | `alembic check` | Fails if the models and the database differ |
 | `alembic -x db=test …` | Run any of these against `clausewise_test` instead |
+
+**Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). After changing the frontend mocks, refresh the file with `node scripts/export-seed-data.mjs` in `frontend/`.
 
 `check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running). The API server arrives in Phase 3.

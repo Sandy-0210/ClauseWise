@@ -1,0 +1,101 @@
+"""Small helpers that create valid rows, so each test only spells out what it cares about."""
+
+import uuid
+from datetime import date, timedelta
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import Clause, Contract, Document, DocumentPage, Reminder, RiskAssessment, User
+
+
+def make_user(db: Session, **overrides: Any) -> User:
+    values: dict[str, Any] = dict(
+        email=f"test-{uuid.uuid4().hex[:8]}@example.com",
+        password_hash="not-a-real-hash",
+        full_name="Test User",
+    )
+    values.update(overrides)  # overrides REPLACE defaults (passing both raised "multiple values for 'email'")
+    user = User(**values)
+    db.add(user)
+    db.flush()
+    return user
+
+
+def make_contract(db: Session, user: User, **overrides: Any) -> Contract:
+    values: dict[str, Any] = dict(
+        user_id=user.id,
+        title="Test Contract",
+        contract_type="service",
+        status="active",
+        effective_date=date.today() - timedelta(days=30),
+        expiry_date=date.today() + timedelta(days=300),
+    )
+    values.update(overrides)
+    contract = Contract(**values)
+    db.add(contract)
+    db.flush()
+    return contract
+
+
+def make_document(db: Session, contract: Contract, pages: int = 2) -> Document:
+    doc = Document(
+        contract_id=contract.id,
+        original_filename="test.pdf",
+        stored_filename=f"{uuid.uuid4().hex}.pdf",
+        file_size_bytes=12_345,
+        sha256_hash=uuid.uuid4().hex * 2,
+        page_count=pages,
+        status="completed",
+    )
+    db.add(doc)
+    db.flush()
+    db.add_all(DocumentPage(document_id=doc.id, page_number=n, text=f"Page {n} text") for n in range(1, pages + 1))
+    db.flush()
+    return doc
+
+
+def make_clause(db: Session, contract: Contract, document: Document | None = None) -> Clause:
+    clause = Clause(
+        contract_id=contract.id,
+        document_id=document.id if document else None,
+        clause_type="termination",
+        title="Termination",
+        original_text="Either party may terminate…",
+        page_number=1,
+    )
+    db.add(clause)
+    db.flush()
+    return clause
+
+
+def make_risk(db: Session, contract: Contract, clause: Clause | None = None, **overrides: Any) -> RiskAssessment:
+    values: dict[str, Any] = dict(
+        contract_id=contract.id,
+        clause_id=clause.id if clause else None,
+        title="Short notice period",
+        category="termination",
+        severity="high",
+        explanation="Only 7 days' notice.",
+        page_number=1,
+    )
+    values.update(overrides)
+    risk = RiskAssessment(**values)
+    db.add(risk)
+    db.flush()
+    return risk
+
+
+def make_reminder(db: Session, user: User, contract: Contract | None = None, **overrides: Any) -> Reminder:
+    values: dict[str, Any] = dict(
+        user_id=user.id,
+        contract_id=contract.id if contract else None,
+        title="Renewal notice",
+        reminder_type="renewal_notice",
+        due_date=date.today() + timedelta(days=3),
+    )
+    values.update(overrides)
+    reminder = Reminder(**values)
+    db.add(reminder)
+    db.flush()
+    return reminder

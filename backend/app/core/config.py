@@ -1,0 +1,71 @@
+"""
+Application settings, read once from environment variables / backend/.env.
+
+Why a settings class instead of os.getenv() everywhere?
+- One place lists every setting the app needs, with its type and default.
+- Values are checked at startup (e.g. DB_PORT must be a number), so a typo fails
+  immediately with a clear message instead of deep inside a request.
+- Secrets use SecretStr, which prints as '**********' — they can't leak into logs by accident.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]  # .../ClauseWise/backend
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",  # unknown keys in .env are ignored, not an error
+    )
+
+    app_env: str = Field(default="development", description="development | test | production")
+
+    db_host: str = "localhost"
+    db_port: int = 3306
+    db_name: str = "clausewise"
+    db_test_name: str = "clausewise_test"
+    db_user: str = "clausewise_app"
+    # No default: the app must not start without a real password.
+    db_password: SecretStr
+
+    # Password for the demo account created by scripts/seed.py (development only).
+    # If empty, the seed generates one and saves it to backend/.env.
+    seed_demo_password: SecretStr | None = None
+
+    def database_url(self, *, test: bool = False) -> URL:
+        """URL.create() escapes special characters in the password safely (no string formatting)."""
+        return URL.create(
+            drivername="mysql+pymysql",
+            username=self.db_user,
+            password=self.db_password.get_secret_value(),
+            host=self.db_host,
+            port=self.db_port,
+            database=self.db_test_name if test else self.db_name,
+            query={"charset": "utf8mb4"},  # full Unicode: ₹, Hindi/Tamil text, emojis
+        )
+
+
+class SettingsError(RuntimeError):
+    """Raised with a human-friendly explanation when settings are missing or invalid."""
+
+
+@lru_cache  # read .env once; every caller shares the same Settings object
+def get_settings() -> Settings:
+    try:
+        return Settings()  # type: ignore[call-arg]  (values come from the environment)
+    except ValidationError as exc:
+        problems = "; ".join(f"{'.'.join(str(p) for p in e['loc']).upper()}: {e['msg']}" for e in exc.errors())
+        hint = (
+            f"Create {ENV_FILE} (copy backend/.env.example) and fill in the values."
+            if not ENV_FILE.exists()
+            else f"Check the values in {ENV_FILE}."
+        )
+        raise SettingsError(f"Invalid backend settings — {problems}. {hint}") from None

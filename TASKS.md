@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-13: **Phase 2 approved** — MySQL schema (22 tables), migrations, seed and 46 tests. Next: Phase 3 (FastAPI backend), after your go-ahead.
 - 2026-11-13: **Phase 1 approved.** Next: Phase 2 (MySQL database).
 - 2026-11-13 polish (1.16): every route checked at 3 sizes; axe-core accessibility audit 0 violations (light + dark); fault injection added and every page now shows an error with "Try again" instead of a stuck skeleton; failed saves roll back; real notifications in the bell; "In-app alerts" setting now works; dead "coming soon" page removed.
 - 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
@@ -50,10 +51,21 @@ A task is marked **Completed** only after verification.
 - Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. Phase 3 replaces it with bcrypt hashes in MySQL.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 
-## Phases 2–10
+## Phase 2 — MySQL Database
+| # | Task | Status |
+|---|---|---|
+| 2.1 | Review design against the frontend (8 changes → design v0.2) | Completed |
+| 2.2 | Start MySQL; create `clausewise` database and app user | Completed |
+| 2.3 | Backend skeleton: Python 3.11 venv, requirements, `.env.example`, config | Completed |
+| 2.4 | SQLAlchemy models for all tables | Completed |
+| 2.5 | First Alembic migration; inspect tables in MySQL | Completed |
+| 2.6 | Seed script (demo user + sample data) | Completed |
+| 2.7 | Database tests (constraints, cascades, indexes) | Completed |
+| 2.8 | Docs, TASKS, Git checkpoint, your approval | Completed |
+
+## Phases 3–10
 | Phase | Status |
 |---|---|
-| 2 — MySQL Database | Not Started |
 | 3 — FastAPI Backend | Not Started |
 | 4 — Document Processing | Not Started |
 | 5 — RAG | Not Started |
@@ -67,5 +79,5 @@ A task is marked **Completed** only after verification.
 | # | Decision | Default if you don't choose |
 |---|---|---|
 | D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
-| D2 | Backend Python version | Python 3.12 venv (3.14 may lack ML wheels) |
+| D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | Create a private repo when you're ready to push |

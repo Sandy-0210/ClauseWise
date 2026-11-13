@@ -8,7 +8,9 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ## Status
 
-✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data. Next: Phase 2 (MySQL). See [TASKS.md](TASKS.md).
+✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data.
+✅ **Phase 2 — MySQL database** completed and approved (2026-11-13): 22 tables, Alembic migrations, demo seed, 46 tests.
+Next: Phase 3 (FastAPI backend). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -60,4 +62,32 @@ the Register page. Everyone sees the same sample workspace until the real backen
 
 None of these are included in the production build.
 
-Backend setup will be added in Phase 3.
+### Backend (Phase 2: database layer)
+Requires Python 3.11 and MySQL 8 running locally.
+
+```bash
+cd backend
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env               # then put your real MySQL app password in .env
+.venv/bin/python -m scripts.check_db
+.venv/bin/alembic upgrade head     # create / update all tables
+.venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over)
+.venv/bin/ruff check .             # lint
+.venv/bin/pytest                   # 46 database tests (use clausewise_test, leave no data behind)
+```
+
+**Database migrations (Alembic)** — every schema change is a script in `backend/alembic/versions/`:
+
+| Command | What it does |
+|---|---|
+| `alembic current` | Which migration the database is at |
+| `alembic upgrade head` | Apply all new migrations |
+| `alembic downgrade -1` | Undo the latest migration |
+| `alembic revision --autogenerate -m "…"` | Write a new migration from model changes (always review it!) |
+| `alembic check` | Fails if the models and the database differ |
+| `alembic -x db=test …` | Run any of these against `clausewise_test` instead |
+
+**Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). After changing the frontend mocks, refresh the file with `node scripts/export-seed-data.mjs` in `frontend/`.
+
+`check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running). The API server arrives in Phase 3.

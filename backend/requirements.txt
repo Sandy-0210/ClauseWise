@@ -1,0 +1,20 @@
+# ClauseWise backend — exact versions so every machine installs the same thing.
+# Install:  .venv/bin/pip install -r requirements.txt
+# Update a package on purpose: change its version here, reinstall, run the tests.
+
+# Database
+SQLAlchemy==2.1.8          # ORM: tables as Python classes, safe parameterised queries
+alembic==1.20.1            # versioned schema migrations
+PyMySQL==1.2.4             # pure-Python MySQL driver
+cryptography==50.0.2       # needed by PyMySQL for MySQL 8's default login method (caching_sha2_password)
+
+# Configuration
+pydantic==2.14.3
+pydantic-settings==2.16.2  # reads and validates settings from .env
+
+# Security
+bcrypt==5.0.0              # password hashing (seed user now; login in Phase 3)
+
+# Testing and code quality
+pytest==9.2.0
+ruff==0.17.5               # linter: unused imports, undefined names, common bugs

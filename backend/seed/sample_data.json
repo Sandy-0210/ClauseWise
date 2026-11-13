@@ -1,0 +1,3713 @@
+{
+  "exportedOn": "2026-11-13",
+  "exportedAt": "2026-11-13T11:09:46.538Z",
+  "source": "frontend/src/mocks (Phase 1)",
+  "user": {
+    "fullName": "Priya Sharma",
+    "email": "priya.sharma@example.com",
+    "organization": "Sharma Design Studio"
+  },
+  "settings": {
+    "notifications": {
+      "emailReminders": true,
+      "remindDaysBefore": 7,
+      "weeklyDigest": true,
+      "inAppAlerts": true
+    },
+    "ai": {
+      "explanationStyle": "simple",
+      "answerLength": "concise",
+      "defaultScope": "all"
+    }
+  },
+  "contracts": [
+    {
+      "id": 101,
+      "title": "Office Lease — Indiranagar Studio",
+      "contractType": "rental",
+      "status": "expiring_soon",
+      "counterparty": "Prestige Estates Pvt Ltd",
+      "effectiveDate": "2025-11-25",
+      "expiryDate": "2026-11-25",
+      "autoRenewal": true,
+      "noticePeriodDays": 14,
+      "contractValue": 1080000,
+      "currency": "INR",
+      "riskScore": 72,
+      "riskLevel": "high",
+      "openRisks": 3,
+      "createdAt": "2026-07-16",
+      "isFavorite": true,
+      "analysis": {
+        "executiveSummary": "A lease between Sharma Design Studio (tenant) and Prestige Estates Pvt Ltd (landlord) running until 25 Nov 2026. Rent is about ₹90,000 per month. It renews automatically unless you give 14 days' written notice.",
+        "detailedSummary": [
+          "The premises are leased for commercial use only (design studio). Sub-letting needs the landlord's written consent.",
+          "Monthly rent of ₹90,000 is due by the 5th of each month. Late payment attracts 2% interest per month.",
+          "A refundable security deposit equal to three months' rent is held by the landlord and returned within 30 days of handover, less deductions for damage.",
+          "The lease renews for another 11 months with a 10% rent increase unless either party gives 14 days' notice before 25 Nov 2026.",
+          "The tenant handles minor repairs; structural repairs are the landlord's responsibility."
+        ],
+        "governingLaw": "Laws of India; courts at Bengaluru",
+        "entities": [
+          {
+            "id": 10180,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10181,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Prestige Estates Pvt Ltd",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10182,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "25 Nov 2025",
+            "normalizedValue": "2025-11-25",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10183,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "25 Nov 2026",
+            "normalizedValue": "2026-11-25",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10184,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "14 days' written notice",
+            "normalizedValue": "14",
+            "pageNumber": 4,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10185,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹10,80,000",
+            "normalizedValue": "1080000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10186,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 5,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Rent and late payment",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Lessee shall pay a monthly rent of ₹90,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.",
+            "plainEnglish": "Pay rent by the 5th every month. If you are late, you pay 2% extra per month on what you owe — that's about 24% a year, which is high.",
+            "id": 10100,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "security_deposit",
+            "title": "Security deposit",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "The Lessee has deposited a sum equivalent to three (3) months' rent as interest-free refundable security, to be refunded within thirty (30) days of the Lessee vacating the premises, subject to deductions for damages, if any.",
+            "plainEnglish": "You paid three months' rent as a deposit. You get it back (without interest) within 30 days of moving out, minus any damage costs.",
+            "id": 10101,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Automatic renewal",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "This Lease shall stand automatically renewed for a further period of eleven (11) months at an enhanced rent of 10% over the last paid rent, unless either party gives written notice of not less than 14 days prior to expiry.",
+            "plainEnglish": "If nobody gives 14 days' written notice before 25 Nov 2026, the lease continues for 11 more months and rent goes up 10%.",
+            "id": 10102,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "termination",
+            "title": "Early termination",
+            "importance": "high",
+            "pageNumber": 4,
+            "originalText": "Either party may terminate this Lease by giving 14 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.",
+            "plainEnglish": "Either side can end the lease with 14 days' written notice — but you cannot leave during the first 6 months.",
+            "id": 10103,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "maintenance",
+            "title": "Repairs and maintenance",
+            "importance": "low",
+            "pageNumber": 4,
+            "originalText": "Day-to-day repairs including electrical fittings and plumbing shall be borne by the Lessee. Structural repairs shall be the responsibility of the Lessor.",
+            "plainEnglish": "Small repairs (lights, taps) are your cost. Big structural repairs (walls, roof) are the landlord's.",
+            "id": 10104,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "governing_law",
+            "title": "Jurisdiction",
+            "importance": "low",
+            "pageNumber": 5,
+            "originalText": "This Lease shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction.",
+            "plainEnglish": "Indian law applies, and any court case happens in Bengaluru.",
+            "id": 10105,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [
+          {
+            "id": 10150,
+            "clauseId": 10102,
+            "title": "Auto-renewal with 10% rent increase",
+            "category": "financial",
+            "severity": "high",
+            "explanation": "The lease renews itself with a 10% rent increase unless notice is given 14 days before expiry. Missing that window locks you in for 11 more months.",
+            "recommendation": "Set a reminder for the notice deadline. If you plan to stay, ask the landlord to cap the increase at 5%.",
+            "pageNumber": 3,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10151,
+            "clauseId": 10100,
+            "title": "High late-payment interest (24% a year)",
+            "category": "financial",
+            "severity": "medium",
+            "explanation": "2% per month is well above typical commercial rates.",
+            "recommendation": "Ask to reduce it to 1% per month, or add a 7-day grace period.",
+            "pageNumber": 2,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10152,
+            "clauseId": 10101,
+            "title": "Vague deposit deductions",
+            "category": "legal",
+            "severity": "low",
+            "explanation": "\"Deductions for damages\" isn't defined, and there's no joint inspection, so disputes about the deposit are likely.",
+            "recommendation": "Ask for a move-in inventory with photos and a joint inspection at handover.",
+            "pageNumber": 2,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Monthly rent",
+            "amount": 90000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-18",
+            "dueRule": "On or before the 5th of every month",
+            "pageNumber": 2,
+            "id": 10190
+          },
+          {
+            "description": "Security deposit (refundable)",
+            "amount": 270000,
+            "currency": "INR",
+            "frequency": "one_time",
+            "nextDueDate": null,
+            "dueRule": "Paid at signing; refunded within 30 days of vacating",
+            "pageNumber": 2,
+            "id": 10191
+          }
+        ],
+        "documents": [
+          {
+            "id": 10199,
+            "originalFilename": "office_lease_indiranagar_studio.pdf",
+            "fileSizeBytes": 732000,
+            "pageCount": 6,
+            "isScanned": true,
+            "status": "completed",
+            "uploadedAt": "2026-07-16",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "OFFICE LEASE — INDIRANAGAR STUDIO\n\nThis Agreement is made on 25 Nov 2025 between Sharma Design Studio, Bengaluru (\"Client\") and Prestige Estates Pvt Ltd (\"Lessor\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "RENT AND LATE PAYMENT\nThe Lessee shall pay a monthly rent of ₹90,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.\n\nSECURITY DEPOSIT\nThe Lessee has deposited a sum equivalent to three (3) months' rent as interest-free refundable security, to be refunded within thirty (30) days of the Lessee vacating the premises, subject to deductions for damages, if any."
+              },
+              {
+                "pageNumber": 3,
+                "text": "AUTOMATIC RENEWAL\nThis Lease shall stand automatically renewed for a further period of eleven (11) months at an enhanced rent of 10% over the last paid rent, unless either party gives written notice of not less than 14 days prior to expiry."
+              },
+              {
+                "pageNumber": 4,
+                "text": "EARLY TERMINATION\nEither party may terminate this Lease by giving 14 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.\n\nREPAIRS AND MAINTENANCE\nDay-to-day repairs including electrical fittings and plumbing shall be borne by the Lessee. Structural repairs shall be the responsibility of the Lessor."
+              },
+              {
+                "pageNumber": 5,
+                "text": "JURISDICTION\nThis Lease shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction."
+              },
+              {
+                "pageNumber": 6,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 102,
+      "title": "Master Services Agreement — CloudNine Hosting",
+      "contractType": "service",
+      "status": "active",
+      "counterparty": "CloudNine Technologies",
+      "effectiveDate": "2026-04-27",
+      "expiryDate": "2027-04-27",
+      "autoRenewal": true,
+      "noticePeriodDays": 90,
+      "contractValue": 2400000,
+      "currency": "INR",
+      "riskScore": 81,
+      "riskLevel": "critical",
+      "openRisks": 4,
+      "createdAt": "2026-11-12",
+      "isFavorite": true,
+      "analysis": {
+        "executiveSummary": "A services agreement under which CloudNine Technologies provides services to Sharma Design Studio until 27 Apr 2027, worth about ₹24 L in total. It auto-renews unless cancelled 90 days before the end date. Liability and data-protection terms favour the provider.",
+        "detailedSummary": [
+          "CloudNine Technologies provides the services described in Schedule A, with service levels in Schedule B.",
+          "Fees are invoiced monthly in advance and payable within 15 days. Prices may rise once a year by up to 8%.",
+          "The provider's total liability is limited to fees paid in the previous 3 months; the client's liability is not capped.",
+          "Either party may terminate for convenience with 90 days' notice; early termination fees may apply.",
+          "Disputes go to arbitration in Mumbai under the Arbitration and Conciliation Act, 1996."
+        ],
+        "governingLaw": "Laws of India; arbitration seated in Mumbai",
+        "entities": [
+          {
+            "id": 10280,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10281,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "CloudNine Technologies",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10282,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "27 Apr 2026",
+            "normalizedValue": "2026-04-27",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10283,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "27 Apr 2027",
+            "normalizedValue": "2027-04-27",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10284,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "90 days' written notice",
+            "normalizedValue": "90",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10285,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹24,00,000",
+            "normalizedValue": "2400000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10286,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; arbitration seated in Mumbai",
+            "normalizedValue": null,
+            "pageNumber": 9,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Fees and invoicing",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "Fees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%).",
+            "plainEnglish": "You pay each month before the service, within 15 days of the bill. The price can go up by up to 8% each year.",
+            "id": 10200,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "liability",
+            "title": "Limitation of liability",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+            "plainEnglish": "If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit.",
+            "id": 10201,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "indemnity",
+            "title": "Indemnity",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services.",
+            "plainEnglish": "If anyone sues the provider because of how you used the service, you pay their costs. There's no matching promise from the provider.",
+            "id": 10202,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "confidentiality",
+            "title": "Confidentiality and data",
+            "importance": "medium",
+            "pageNumber": 7,
+            "originalText": "Each party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India.",
+            "plainEnglish": "Both sides keep each other's information secret, but the provider can store your data with other companies outside India.",
+            "id": 10203,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Term and renewal",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "This Agreement renews automatically for successive twelve (12) month terms unless either party gives 90 days' written notice of non-renewal.",
+            "plainEnglish": "It renews for another year unless you cancel 90 days before 27 Apr 2027.",
+            "id": 10204,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "dispute_resolution",
+            "title": "Arbitration",
+            "importance": "low",
+            "pageNumber": 9,
+            "originalText": "Any dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai.",
+            "plainEnglish": "Disagreements are decided by a private arbitrator in Mumbai, not a public court.",
+            "id": 10205,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [
+          {
+            "id": 10250,
+            "clauseId": 10201,
+            "title": "Provider liability capped at 3 months of fees",
+            "category": "liability",
+            "severity": "critical",
+            "explanation": "If an outage or data breach causes a large loss, you can recover at most about ₹6 L.",
+            "recommendation": "Ask for a cap of 12 months' fees, with no cap for data breaches or confidentiality violations.",
+            "pageNumber": 6,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10251,
+            "clauseId": 10202,
+            "title": "One-sided indemnity",
+            "category": "legal",
+            "severity": "high",
+            "explanation": "Only you promise to cover the other side's losses; the provider gives no indemnity for its own negligence or IP infringement.",
+            "recommendation": "Request a mutual indemnity, especially for IP infringement claims.",
+            "pageNumber": 6,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10252,
+            "clauseId": 10203,
+            "title": "Data stored outside India",
+            "category": "privacy",
+            "severity": "medium",
+            "explanation": "Client data may go to overseas sub-processors with no list or approval right, which can matter under the DPDP Act, 2023.",
+            "recommendation": "Ask for a list of sub-processors and the right to object to new ones.",
+            "pageNumber": 7,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10253,
+            "clauseId": 10200,
+            "title": "Annual price increase up to 8%",
+            "category": "financial",
+            "severity": "low",
+            "explanation": "Fees can rise every year without your approval.",
+            "recommendation": "Ask to link increases to inflation (CPI) or cap them at 5%.",
+            "pageNumber": 3,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Monthly service fee",
+            "amount": 200000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-22",
+            "dueRule": "Invoiced monthly in advance; due within 15 days",
+            "pageNumber": 3,
+            "id": 10290
+          }
+        ],
+        "documents": [
+          {
+            "id": 10299,
+            "originalFilename": "master_services_agreement_cloudnine_hosting.pdf",
+            "fileSizeBytes": 1100000,
+            "pageCount": 10,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-11-12",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "MASTER SERVICES AGREEMENT — CLOUDNINE HOSTING\n\nThis Agreement is made on 27 Apr 2026 between Sharma Design Studio, Bengaluru (\"Client\") and CloudNine Technologies (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "TERM AND RENEWAL\nThis Agreement renews automatically for successive twelve (12) month terms unless either party gives 90 days' written notice of non-renewal."
+              },
+              {
+                "pageNumber": 3,
+                "text": "FEES AND INVOICING\nFees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%)."
+              },
+              {
+                "pageNumber": 4,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 5,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 6,
+                "text": "LIMITATION OF LIABILITY\nThe Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.\n\nINDEMNITY\nThe Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services."
+              },
+              {
+                "pageNumber": 7,
+                "text": "CONFIDENTIALITY AND DATA\nEach party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India."
+              },
+              {
+                "pageNumber": 8,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 9,
+                "text": "ARBITRATION\nAny dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai."
+              },
+              {
+                "pageNumber": 10,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 103,
+      "title": "Freelance Agreement — Arjun Mehta (Illustration)",
+      "contractType": "freelance",
+      "status": "active",
+      "counterparty": "Arjun Mehta",
+      "effectiveDate": "2026-09-29",
+      "expiryDate": "2027-04-02",
+      "autoRenewal": false,
+      "noticePeriodDays": 15,
+      "contractValue": 360000,
+      "currency": "INR",
+      "riskScore": 64,
+      "riskLevel": "high",
+      "openRisks": 2,
+      "createdAt": "2026-11-11",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A freelance agreement with Arjun Mehta for creative work until 2 Apr 2027, paid in milestones totalling ₹3.6 L. Intellectual property transfers only after full payment.",
+        "detailedSummary": [
+          "Arjun Mehta delivers the work described in the brief across three milestones.",
+          "Each milestone is invoiced on approval and payable within 7 days.",
+          "Copyright in final deliverables transfers to the studio only after the last payment; drafts stay with the freelancer.",
+          "Either party may end the agreement with 15 days' notice; completed work must be paid for."
+        ],
+        "governingLaw": "Laws of India; courts at Bengaluru",
+        "entities": [
+          {
+            "id": 10380,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10381,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Arjun Mehta",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10382,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "29 Sept 2026",
+            "normalizedValue": "2026-09-29",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10383,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "2 Apr 2027",
+            "normalizedValue": "2027-04-02",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10384,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "15 days' written notice",
+            "normalizedValue": "15",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10385,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹3,60,000",
+            "normalizedValue": "360000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10386,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 4,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Milestone payments",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Client shall pay the Fees in three (3) milestones of equal value, each payable within seven (7) days of written approval of the corresponding deliverable.",
+            "plainEnglish": "The fee of ₹3.6 L is split into 3 equal parts, each paid within 7 days of you approving that stage.",
+            "id": 10300,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "intellectual_property",
+            "title": "Ownership of the work",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "All intellectual property in the Final Deliverables shall vest in the Client upon receipt of full and final payment. The Freelancer retains rights in preliminary sketches and unused concepts.",
+            "plainEnglish": "You own the final artwork only after paying everything. The freelancer keeps rough drafts and ideas you didn't use.",
+            "id": 10301,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "termination",
+            "title": "Termination",
+            "importance": "medium",
+            "pageNumber": 4,
+            "originalText": "Either party may terminate this Agreement upon 15 days' written notice. The Client shall pay for all work completed up to the date of termination.",
+            "plainEnglish": "Either side can stop with 15 days' notice; you still pay for work already done.",
+            "id": 10302,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "confidentiality",
+            "title": "Confidentiality",
+            "importance": "low",
+            "pageNumber": 4,
+            "originalText": "The Freelancer shall not disclose any Client information, except that the Freelancer may display the Final Deliverables in their professional portfolio.",
+            "plainEnglish": "The freelancer keeps your information private but may show the finished work in their portfolio.",
+            "id": 10303,
+            "confidence": 0.93
+          }
+        ],
+        "risks": [
+          {
+            "id": 10350,
+            "clauseId": 10301,
+            "title": "IP transfers only after final payment",
+            "category": "legal",
+            "severity": "high",
+            "explanation": "Until the last milestone is paid, you don't own the work — a payment dispute could block you from using it.",
+            "recommendation": "Ask for a licence to use each approved milestone as soon as it's paid.",
+            "pageNumber": 3,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10351,
+            "clauseId": 10303,
+            "title": "Portfolio use of client work",
+            "category": "privacy",
+            "severity": "medium",
+            "explanation": "The freelancer can publish your deliverables, which may reveal unreleased brand work.",
+            "recommendation": "Add \"only after public launch, with written consent\".",
+            "pageNumber": 4,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Milestone 2 — illustrations",
+            "amount": 120000,
+            "currency": "INR",
+            "frequency": "milestone",
+            "nextDueDate": "2026-11-30",
+            "dueRule": "Within 7 days of approval",
+            "pageNumber": 2,
+            "id": 10390
+          },
+          {
+            "description": "Milestone 3 — final files",
+            "amount": 120000,
+            "currency": "INR",
+            "frequency": "milestone",
+            "nextDueDate": null,
+            "dueRule": "Within 7 days of approval",
+            "pageNumber": 2,
+            "id": 10391
+          }
+        ],
+        "documents": [
+          {
+            "id": 10399,
+            "originalFilename": "freelance_agreement_arjun_mehta_illustration.pdf",
+            "fileSizeBytes": 640000,
+            "pageCount": 5,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-11-11",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "FREELANCE AGREEMENT — ARJUN MEHTA (ILLUSTRATION)\n\nThis Agreement is made on 29 Sept 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Arjun Mehta (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "MILESTONE PAYMENTS\nThe Client shall pay the Fees in three (3) milestones of equal value, each payable within seven (7) days of written approval of the corresponding deliverable."
+              },
+              {
+                "pageNumber": 3,
+                "text": "OWNERSHIP OF THE WORK\nAll intellectual property in the Final Deliverables shall vest in the Client upon receipt of full and final payment. The Freelancer retains rights in preliminary sketches and unused concepts."
+              },
+              {
+                "pageNumber": 4,
+                "text": "TERMINATION\nEither party may terminate this Agreement upon 15 days' written notice. The Client shall pay for all work completed up to the date of termination.\n\nCONFIDENTIALITY\nThe Freelancer shall not disclose any Client information, except that the Freelancer may display the Final Deliverables in their professional portfolio."
+              },
+              {
+                "pageNumber": 5,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 104,
+      "title": "Mutual NDA — Lumen Retail",
+      "contractType": "nda",
+      "status": "active",
+      "counterparty": "Lumen Retail Pvt Ltd",
+      "effectiveDate": "2026-08-15",
+      "expiryDate": "2028-08-14",
+      "autoRenewal": false,
+      "noticePeriodDays": null,
+      "contractValue": null,
+      "currency": "INR",
+      "riskScore": 18,
+      "riskLevel": "low",
+      "openRisks": 0,
+      "createdAt": "2026-08-15",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A non-disclosure agreement with Lumen Retail Pvt Ltd, effective until 14 Aug 2028. Both sides must keep shared business information confidential, with obligations lasting 2 years after the agreement ends.",
+        "detailedSummary": [
+          "Confidential Information covers business, technical and financial information shared in any form.",
+          "Standard exclusions apply: public information, information already known, or independently developed.",
+          "Obligations survive for two (2) years after expiry.",
+          "Breach allows the other party to seek an injunction in addition to damages."
+        ],
+        "governingLaw": "Laws of India; courts at Mumbai",
+        "entities": [
+          {
+            "id": 10480,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10481,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Lumen Retail Pvt Ltd",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10482,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "15 Aug 2026",
+            "normalizedValue": "2026-08-15",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10483,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "14 Aug 2028",
+            "normalizedValue": "2028-08-14",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10486,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Mumbai",
+            "normalizedValue": null,
+            "pageNumber": 3,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "confidentiality",
+            "title": "Definition of confidential information",
+            "importance": "high",
+            "pageNumber": 1,
+            "originalText": "\"Confidential Information\" means all information disclosed by either party, whether oral, written or electronic, that is marked or would reasonably be considered confidential.",
+            "plainEnglish": "Almost anything shared that a reasonable person would see as secret counts — even if it isn't labelled \"confidential\".",
+            "id": 10400,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "non_solicitation",
+            "title": "Non-solicitation of employees",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "During the term and for twelve (12) months thereafter, neither party shall solicit or hire any employee of the other party.",
+            "plainEnglish": "For the agreement period plus a year, neither side may try to hire the other's staff.",
+            "id": 10401,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "other",
+            "title": "Survival",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "The obligations of confidentiality shall survive for a period of two (2) years from the date of expiry or termination of this Agreement.",
+            "plainEnglish": "You must keep secrets for 2 more years after the agreement ends.",
+            "id": 10402,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "governing_law",
+            "title": "Governing law",
+            "importance": "low",
+            "pageNumber": 3,
+            "originalText": "This Agreement is governed by the laws of India. Courts at Mumbai shall have exclusive jurisdiction.",
+            "plainEnglish": "Indian law applies; cases are heard in Mumbai.",
+            "id": 10403,
+            "confidence": 0.93
+          }
+        ],
+        "risks": [],
+        "payments": [],
+        "documents": [
+          {
+            "id": 10499,
+            "originalFilename": "mutual_nda_lumen_retail.pdf",
+            "fileSizeBytes": 548000,
+            "pageCount": 4,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-08-15",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "MUTUAL NDA — LUMEN RETAIL\n\nThis Agreement is made on 15 Aug 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Lumen Retail Pvt Ltd (\"Counterparty\").\n\nDEFINITION OF CONFIDENTIAL INFORMATION\n\"Confidential Information\" means all information disclosed by either party, whether oral, written or electronic, that is marked or would reasonably be considered confidential."
+              },
+              {
+                "pageNumber": 2,
+                "text": "NON-SOLICITATION OF EMPLOYEES\nDuring the term and for twelve (12) months thereafter, neither party shall solicit or hire any employee of the other party.\n\nSURVIVAL\nThe obligations of confidentiality shall survive for a period of two (2) years from the date of expiry or termination of this Agreement."
+              },
+              {
+                "pageNumber": 3,
+                "text": "GOVERNING LAW\nThis Agreement is governed by the laws of India. Courts at Mumbai shall have exclusive jurisdiction."
+              },
+              {
+                "pageNumber": 4,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 105,
+      "title": "Employment Contract — Kavya Iyer (Senior Designer)",
+      "contractType": "employment",
+      "status": "active",
+      "counterparty": "Kavya Iyer",
+      "effectiveDate": "2025-09-29",
+      "expiryDate": null,
+      "autoRenewal": null,
+      "noticePeriodDays": 60,
+      "contractValue": 1800000,
+      "currency": "INR",
+      "riskScore": 46,
+      "riskLevel": "medium",
+      "openRisks": 1,
+      "createdAt": "2025-09-29",
+      "isFavorite": true,
+      "analysis": {
+        "executiveSummary": "An employment contract with Kavya Iyer with no fixed end date. Salary is about ₹1,50,000 per month, with 60 days' notice to resign or terminate and a 12-month non-compete.",
+        "detailedSummary": [
+          "Full-time role with a 6-month probation period.",
+          "Annual CTC of ₹18 L, paid monthly on the last working day.",
+          "Notice period of 60 days for either side after probation.",
+          "Non-compete for 12 months after leaving, within India."
+        ],
+        "governingLaw": "Laws of India; Karnataka Shops and Establishments Act",
+        "entities": [
+          {
+            "id": 10580,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10581,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Kavya Iyer",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10582,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "29 Sept 2025",
+            "normalizedValue": "2025-09-29",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10584,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "60 days' written notice",
+            "normalizedValue": "60",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10585,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹18,00,000",
+            "normalizedValue": "1800000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10586,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; Karnataka Shops and Establishments Act",
+            "normalizedValue": null,
+            "pageNumber": 4,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Compensation",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Employee shall receive an annual cost-to-company of ₹18,00,000, payable in monthly instalments on the last working day of each month.",
+            "plainEnglish": "Salary is ₹1,50,000 a month, paid on the last working day.",
+            "id": 10500,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "termination",
+            "title": "Notice period",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "After confirmation, either party may terminate employment by giving 60 days' written notice or salary in lieu thereof.",
+            "plainEnglish": "Either side must give 60 days' notice, or pay that much salary instead.",
+            "id": 10501,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "non_compete",
+            "title": "Non-compete",
+            "importance": "high",
+            "pageNumber": 4,
+            "originalText": "For twelve (12) months after cessation of employment, the Employee shall not engage with any competing design business within India.",
+            "plainEnglish": "For a year after leaving, the employee shouldn't work for a competing design firm in India.",
+            "id": 10502,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "intellectual_property",
+            "title": "Work product",
+            "importance": "medium",
+            "pageNumber": 4,
+            "originalText": "All work created in the course of employment shall be the exclusive property of the Company.",
+            "plainEnglish": "Anything created for the job belongs to the company.",
+            "id": 10503,
+            "confidence": 0.93
+          }
+        ],
+        "risks": [
+          {
+            "id": 10550,
+            "clauseId": 10502,
+            "title": "Non-compete may not be enforceable",
+            "category": "legal",
+            "severity": "medium",
+            "explanation": "Under Section 27 of the Indian Contract Act, post-employment non-competes are usually unenforceable, so you may be relying on a protection you don't have.",
+            "recommendation": "Rely on confidentiality and non-solicitation clauses instead; consider asking a lawyer.",
+            "pageNumber": 4,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Monthly salary",
+            "amount": 150000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-12-02",
+            "dueRule": "Last working day of each month",
+            "pageNumber": 2,
+            "id": 10590
+          }
+        ],
+        "documents": [
+          {
+            "id": 10599,
+            "originalFilename": "employment_contract_kavya_iyer_senior_designer.pdf",
+            "fileSizeBytes": 640000,
+            "pageCount": 5,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2025-09-29",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "EMPLOYMENT CONTRACT — KAVYA IYER (SENIOR DESIGNER)\n\nThis Agreement is made on 29 Sept 2025 between Sharma Design Studio, Bengaluru (\"Client\") and Kavya Iyer (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "COMPENSATION\nThe Employee shall receive an annual cost-to-company of ₹18,00,000, payable in monthly instalments on the last working day of each month."
+              },
+              {
+                "pageNumber": 3,
+                "text": "NOTICE PERIOD\nAfter confirmation, either party may terminate employment by giving 60 days' written notice or salary in lieu thereof."
+              },
+              {
+                "pageNumber": 4,
+                "text": "NON-COMPETE\nFor twelve (12) months after cessation of employment, the Employee shall not engage with any competing design business within India.\n\nWORK PRODUCT\nAll work created in the course of employment shall be the exclusive property of the Company."
+              },
+              {
+                "pageNumber": 5,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 106,
+      "title": "Software Licence — Figma Organization",
+      "contractType": "service",
+      "status": "expiring_soon",
+      "counterparty": "Figma, Inc.",
+      "effectiveDate": "2025-12-09",
+      "expiryDate": "2026-12-09",
+      "autoRenewal": true,
+      "noticePeriodDays": 21,
+      "contractValue": 540000,
+      "currency": "INR",
+      "riskScore": 38,
+      "riskLevel": "medium",
+      "openRisks": 1,
+      "createdAt": "2025-12-09",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A services agreement under which Figma, Inc. provides services to Sharma Design Studio until 9 Dec 2026, worth about ₹5.4 L in total. It auto-renews unless cancelled 21 days before the end date. Liability and data-protection terms favour the provider.",
+        "detailedSummary": [
+          "Figma, Inc. provides the services described in Schedule A, with service levels in Schedule B.",
+          "Fees are invoiced monthly in advance and payable within 15 days. Prices may rise once a year by up to 8%.",
+          "The provider's total liability is limited to fees paid in the previous 3 months; the client's liability is not capped.",
+          "Either party may terminate for convenience with 21 days' notice; early termination fees may apply.",
+          "Disputes go to arbitration in Mumbai under the Arbitration and Conciliation Act, 1996."
+        ],
+        "governingLaw": "Laws of India; arbitration seated in Mumbai",
+        "entities": [
+          {
+            "id": 10680,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10681,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Figma, Inc.",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10682,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "9 Dec 2025",
+            "normalizedValue": "2025-12-09",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10683,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "9 Dec 2026",
+            "normalizedValue": "2026-12-09",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10684,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "21 days' written notice",
+            "normalizedValue": "21",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10685,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹5,40,000",
+            "normalizedValue": "540000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10686,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; arbitration seated in Mumbai",
+            "normalizedValue": null,
+            "pageNumber": 9,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Fees and invoicing",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "Fees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%).",
+            "plainEnglish": "You pay each month before the service, within 15 days of the bill. The price can go up by up to 8% each year.",
+            "id": 10600,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "liability",
+            "title": "Limitation of liability",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+            "plainEnglish": "If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit.",
+            "id": 10601,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "indemnity",
+            "title": "Indemnity",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services.",
+            "plainEnglish": "If anyone sues the provider because of how you used the service, you pay their costs. There's no matching promise from the provider.",
+            "id": 10602,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "confidentiality",
+            "title": "Confidentiality and data",
+            "importance": "medium",
+            "pageNumber": 7,
+            "originalText": "Each party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India.",
+            "plainEnglish": "Both sides keep each other's information secret, but the provider can store your data with other companies outside India.",
+            "id": 10603,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Term and renewal",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "This Agreement renews automatically for successive twelve (12) month terms unless either party gives 21 days' written notice of non-renewal.",
+            "plainEnglish": "It renews for another year unless you cancel 21 days before 9 Dec 2026.",
+            "id": 10604,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "dispute_resolution",
+            "title": "Arbitration",
+            "importance": "low",
+            "pageNumber": 9,
+            "originalText": "Any dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai.",
+            "plainEnglish": "Disagreements are decided by a private arbitrator in Mumbai, not a public court.",
+            "id": 10605,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [
+          {
+            "id": 10650,
+            "clauseId": 10601,
+            "title": "Provider liability capped at 3 months of fees",
+            "category": "liability",
+            "severity": "medium",
+            "explanation": "If an outage or data breach causes a large loss, you can recover at most about ₹1.4 L.",
+            "recommendation": "Ask for a cap of 12 months' fees, with no cap for data breaches or confidentiality violations.",
+            "pageNumber": 6,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Monthly service fee",
+            "amount": 45000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-22",
+            "dueRule": "Invoiced monthly in advance; due within 15 days",
+            "pageNumber": 3,
+            "id": 10690
+          }
+        ],
+        "documents": [
+          {
+            "id": 10699,
+            "originalFilename": "software_licence_figma_organization.pdf",
+            "fileSizeBytes": 1100000,
+            "pageCount": 10,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2025-12-09",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "SOFTWARE LICENCE — FIGMA ORGANIZATION\n\nThis Agreement is made on 9 Dec 2025 between Sharma Design Studio, Bengaluru (\"Client\") and Figma, Inc. (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "TERM AND RENEWAL\nThis Agreement renews automatically for successive twelve (12) month terms unless either party gives 21 days' written notice of non-renewal."
+              },
+              {
+                "pageNumber": 3,
+                "text": "FEES AND INVOICING\nFees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%)."
+              },
+              {
+                "pageNumber": 4,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 5,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 6,
+                "text": "LIMITATION OF LIABILITY\nThe Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.\n\nINDEMNITY\nThe Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services."
+              },
+              {
+                "pageNumber": 7,
+                "text": "CONFIDENTIALITY AND DATA\nEach party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India."
+              },
+              {
+                "pageNumber": 8,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 9,
+                "text": "ARBITRATION\nAny dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai."
+              },
+              {
+                "pageNumber": 10,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 107,
+      "title": "Equipment Loan — HDFC Business",
+      "contractType": "loan",
+      "status": "active",
+      "counterparty": "HDFC Bank Ltd",
+      "effectiveDate": "2026-01-17",
+      "expiryDate": "2029-01-16",
+      "autoRenewal": false,
+      "noticePeriodDays": null,
+      "contractValue": 1500000,
+      "currency": "INR",
+      "riskScore": 55,
+      "riskLevel": "medium",
+      "openRisks": 2,
+      "createdAt": "2026-01-17",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A business equipment loan of ₹15 L from HDFC Bank Ltd, repaid in monthly EMIs until 16 Jan 2029. Includes a prepayment penalty and a personal guarantee.",
+        "detailedSummary": [
+          "Loan secured against the purchased equipment (hypothecation).",
+          "Floating interest rate linked to the bank's MCLR plus 2.5%.",
+          "Prepayment within the first 24 months attracts a 4% charge.",
+          "The proprietor provides a personal guarantee."
+        ],
+        "governingLaw": "Laws of India; DRT Bengaluru",
+        "entities": [
+          {
+            "id": 10780,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10781,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "HDFC Bank Ltd",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10782,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "17 Jan 2026",
+            "normalizedValue": "2026-01-17",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10783,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "16 Jan 2029",
+            "normalizedValue": "2029-01-16",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10785,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹15,00,000",
+            "normalizedValue": "1500000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10786,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; DRT Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 4,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "EMI and interest",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Borrower shall repay the Loan in equated monthly instalments of ₹48,500 on the 3rd of every month. Interest shall be at MCLR + 2.5% per annum, floating.",
+            "plainEnglish": "Pay ₹48,500 on the 3rd of each month. The interest rate can change when the bank's base rate changes.",
+            "id": 10700,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "other",
+            "title": "Prepayment charges",
+            "importance": "medium",
+            "pageNumber": 3,
+            "originalText": "Any prepayment within twenty-four (24) months of disbursement shall attract a charge of 4% on the amount prepaid.",
+            "plainEnglish": "Paying the loan off early in the first 2 years costs an extra 4%.",
+            "id": 10701,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "liability",
+            "title": "Personal guarantee",
+            "importance": "high",
+            "pageNumber": 4,
+            "originalText": "The Guarantor unconditionally guarantees repayment of all amounts due under this Agreement.",
+            "plainEnglish": "If the business can't pay, the owner personally must.",
+            "id": 10702,
+            "confidence": 0.88
+          }
+        ],
+        "risks": [
+          {
+            "id": 10750,
+            "clauseId": 10702,
+            "title": "Unlimited personal guarantee",
+            "category": "financial",
+            "severity": "medium",
+            "explanation": "Your personal assets are at risk if the business defaults.",
+            "recommendation": "Ask to limit the guarantee to the outstanding principal, or release it after 24 on-time EMIs.",
+            "pageNumber": 4,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 10751,
+            "clauseId": 10700,
+            "title": "Floating interest rate",
+            "category": "financial",
+            "severity": "low",
+            "explanation": "EMIs can rise if rates go up.",
+            "recommendation": "Ask about a fixed-rate option or a rate cap.",
+            "pageNumber": 2,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Loan EMI",
+            "amount": 48500,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-12-05",
+            "dueRule": "3rd of every month",
+            "pageNumber": 2,
+            "id": 10790
+          }
+        ],
+        "documents": [
+          {
+            "id": 10799,
+            "originalFilename": "equipment_loan_hdfc_business.pdf",
+            "fileSizeBytes": 640000,
+            "pageCount": 5,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-01-17",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "EQUIPMENT LOAN — HDFC BUSINESS\n\nThis Agreement is made on 17 Jan 2026 between Sharma Design Studio, Bengaluru (\"Client\") and HDFC Bank Ltd (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "EMI AND INTEREST\nThe Borrower shall repay the Loan in equated monthly instalments of ₹48,500 on the 3rd of every month. Interest shall be at MCLR + 2.5% per annum, floating."
+              },
+              {
+                "pageNumber": 3,
+                "text": "PREPAYMENT CHARGES\nAny prepayment within twenty-four (24) months of disbursement shall attract a charge of 4% on the amount prepaid."
+              },
+              {
+                "pageNumber": 4,
+                "text": "PERSONAL GUARANTEE\nThe Guarantor unconditionally guarantees repayment of all amounts due under this Agreement."
+              },
+              {
+                "pageNumber": 5,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 108,
+      "title": "Brand Partnership — Chai Point",
+      "contractType": "partnership",
+      "status": "active",
+      "counterparty": "Chai Point (Mountain Trail Foods)",
+      "effectiveDate": "2026-09-14",
+      "expiryDate": "2027-09-14",
+      "autoRenewal": false,
+      "noticePeriodDays": 30,
+      "contractValue": 950000,
+      "currency": "INR",
+      "riskScore": 29,
+      "riskLevel": "low",
+      "openRisks": 0,
+      "createdAt": "2026-09-14",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A brand partnership with Chai Point (Mountain Trail Foods) until 14 Sept 2027, worth ₹9.5 L. Revenue is shared quarterly and both brands' logos may be used only as approved.",
+        "detailedSummary": [
+          "Joint campaign with co-branded packaging designed by the studio.",
+          "Fixed fee plus 5% of campaign revenue, settled quarterly.",
+          "Each party's trademarks may be used only in pre-approved materials."
+        ],
+        "governingLaw": "Laws of India; courts at Bengaluru",
+        "entities": [
+          {
+            "id": 10880,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10881,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Chai Point (Mountain Trail Foods)",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10882,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "14 Sept 2026",
+            "normalizedValue": "2026-09-14",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10883,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "14 Sept 2027",
+            "normalizedValue": "2027-09-14",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10884,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "30 days' written notice",
+            "normalizedValue": "30",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10885,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹9,50,000",
+            "normalizedValue": "950000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10886,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 3,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Fees and revenue share",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Partner shall pay a fixed fee in four quarterly instalments and a revenue share of 5% of net campaign sales, reconciled quarterly.",
+            "plainEnglish": "You get a fixed fee in 4 quarterly parts, plus 5% of campaign sales.",
+            "id": 10800,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "intellectual_property",
+            "title": "Trademark use",
+            "importance": "medium",
+            "pageNumber": 3,
+            "originalText": "Neither party shall use the other's trademarks except in materials approved in writing in advance.",
+            "plainEnglish": "Neither side can use the other's logo without written approval each time.",
+            "id": 10801,
+            "confidence": 0.91
+          }
+        ],
+        "risks": [],
+        "payments": [
+          {
+            "description": "Quarterly fixed fee",
+            "amount": 237500,
+            "currency": "INR",
+            "frequency": "quarterly",
+            "nextDueDate": "2026-12-17",
+            "dueRule": "Within 15 days of quarter end",
+            "pageNumber": 2,
+            "id": 10890
+          }
+        ],
+        "documents": [
+          {
+            "id": 10899,
+            "originalFilename": "brand_partnership_chai_point.pdf",
+            "fileSizeBytes": 548000,
+            "pageCount": 4,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-09-14",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "BRAND PARTNERSHIP — CHAI POINT\n\nThis Agreement is made on 14 Sept 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Chai Point (Mountain Trail Foods) (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "FEES AND REVENUE SHARE\nThe Partner shall pay a fixed fee in four quarterly instalments and a revenue share of 5% of net campaign sales, reconciled quarterly."
+              },
+              {
+                "pageNumber": 3,
+                "text": "TRADEMARK USE\nNeither party shall use the other's trademarks except in materials approved in writing in advance."
+              },
+              {
+                "pageNumber": 4,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 109,
+      "title": "Website Redesign SOW — Lumen Retail",
+      "contractType": "service",
+      "status": "active",
+      "counterparty": "Lumen Retail Pvt Ltd",
+      "effectiveDate": "2026-10-14",
+      "expiryDate": "2027-01-12",
+      "autoRenewal": false,
+      "noticePeriodDays": 14,
+      "contractValue": 720000,
+      "currency": "INR",
+      "riskScore": 41,
+      "riskLevel": "medium",
+      "openRisks": 1,
+      "createdAt": "2026-10-14",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A services agreement under which Lumen Retail Pvt Ltd provides services to Sharma Design Studio until 12 Jan 2027, worth about ₹7.2 L in total.  Liability and data-protection terms favour the provider.",
+        "detailedSummary": [
+          "Lumen Retail Pvt Ltd provides the services described in Schedule A, with service levels in Schedule B.",
+          "Fees are invoiced monthly in advance and payable within 15 days. Prices may rise once a year by up to 8%.",
+          "The provider's total liability is limited to fees paid in the previous 3 months; the client's liability is not capped.",
+          "Either party may terminate for convenience with 14 days' notice; early termination fees may apply.",
+          "Disputes go to arbitration in Mumbai under the Arbitration and Conciliation Act, 1996."
+        ],
+        "governingLaw": "Laws of India; arbitration seated in Mumbai",
+        "entities": [
+          {
+            "id": 10980,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 10981,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Lumen Retail Pvt Ltd",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 10982,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "14 Oct 2026",
+            "normalizedValue": "2026-10-14",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 10983,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "12 Jan 2027",
+            "normalizedValue": "2027-01-12",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 10984,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "14 days' written notice",
+            "normalizedValue": "14",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 10985,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹7,20,000",
+            "normalizedValue": "720000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 10986,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; arbitration seated in Mumbai",
+            "normalizedValue": null,
+            "pageNumber": 9,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Fees and invoicing",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "Fees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%).",
+            "plainEnglish": "You pay each month before the service, within 15 days of the bill. The price can go up by up to 8% each year.",
+            "id": 10900,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "liability",
+            "title": "Limitation of liability",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+            "plainEnglish": "If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit.",
+            "id": 10901,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "indemnity",
+            "title": "Indemnity",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services.",
+            "plainEnglish": "If anyone sues the provider because of how you used the service, you pay their costs. There's no matching promise from the provider.",
+            "id": 10902,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "confidentiality",
+            "title": "Confidentiality and data",
+            "importance": "medium",
+            "pageNumber": 7,
+            "originalText": "Each party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India.",
+            "plainEnglish": "Both sides keep each other's information secret, but the provider can store your data with other companies outside India.",
+            "id": 10903,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Term and renewal",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "This Agreement expires on the end date unless extended in writing.",
+            "plainEnglish": "It ends on 12 Jan 2027 unless both sides agree to extend.",
+            "id": 10904,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "dispute_resolution",
+            "title": "Arbitration",
+            "importance": "low",
+            "pageNumber": 9,
+            "originalText": "Any dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai.",
+            "plainEnglish": "Disagreements are decided by a private arbitrator in Mumbai, not a public court.",
+            "id": 10905,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [
+          {
+            "id": 10950,
+            "clauseId": 10901,
+            "title": "Provider liability capped at 3 months of fees",
+            "category": "liability",
+            "severity": "medium",
+            "explanation": "If an outage or data breach causes a large loss, you can recover at most about ₹1.8 L.",
+            "recommendation": "Ask for a cap of 12 months' fees, with no cap for data breaches or confidentiality violations.",
+            "pageNumber": 6,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Monthly service fee",
+            "amount": 60000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-22",
+            "dueRule": "Invoiced monthly in advance; due within 15 days",
+            "pageNumber": 3,
+            "id": 10990
+          }
+        ],
+        "documents": [
+          {
+            "id": 10999,
+            "originalFilename": "website_redesign_sow_lumen_retail.pdf",
+            "fileSizeBytes": 1100000,
+            "pageCount": 10,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-10-14",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "WEBSITE REDESIGN SOW — LUMEN RETAIL\n\nThis Agreement is made on 14 Oct 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Lumen Retail Pvt Ltd (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "TERM AND RENEWAL\nThis Agreement expires on the end date unless extended in writing."
+              },
+              {
+                "pageNumber": 3,
+                "text": "FEES AND INVOICING\nFees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%)."
+              },
+              {
+                "pageNumber": 4,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 5,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 6,
+                "text": "LIMITATION OF LIABILITY\nThe Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.\n\nINDEMNITY\nThe Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services."
+              },
+              {
+                "pageNumber": 7,
+                "text": "CONFIDENTIALITY AND DATA\nEach party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India."
+              },
+              {
+                "pageNumber": 8,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 9,
+                "text": "ARBITRATION\nAny dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai."
+              },
+              {
+                "pageNumber": 10,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 110,
+      "title": "Warehouse Storage Agreement",
+      "contractType": "rental",
+      "status": "expired",
+      "counterparty": "SafeStore Logistics",
+      "effectiveDate": "2025-10-29",
+      "expiryDate": "2026-10-29",
+      "autoRenewal": false,
+      "noticePeriodDays": 30,
+      "contractValue": 180000,
+      "currency": "INR",
+      "riskScore": 33,
+      "riskLevel": "medium",
+      "openRisks": 0,
+      "createdAt": "2025-10-29",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A lease between Sharma Design Studio (tenant) and SafeStore Logistics (landlord) running until 29 Oct 2026. Rent is about ₹15,000 per month. It does not renew automatically.",
+        "detailedSummary": [
+          "The premises are leased for commercial use only (design studio). Sub-letting needs the landlord's written consent.",
+          "Monthly rent of ₹15,000 is due by the 5th of each month. Late payment attracts 2% interest per month.",
+          "A refundable security deposit equal to three months' rent is held by the landlord and returned within 30 days of handover, less deductions for damage.",
+          "The lease ends on 29 Oct 2026; any extension needs a new agreement.",
+          "The tenant handles minor repairs; structural repairs are the landlord's responsibility."
+        ],
+        "governingLaw": "Laws of India; courts at Bengaluru",
+        "entities": [
+          {
+            "id": 11080,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 11081,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "SafeStore Logistics",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 11082,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "29 Oct 2025",
+            "normalizedValue": "2025-10-29",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 11083,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "29 Oct 2026",
+            "normalizedValue": "2026-10-29",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 11084,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "30 days' written notice",
+            "normalizedValue": "30",
+            "pageNumber": 4,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 11085,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹1,80,000",
+            "normalizedValue": "180000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 11086,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 5,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Rent and late payment",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Lessee shall pay a monthly rent of ₹15,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.",
+            "plainEnglish": "Pay rent by the 5th every month. If you are late, you pay 2% extra per month on what you owe — that's about 24% a year, which is high.",
+            "id": 11000,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "security_deposit",
+            "title": "Security deposit",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "The Lessee has deposited a sum equivalent to three (3) months' rent as interest-free refundable security, to be refunded within thirty (30) days of the Lessee vacating the premises, subject to deductions for damages, if any.",
+            "plainEnglish": "You paid three months' rent as a deposit. You get it back (without interest) within 30 days of moving out, minus any damage costs.",
+            "id": 11001,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Renewal",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "This Lease shall not be renewed except by a fresh written agreement executed by both parties.",
+            "plainEnglish": "The lease simply ends; to stay you must sign a new agreement.",
+            "id": 11002,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "termination",
+            "title": "Early termination",
+            "importance": "high",
+            "pageNumber": 4,
+            "originalText": "Either party may terminate this Lease by giving 30 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.",
+            "plainEnglish": "Either side can end the lease with 30 days' written notice — but you cannot leave during the first 6 months.",
+            "id": 11003,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "maintenance",
+            "title": "Repairs and maintenance",
+            "importance": "low",
+            "pageNumber": 4,
+            "originalText": "Day-to-day repairs including electrical fittings and plumbing shall be borne by the Lessee. Structural repairs shall be the responsibility of the Lessor.",
+            "plainEnglish": "Small repairs (lights, taps) are your cost. Big structural repairs (walls, roof) are the landlord's.",
+            "id": 11004,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "governing_law",
+            "title": "Jurisdiction",
+            "importance": "low",
+            "pageNumber": 5,
+            "originalText": "This Lease shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction.",
+            "plainEnglish": "Indian law applies, and any court case happens in Bengaluru.",
+            "id": 11005,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [],
+        "payments": [
+          {
+            "description": "Monthly rent",
+            "amount": 15000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-18",
+            "dueRule": "On or before the 5th of every month",
+            "pageNumber": 2,
+            "id": 11090
+          },
+          {
+            "description": "Security deposit (refundable)",
+            "amount": 45000,
+            "currency": "INR",
+            "frequency": "one_time",
+            "nextDueDate": null,
+            "dueRule": "Paid at signing; refunded within 30 days of vacating",
+            "pageNumber": 2,
+            "id": 11091
+          }
+        ],
+        "documents": [
+          {
+            "id": 11099,
+            "originalFilename": "warehouse_storage_agreement.pdf",
+            "fileSizeBytes": 732000,
+            "pageCount": 6,
+            "isScanned": true,
+            "status": "completed",
+            "uploadedAt": "2025-10-29",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "WAREHOUSE STORAGE AGREEMENT\n\nThis Agreement is made on 29 Oct 2025 between Sharma Design Studio, Bengaluru (\"Client\") and SafeStore Logistics (\"Lessor\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "RENT AND LATE PAYMENT\nThe Lessee shall pay a monthly rent of ₹15,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.\n\nSECURITY DEPOSIT\nThe Lessee has deposited a sum equivalent to three (3) months' rent as interest-free refundable security, to be refunded within thirty (30) days of the Lessee vacating the premises, subject to deductions for damages, if any."
+              },
+              {
+                "pageNumber": 3,
+                "text": "RENEWAL\nThis Lease shall not be renewed except by a fresh written agreement executed by both parties."
+              },
+              {
+                "pageNumber": 4,
+                "text": "EARLY TERMINATION\nEither party may terminate this Lease by giving 30 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.\n\nREPAIRS AND MAINTENANCE\nDay-to-day repairs including electrical fittings and plumbing shall be borne by the Lessee. Structural repairs shall be the responsibility of the Lessor."
+              },
+              {
+                "pageNumber": 5,
+                "text": "JURISDICTION\nThis Lease shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction."
+              },
+              {
+                "pageNumber": 6,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 111,
+      "title": "Photography Licence — Studio Raaga",
+      "contractType": "freelance",
+      "status": "active",
+      "counterparty": "Studio Raaga",
+      "effectiveDate": "2026-10-24",
+      "expiryDate": "2027-02-16",
+      "autoRenewal": false,
+      "noticePeriodDays": 7,
+      "contractValue": 120000,
+      "currency": "INR",
+      "riskScore": 22,
+      "riskLevel": "low",
+      "openRisks": 0,
+      "createdAt": "2026-10-24",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A freelance agreement with Studio Raaga for creative work until 16 Feb 2027, paid in milestones totalling ₹1.2 L. Intellectual property transfers only after full payment.",
+        "detailedSummary": [
+          "Studio Raaga delivers the work described in the brief across three milestones.",
+          "Each milestone is invoiced on approval and payable within 7 days.",
+          "Copyright in final deliverables transfers to the studio only after the last payment; drafts stay with the freelancer.",
+          "Either party may end the agreement with 7 days' notice; completed work must be paid for."
+        ],
+        "governingLaw": "Laws of India; courts at Bengaluru",
+        "entities": [
+          {
+            "id": 11180,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 11181,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Studio Raaga",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 11182,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "24 Oct 2026",
+            "normalizedValue": "2026-10-24",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 11183,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "16 Feb 2027",
+            "normalizedValue": "2027-02-16",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 11184,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "7 days' written notice",
+            "normalizedValue": "7",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 11185,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹1,20,000",
+            "normalizedValue": "120000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 11186,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 4,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Milestone payments",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Client shall pay the Fees in three (3) milestones of equal value, each payable within seven (7) days of written approval of the corresponding deliverable.",
+            "plainEnglish": "The fee of ₹1.2 L is split into 3 equal parts, each paid within 7 days of you approving that stage.",
+            "id": 11100,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "intellectual_property",
+            "title": "Ownership of the work",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "All intellectual property in the Final Deliverables shall vest in the Client upon receipt of full and final payment. The Freelancer retains rights in preliminary sketches and unused concepts.",
+            "plainEnglish": "You own the final artwork only after paying everything. The freelancer keeps rough drafts and ideas you didn't use.",
+            "id": 11101,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "termination",
+            "title": "Termination",
+            "importance": "medium",
+            "pageNumber": 4,
+            "originalText": "Either party may terminate this Agreement upon 7 days' written notice. The Client shall pay for all work completed up to the date of termination.",
+            "plainEnglish": "Either side can stop with 7 days' notice; you still pay for work already done.",
+            "id": 11102,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "confidentiality",
+            "title": "Confidentiality",
+            "importance": "low",
+            "pageNumber": 4,
+            "originalText": "The Freelancer shall not disclose any Client information, except that the Freelancer may display the Final Deliverables in their professional portfolio.",
+            "plainEnglish": "The freelancer keeps your information private but may show the finished work in their portfolio.",
+            "id": 11103,
+            "confidence": 0.93
+          }
+        ],
+        "risks": [],
+        "payments": [
+          {
+            "description": "Milestone 2 — illustrations",
+            "amount": 40000,
+            "currency": "INR",
+            "frequency": "milestone",
+            "nextDueDate": "2026-11-30",
+            "dueRule": "Within 7 days of approval",
+            "pageNumber": 2,
+            "id": 11190
+          },
+          {
+            "description": "Milestone 3 — final files",
+            "amount": 40000,
+            "currency": "INR",
+            "frequency": "milestone",
+            "nextDueDate": null,
+            "dueRule": "Within 7 days of approval",
+            "pageNumber": 2,
+            "id": 11191
+          }
+        ],
+        "documents": [
+          {
+            "id": 11199,
+            "originalFilename": "photography_licence_studio_raaga.pdf",
+            "fileSizeBytes": 640000,
+            "pageCount": 5,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-10-24",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "PHOTOGRAPHY LICENCE — STUDIO RAAGA\n\nThis Agreement is made on 24 Oct 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Studio Raaga (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "MILESTONE PAYMENTS\nThe Client shall pay the Fees in three (3) milestones of equal value, each payable within seven (7) days of written approval of the corresponding deliverable."
+              },
+              {
+                "pageNumber": 3,
+                "text": "OWNERSHIP OF THE WORK\nAll intellectual property in the Final Deliverables shall vest in the Client upon receipt of full and final payment. The Freelancer retains rights in preliminary sketches and unused concepts."
+              },
+              {
+                "pageNumber": 4,
+                "text": "TERMINATION\nEither party may terminate this Agreement upon 7 days' written notice. The Client shall pay for all work completed up to the date of termination.\n\nCONFIDENTIALITY\nThe Freelancer shall not disclose any Client information, except that the Freelancer may display the Final Deliverables in their professional portfolio."
+              },
+              {
+                "pageNumber": 5,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 112,
+      "title": "NDA — Northwind Ventures (Pitch)",
+      "contractType": "nda",
+      "status": "active",
+      "counterparty": "Northwind Ventures",
+      "effectiveDate": "2026-11-03",
+      "expiryDate": "2027-11-03",
+      "autoRenewal": false,
+      "noticePeriodDays": null,
+      "contractValue": null,
+      "currency": "INR",
+      "riskScore": 58,
+      "riskLevel": "high",
+      "openRisks": 2,
+      "createdAt": "2026-11-03",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A non-disclosure agreement with Northwind Ventures, effective until 3 Nov 2027. Both sides must keep shared business information confidential, with obligations lasting 2 years after the agreement ends.",
+        "detailedSummary": [
+          "Confidential Information covers business, technical and financial information shared in any form.",
+          "Standard exclusions apply: public information, information already known, or independently developed.",
+          "Obligations survive for two (2) years after expiry.",
+          "Breach allows the other party to seek an injunction in addition to damages."
+        ],
+        "governingLaw": "Laws of India; courts at Mumbai",
+        "entities": [
+          {
+            "id": 11280,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 11281,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Northwind Ventures",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 11282,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "3 Nov 2026",
+            "normalizedValue": "2026-11-03",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 11283,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "3 Nov 2027",
+            "normalizedValue": "2027-11-03",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 11286,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Mumbai",
+            "normalizedValue": null,
+            "pageNumber": 3,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "confidentiality",
+            "title": "Definition of confidential information",
+            "importance": "high",
+            "pageNumber": 1,
+            "originalText": "\"Confidential Information\" means all information disclosed by either party, whether oral, written or electronic, that is marked or would reasonably be considered confidential.",
+            "plainEnglish": "Almost anything shared that a reasonable person would see as secret counts — even if it isn't labelled \"confidential\".",
+            "id": 11200,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "non_solicitation",
+            "title": "Non-solicitation of employees",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "During the term and for twelve (12) months thereafter, neither party shall solicit or hire any employee of the other party.",
+            "plainEnglish": "For the agreement period plus a year, neither side may try to hire the other's staff.",
+            "id": 11201,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "other",
+            "title": "Survival",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "The obligations of confidentiality shall survive for a period of two (2) years from the date of expiry or termination of this Agreement.",
+            "plainEnglish": "You must keep secrets for 2 more years after the agreement ends.",
+            "id": 11202,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "governing_law",
+            "title": "Governing law",
+            "importance": "low",
+            "pageNumber": 3,
+            "originalText": "This Agreement is governed by the laws of India. Courts at Mumbai shall have exclusive jurisdiction.",
+            "plainEnglish": "Indian law applies; cases are heard in Mumbai.",
+            "id": 11203,
+            "confidence": 0.93
+          }
+        ],
+        "risks": [
+          {
+            "id": 11250,
+            "clauseId": 11200,
+            "title": "Very broad definition of confidential information",
+            "category": "legal",
+            "severity": "high",
+            "explanation": "Oral, unmarked information counts, so it's hard to know what you must protect.",
+            "recommendation": "Ask that oral disclosures be confirmed in writing within 30 days to be covered.",
+            "pageNumber": 1,
+            "reviewStatus": "open"
+          },
+          {
+            "id": 11251,
+            "clauseId": 11201,
+            "title": "Hiring restriction on both sides",
+            "category": "operational",
+            "severity": "medium",
+            "explanation": "You can't hire anyone from their team for a year after the NDA ends, even if they apply to you.",
+            "recommendation": "Exclude people who respond to public job adverts.",
+            "pageNumber": 2,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [],
+        "documents": [
+          {
+            "id": 11299,
+            "originalFilename": "nda_northwind_ventures_pitch.pdf",
+            "fileSizeBytes": 548000,
+            "pageCount": 4,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-11-03",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "NDA — NORTHWIND VENTURES (PITCH)\n\nThis Agreement is made on 3 Nov 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Northwind Ventures (\"Counterparty\").\n\nDEFINITION OF CONFIDENTIAL INFORMATION\n\"Confidential Information\" means all information disclosed by either party, whether oral, written or electronic, that is marked or would reasonably be considered confidential."
+              },
+              {
+                "pageNumber": 2,
+                "text": "NON-SOLICITATION OF EMPLOYEES\nDuring the term and for twelve (12) months thereafter, neither party shall solicit or hire any employee of the other party.\n\nSURVIVAL\nThe obligations of confidentiality shall survive for a period of two (2) years from the date of expiry or termination of this Agreement."
+              },
+              {
+                "pageNumber": 3,
+                "text": "GOVERNING LAW\nThis Agreement is governed by the laws of India. Courts at Mumbai shall have exclusive jurisdiction."
+              },
+              {
+                "pageNumber": 4,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 113,
+      "title": "Payroll Services Agreement — Zeta Payroll",
+      "contractType": "service",
+      "status": "active",
+      "counterparty": "Zeta Payroll Solutions",
+      "effectiveDate": "2026-06-16",
+      "expiryDate": "2027-06-16",
+      "autoRenewal": true,
+      "noticePeriodDays": 45,
+      "contractValue": 300000,
+      "currency": "INR",
+      "riskScore": 49,
+      "riskLevel": "medium",
+      "openRisks": 1,
+      "createdAt": "2026-06-16",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A services agreement under which Zeta Payroll Solutions provides services to Sharma Design Studio until 16 Jun 2027, worth about ₹3 L in total. It auto-renews unless cancelled 45 days before the end date. Liability and data-protection terms favour the provider.",
+        "detailedSummary": [
+          "Zeta Payroll Solutions provides the services described in Schedule A, with service levels in Schedule B.",
+          "Fees are invoiced monthly in advance and payable within 15 days. Prices may rise once a year by up to 8%.",
+          "The provider's total liability is limited to fees paid in the previous 3 months; the client's liability is not capped.",
+          "Either party may terminate for convenience with 45 days' notice; early termination fees may apply.",
+          "Disputes go to arbitration in Mumbai under the Arbitration and Conciliation Act, 1996."
+        ],
+        "governingLaw": "Laws of India; arbitration seated in Mumbai",
+        "entities": [
+          {
+            "id": 11380,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 11381,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "Zeta Payroll Solutions",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 11382,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "16 Jun 2026",
+            "normalizedValue": "2026-06-16",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 11383,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "16 Jun 2027",
+            "normalizedValue": "2027-06-16",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 11384,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "45 days' written notice",
+            "normalizedValue": "45",
+            "pageNumber": 3,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 11385,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹3,00,000",
+            "normalizedValue": "300000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 11386,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; arbitration seated in Mumbai",
+            "normalizedValue": null,
+            "pageNumber": 9,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Fees and invoicing",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "Fees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%).",
+            "plainEnglish": "You pay each month before the service, within 15 days of the bill. The price can go up by up to 8% each year.",
+            "id": 11300,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "liability",
+            "title": "Limitation of liability",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+            "plainEnglish": "If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit.",
+            "id": 11301,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "indemnity",
+            "title": "Indemnity",
+            "importance": "high",
+            "pageNumber": 6,
+            "originalText": "The Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services.",
+            "plainEnglish": "If anyone sues the provider because of how you used the service, you pay their costs. There's no matching promise from the provider.",
+            "id": 11302,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "confidentiality",
+            "title": "Confidentiality and data",
+            "importance": "medium",
+            "pageNumber": 7,
+            "originalText": "Each party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India.",
+            "plainEnglish": "Both sides keep each other's information secret, but the provider can store your data with other companies outside India.",
+            "id": 11303,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Term and renewal",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "This Agreement renews automatically for successive twelve (12) month terms unless either party gives 45 days' written notice of non-renewal.",
+            "plainEnglish": "It renews for another year unless you cancel 45 days before 16 Jun 2027.",
+            "id": 11304,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "dispute_resolution",
+            "title": "Arbitration",
+            "importance": "low",
+            "pageNumber": 9,
+            "originalText": "Any dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai.",
+            "plainEnglish": "Disagreements are decided by a private arbitrator in Mumbai, not a public court.",
+            "id": 11305,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [
+          {
+            "id": 11350,
+            "clauseId": 11301,
+            "title": "Provider liability capped at 3 months of fees",
+            "category": "liability",
+            "severity": "medium",
+            "explanation": "If an outage or data breach causes a large loss, you can recover at most about ₹75K.",
+            "recommendation": "Ask for a cap of 12 months' fees, with no cap for data breaches or confidentiality violations.",
+            "pageNumber": 6,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Monthly service fee",
+            "amount": 25000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-22",
+            "dueRule": "Invoiced monthly in advance; due within 15 days",
+            "pageNumber": 3,
+            "id": 11390
+          }
+        ],
+        "documents": [
+          {
+            "id": 11399,
+            "originalFilename": "payroll_services_agreement_zeta_payroll.pdf",
+            "fileSizeBytes": 1100000,
+            "pageCount": 10,
+            "isScanned": false,
+            "status": "completed",
+            "uploadedAt": "2026-06-16",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "PAYROLL SERVICES AGREEMENT — ZETA PAYROLL\n\nThis Agreement is made on 16 Jun 2026 between Sharma Design Studio, Bengaluru (\"Client\") and Zeta Payroll Solutions (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "TERM AND RENEWAL\nThis Agreement renews automatically for successive twelve (12) month terms unless either party gives 45 days' written notice of non-renewal."
+              },
+              {
+                "pageNumber": 3,
+                "text": "FEES AND INVOICING\nFees shall be invoiced monthly in advance and are payable within fifteen (15) days of invoice. The Provider may revise the fees annually by up to eight percent (8%)."
+              },
+              {
+                "pageNumber": 4,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 5,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 6,
+                "text": "LIMITATION OF LIABILITY\nThe Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.\n\nINDEMNITY\nThe Client shall indemnify and hold harmless the Provider against all claims, losses and expenses arising out of the Client's use of the Services."
+              },
+              {
+                "pageNumber": 7,
+                "text": "CONFIDENTIALITY AND DATA\nEach party shall keep confidential the other's Confidential Information. The Provider may process Client data using sub-processors located outside India."
+              },
+              {
+                "pageNumber": 8,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 9,
+                "text": "ARBITRATION\nAny dispute shall be referred to a sole arbitrator under the Arbitration and Conciliation Act, 1996, seated in Mumbai."
+              },
+              {
+                "pageNumber": 10,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 114,
+      "title": "Co-working Desk Agreement — WeWork Galaxy",
+      "contractType": "rental",
+      "status": "active",
+      "counterparty": "WeWork India",
+      "effectiveDate": "2026-08-05",
+      "expiryDate": "2027-02-01",
+      "autoRenewal": true,
+      "noticePeriodDays": 30,
+      "contractValue": 264000,
+      "currency": "INR",
+      "riskScore": 26,
+      "riskLevel": "low",
+      "openRisks": 0,
+      "createdAt": "2026-08-05",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "A lease between Sharma Design Studio (tenant) and WeWork India (landlord) running until 1 Feb 2027. Rent is about ₹22,000 per month. It renews automatically unless you give 30 days' written notice.",
+        "detailedSummary": [
+          "The premises are leased for commercial use only (design studio). Sub-letting needs the landlord's written consent.",
+          "Monthly rent of ₹22,000 is due by the 5th of each month. Late payment attracts 2% interest per month.",
+          "A refundable security deposit equal to three months' rent is held by the landlord and returned within 30 days of handover, less deductions for damage.",
+          "The lease renews for another 11 months with a 10% rent increase unless either party gives 30 days' notice before 1 Feb 2027.",
+          "The tenant handles minor repairs; structural repairs are the landlord's responsibility."
+        ],
+        "governingLaw": "Laws of India; courts at Bengaluru",
+        "entities": [
+          {
+            "id": 11480,
+            "entityType": "party",
+            "label": "Party (you)",
+            "rawValue": "Sharma Design Studio",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.98,
+            "userVerified": true
+          },
+          {
+            "id": 11481,
+            "entityType": "party",
+            "label": "Counterparty",
+            "rawValue": "WeWork India",
+            "normalizedValue": null,
+            "pageNumber": 1,
+            "confidence": 0.97,
+            "userVerified": false
+          },
+          {
+            "id": 11482,
+            "entityType": "effective_date",
+            "label": "Effective date",
+            "rawValue": "5 Aug 2026",
+            "normalizedValue": "2026-08-05",
+            "pageNumber": 1,
+            "confidence": 0.95,
+            "userVerified": false
+          },
+          {
+            "id": 11483,
+            "entityType": "expiry_date",
+            "label": "Expiry date",
+            "rawValue": "1 Feb 2027",
+            "normalizedValue": "2027-02-01",
+            "pageNumber": 2,
+            "confidence": 0.92,
+            "userVerified": false
+          },
+          {
+            "id": 11484,
+            "entityType": "notice_period",
+            "label": "Notice period",
+            "rawValue": "30 days' written notice",
+            "normalizedValue": "30",
+            "pageNumber": 4,
+            "confidence": 0.89,
+            "userVerified": false
+          },
+          {
+            "id": 11485,
+            "entityType": "payment_amount",
+            "label": "Total value",
+            "rawValue": "₹2,64,000",
+            "normalizedValue": "264000",
+            "pageNumber": 2,
+            "confidence": 0.68,
+            "userVerified": false
+          },
+          {
+            "id": 11486,
+            "entityType": "governing_law",
+            "label": "Governing law",
+            "rawValue": "Laws of India; courts at Bengaluru",
+            "normalizedValue": null,
+            "pageNumber": 5,
+            "confidence": 0.9,
+            "userVerified": false
+          }
+        ],
+        "clauses": [
+          {
+            "clauseType": "payment",
+            "title": "Rent and late payment",
+            "importance": "high",
+            "pageNumber": 2,
+            "originalText": "The Lessee shall pay a monthly rent of ₹22,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.",
+            "plainEnglish": "Pay rent by the 5th every month. If you are late, you pay 2% extra per month on what you owe — that's about 24% a year, which is high.",
+            "id": 11400,
+            "confidence": 0.96
+          },
+          {
+            "clauseType": "security_deposit",
+            "title": "Security deposit",
+            "importance": "medium",
+            "pageNumber": 2,
+            "originalText": "The Lessee has deposited a sum equivalent to three (3) months' rent as interest-free refundable security, to be refunded within thirty (30) days of the Lessee vacating the premises, subject to deductions for damages, if any.",
+            "plainEnglish": "You paid three months' rent as a deposit. You get it back (without interest) within 30 days of moving out, minus any damage costs.",
+            "id": 11401,
+            "confidence": 0.91
+          },
+          {
+            "clauseType": "renewal",
+            "title": "Automatic renewal",
+            "importance": "high",
+            "pageNumber": 3,
+            "originalText": "This Lease shall stand automatically renewed for a further period of eleven (11) months at an enhanced rent of 10% over the last paid rent, unless either party gives written notice of not less than 30 days prior to expiry.",
+            "plainEnglish": "If nobody gives 30 days' written notice before 1 Feb 2027, the lease continues for 11 more months and rent goes up 10%.",
+            "id": 11402,
+            "confidence": 0.88
+          },
+          {
+            "clauseType": "termination",
+            "title": "Early termination",
+            "importance": "high",
+            "pageNumber": 4,
+            "originalText": "Either party may terminate this Lease by giving 30 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.",
+            "plainEnglish": "Either side can end the lease with 30 days' written notice — but you cannot leave during the first 6 months.",
+            "id": 11403,
+            "confidence": 0.93
+          },
+          {
+            "clauseType": "maintenance",
+            "title": "Repairs and maintenance",
+            "importance": "low",
+            "pageNumber": 4,
+            "originalText": "Day-to-day repairs including electrical fittings and plumbing shall be borne by the Lessee. Structural repairs shall be the responsibility of the Lessor.",
+            "plainEnglish": "Small repairs (lights, taps) are your cost. Big structural repairs (walls, roof) are the landlord's.",
+            "id": 11404,
+            "confidence": 0.79
+          },
+          {
+            "clauseType": "governing_law",
+            "title": "Jurisdiction",
+            "importance": "low",
+            "pageNumber": 5,
+            "originalText": "This Lease shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction.",
+            "plainEnglish": "Indian law applies, and any court case happens in Bengaluru.",
+            "id": 11405,
+            "confidence": 0.85
+          }
+        ],
+        "risks": [],
+        "payments": [
+          {
+            "description": "Monthly rent",
+            "amount": 22000,
+            "currency": "INR",
+            "frequency": "monthly",
+            "nextDueDate": "2026-11-18",
+            "dueRule": "On or before the 5th of every month",
+            "pageNumber": 2,
+            "id": 11490
+          },
+          {
+            "description": "Security deposit (refundable)",
+            "amount": 66000,
+            "currency": "INR",
+            "frequency": "one_time",
+            "nextDueDate": null,
+            "dueRule": "Paid at signing; refunded within 30 days of vacating",
+            "pageNumber": 2,
+            "id": 11491
+          }
+        ],
+        "documents": [
+          {
+            "id": 11499,
+            "originalFilename": "co_working_desk_agreement_wework_galaxy.pdf",
+            "fileSizeBytes": 732000,
+            "pageCount": 6,
+            "isScanned": true,
+            "status": "completed",
+            "uploadedAt": "2026-08-05",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "CO-WORKING DESK AGREEMENT — WEWORK GALAXY\n\nThis Agreement is made on 5 Aug 2026 between Sharma Design Studio, Bengaluru (\"Client\") and WeWork India (\"Lessor\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "RENT AND LATE PAYMENT\nThe Lessee shall pay a monthly rent of ₹22,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.\n\nSECURITY DEPOSIT\nThe Lessee has deposited a sum equivalent to three (3) months' rent as interest-free refundable security, to be refunded within thirty (30) days of the Lessee vacating the premises, subject to deductions for damages, if any."
+              },
+              {
+                "pageNumber": 3,
+                "text": "AUTOMATIC RENEWAL\nThis Lease shall stand automatically renewed for a further period of eleven (11) months at an enhanced rent of 10% over the last paid rent, unless either party gives written notice of not less than 30 days prior to expiry."
+              },
+              {
+                "pageNumber": 4,
+                "text": "EARLY TERMINATION\nEither party may terminate this Lease by giving 30 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.\n\nREPAIRS AND MAINTENANCE\nDay-to-day repairs including electrical fittings and plumbing shall be borne by the Lessee. Structural repairs shall be the responsibility of the Lessor."
+              },
+              {
+                "pageNumber": 5,
+                "text": "JURISDICTION\nThis Lease shall be governed by the laws of India and the courts at Bengaluru shall have exclusive jurisdiction."
+              },
+              {
+                "pageNumber": 6,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 115,
+      "title": "Vendor Agreement — PrintHaus",
+      "contractType": "service",
+      "status": "processing",
+      "counterparty": "PrintHaus Pvt Ltd",
+      "effectiveDate": "2026-11-13",
+      "expiryDate": null,
+      "autoRenewal": null,
+      "noticePeriodDays": null,
+      "contractValue": null,
+      "currency": "INR",
+      "riskScore": null,
+      "riskLevel": null,
+      "openRisks": 0,
+      "createdAt": "2026-11-13",
+      "isFavorite": false,
+      "analysis": {
+        "executiveSummary": "",
+        "detailedSummary": [],
+        "governingLaw": null,
+        "entities": [],
+        "clauses": [],
+        "risks": [],
+        "payments": [],
+        "documents": [
+          {
+            "id": 11599,
+            "originalFilename": "vendor_agreement_printhaus.pdf",
+            "fileSizeBytes": 548000,
+            "pageCount": 4,
+            "isScanned": false,
+            "status": "embedding",
+            "uploadedAt": "2026-11-13",
+            "pages": [
+              {
+                "pageNumber": 1,
+                "text": "VENDOR AGREEMENT — PRINTHAUS\n\nThis Agreement is made on 13 Nov 2026 between Sharma Design Studio, Bengaluru (\"Client\") and PrintHaus Pvt Ltd (\"Counterparty\")."
+              },
+              {
+                "pageNumber": 2,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 3,
+                "text": "Schedules and definitions."
+              },
+              {
+                "pageNumber": 4,
+                "text": "IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "reminders": [
+    {
+      "id": 1,
+      "contractId": 101,
+      "title": "Give notice or lease auto-renews",
+      "reminderType": "renewal_notice",
+      "dueDate": "2026-11-11",
+      "priority": "high",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 2,
+      "contractId": 106,
+      "title": "Decide on Figma renewal (auto-renews)",
+      "reminderType": "renewal_notice",
+      "dueDate": "2026-11-18",
+      "priority": "high",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 3,
+      "contractId": 101,
+      "title": "Monthly rent payment — ₹90,000",
+      "reminderType": "payment",
+      "dueDate": "2026-11-18",
+      "priority": "medium",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 4,
+      "contractId": 101,
+      "title": "Office lease expires",
+      "reminderType": "expiry",
+      "dueDate": "2026-11-25",
+      "priority": "high",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 5,
+      "contractId": 103,
+      "title": "Milestone 2 invoice due to Arjun",
+      "reminderType": "payment",
+      "dueDate": "2026-11-30",
+      "priority": "medium",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 6,
+      "contractId": 109,
+      "title": "Review SOW deliverables with Lumen",
+      "reminderType": "review",
+      "dueDate": "2026-12-04",
+      "priority": "low",
+      "status": "pending",
+      "source": "manual"
+    },
+    {
+      "id": 7,
+      "contractId": 106,
+      "title": "Figma licence expires",
+      "reminderType": "expiry",
+      "dueDate": "2026-12-09",
+      "priority": "medium",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 8,
+      "contractId": 114,
+      "title": "WeWork notice deadline",
+      "reminderType": "renewal_notice",
+      "dueDate": "2027-01-02",
+      "priority": "medium",
+      "status": "pending",
+      "source": "auto"
+    },
+    {
+      "id": 9,
+      "contractId": 107,
+      "title": "Loan EMI — ₹48,500",
+      "reminderType": "payment",
+      "dueDate": "2026-11-05",
+      "priority": "medium",
+      "status": "completed",
+      "source": "auto"
+    },
+    {
+      "id": 10,
+      "contractId": 108,
+      "title": "Send Q4 campaign report to Chai Point",
+      "reminderType": "review",
+      "dueDate": "2026-11-22",
+      "priority": "medium",
+      "status": "pending",
+      "source": "manual"
+    },
+    {
+      "id": 11,
+      "contractId": null,
+      "title": "Renew professional indemnity insurance",
+      "reminderType": "custom",
+      "dueDate": "2026-12-24",
+      "priority": "high",
+      "status": "pending",
+      "source": "manual"
+    },
+    {
+      "id": 12,
+      "contractId": 113,
+      "title": "Payroll service fee — October",
+      "reminderType": "payment",
+      "dueDate": "2026-10-24",
+      "priority": "low",
+      "status": "completed",
+      "source": "auto"
+    },
+    {
+      "id": 13,
+      "contractId": 105,
+      "title": "Probation review — Kavya Iyer",
+      "reminderType": "review",
+      "dueDate": "2026-10-09",
+      "priority": "medium",
+      "status": "completed",
+      "source": "manual"
+    }
+  ],
+  "activity": [
+    {
+      "id": 1,
+      "action": "uploaded",
+      "message": "Uploaded Vendor Agreement — PrintHaus",
+      "contractId": 115,
+      "createdAt": "2026-11-13T10:51:45.859Z"
+    },
+    {
+      "id": 2,
+      "action": "risk_found",
+      "message": "4 risks found in CloudNine MSA, including uncapped liability",
+      "contractId": 102,
+      "createdAt": "2026-11-13T06:09:45.859Z"
+    },
+    {
+      "id": 3,
+      "action": "analyzed",
+      "message": "Analysis complete: Master Services Agreement — CloudNine Hosting",
+      "contractId": 102,
+      "createdAt": "2026-11-13T05:57:45.859Z"
+    },
+    {
+      "id": 4,
+      "action": "reminder_created",
+      "message": "Reminder created: Give notice or lease auto-renews",
+      "contractId": 101,
+      "createdAt": "2026-11-12T09:09:45.859Z"
+    },
+    {
+      "id": 5,
+      "action": "chat",
+      "message": "Asked the assistant: \"What is the notice period for the office lease?\"",
+      "contractId": 101,
+      "createdAt": "2026-11-12T07:09:45.859Z"
+    },
+    {
+      "id": 6,
+      "action": "report_generated",
+      "message": "Generated report for Freelance Agreement — Arjun Mehta",
+      "contractId": 103,
+      "createdAt": "2026-11-11T09:09:45.859Z"
+    }
+  ],
+  "chatSessions": [
+    {
+      "id": 1,
+      "title": "Office lease notice period",
+      "scope": "selected",
+      "contractIds": [
+        101
+      ],
+      "messages": [
+        {
+          "id": 1,
+          "role": "user",
+          "content": "How much notice do I need to give to leave?",
+          "sources": [],
+          "grounded": true,
+          "createdAt": "2026-11-12T07:09:46.209Z"
+        },
+        {
+          "id": 2,
+          "role": "assistant",
+          "content": "Either side can end the lease with 14 days' written notice — but you cannot leave during the first 6 months. [1]",
+          "sources": [
+            {
+              "index": 1,
+              "contractId": 101,
+              "contractTitle": "Office Lease — Indiranagar Studio",
+              "documentId": 10199,
+              "fileName": "office_lease_indiranagar_studio.pdf",
+              "pageNumber": 4,
+              "snippet": "Either party may terminate this Lease by giving 14 days' written notice. The Lessee shall not terminate during the lock-in period of six (6) months from the commencement date.",
+              "score": 0.7333333333333334
+            }
+          ],
+          "grounded": true,
+          "feedback": null,
+          "createdAt": "2026-11-12T07:09:46.209Z"
+        },
+        {
+          "id": 3,
+          "role": "user",
+          "content": "What happens if I pay rent late?",
+          "sources": [],
+          "grounded": true,
+          "createdAt": "2026-11-12T07:09:46.209Z"
+        },
+        {
+          "id": 4,
+          "role": "assistant",
+          "content": "Pay rent by the 5th every month. If you are late, you pay 2% extra per month on what you owe — that's about 24% a year, which is high. [1]",
+          "sources": [
+            {
+              "index": 1,
+              "contractId": 101,
+              "contractTitle": "Office Lease — Indiranagar Studio",
+              "documentId": 10199,
+              "fileName": "office_lease_indiranagar_studio.pdf",
+              "pageNumber": 2,
+              "snippet": "The Lessee shall pay a monthly rent of ₹90,000 on or before the 5th day of each English calendar month. Any delay shall attract interest at the rate of 2% (two percent) per month on the outstanding amount.",
+              "score": 0.99
+            }
+          ],
+          "grounded": true,
+          "feedback": null,
+          "createdAt": "2026-11-12T07:09:46.209Z"
+        }
+      ],
+      "createdAt": "2026-11-12T07:09:46.209Z",
+      "updatedAt": "2026-11-12T07:09:46.209Z"
+    },
+    {
+      "id": 2,
+      "title": "Liability across vendors",
+      "scope": "all",
+      "contractIds": [],
+      "messages": [
+        {
+          "id": 5,
+          "role": "user",
+          "content": "Which contracts limit liability?",
+          "sources": [],
+          "grounded": true,
+          "createdAt": "2026-11-11T07:09:46.231Z"
+        },
+        {
+          "id": 6,
+          "role": "assistant",
+          "content": "I found this in 4 contracts:\n- **Master Services Agreement — CloudNine Hosting** — Limitation of liability: If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit. [1]\n- **Software Licence — Figma Organization** — Limitation of liability: If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit. [2]\n- **Website Redesign SOW — Lumen Retail** — Limitation of liability: If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit. [3]\n- **Payroll Services Agreement — Zeta Payroll** — Limitation of liability: If the provider causes you a loss, the most you can recover is 3 months of fees. Your own liability to them has no limit. [4]",
+          "sources": [
+            {
+              "index": 1,
+              "contractId": 102,
+              "contractTitle": "Master Services Agreement — CloudNine Hosting",
+              "documentId": 10299,
+              "fileName": "master_services_agreement_cloudnine_hosting.pdf",
+              "pageNumber": 6,
+              "snippet": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+              "score": 0.6666666666666666
+            },
+            {
+              "index": 2,
+              "contractId": 106,
+              "contractTitle": "Software Licence — Figma Organization",
+              "documentId": 10699,
+              "fileName": "software_licence_figma_organization.pdf",
+              "pageNumber": 6,
+              "snippet": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+              "score": 0.6666666666666666
+            },
+            {
+              "index": 3,
+              "contractId": 109,
+              "contractTitle": "Website Redesign SOW — Lumen Retail",
+              "documentId": 10999,
+              "fileName": "website_redesign_sow_lumen_retail.pdf",
+              "pageNumber": 6,
+              "snippet": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+              "score": 0.6666666666666666
+            },
+            {
+              "index": 4,
+              "contractId": 113,
+              "contractTitle": "Payroll Services Agreement — Zeta Payroll",
+              "documentId": 11399,
+              "fileName": "payroll_services_agreement_zeta_payroll.pdf",
+              "pageNumber": 6,
+              "snippet": "The Provider's aggregate liability shall not exceed the fees paid by the Client in the three (3) months preceding the claim. Nothing in this Agreement limits the Client's liability.",
+              "score": 0.6666666666666666
+            }
+          ],
+          "grounded": true,
+          "feedback": null,
+          "createdAt": "2026-11-11T07:09:46.231Z"
+        }
+      ],
+      "createdAt": "2026-11-11T07:09:46.231Z",
+      "updatedAt": "2026-11-11T07:09:46.231Z"
+    }
+  ],
+  "reports": [
+    {
+      "id": 1,
+      "kind": "contract",
+      "title": "Freelance Agreement — Arjun Mehta (Illustration) — Contract report",
+      "contractId": 103,
+      "generatedAt": "2026-11-11T09:09:46.536Z",
+      "content": {
+        "kind": "contract",
+        "contract": {
+          "id": 103,
+          "title": "Freelance Agreement — Arjun Mehta (Illustration)",
+          "contractType": "freelance",
+          "counterparty": "Arjun Mehta",
+          "status": "active",
+          "riskScore": 64,
+          "riskLevel": "high",
+          "contractValue": 360000
+        },
+        "sections": [
+          "summary",
+          "key_terms",
+          "risks",
+          "clauses",
+          "payments_dates"
+        ],
+        "executiveSummary": "A freelance agreement with Arjun Mehta for creative work until 2 Apr 2027, paid in milestones totalling ₹3.6 L. Intellectual property transfers only after full payment.",
+        "detailedSummary": [
+          "Arjun Mehta delivers the work described in the brief across three milestones.",
+          "Each milestone is invoiced on approval and payable within 7 days.",
+          "Copyright in final deliverables transfers to the studio only after the last payment; drafts stay with the freelancer.",
+          "Either party may end the agreement with 15 days' notice; completed work must be paid for."
+        ],
+        "keyTerms": [
+          {
+            "label": "Party (you)",
+            "value": "Sharma Design Studio",
+            "page": 1,
+            "verified": true
+          },
+          {
+            "label": "Counterparty",
+            "value": "Arjun Mehta",
+            "page": 1,
+            "verified": false
+          },
+          {
+            "label": "Effective date",
+            "value": "29 Sept 2026",
+            "page": 1,
+            "verified": false
+          },
+          {
+            "label": "Expiry date",
+            "value": "2 Apr 2027",
+            "page": 2,
+            "verified": false
+          },
+          {
+            "label": "Notice period",
+            "value": "15 days",
+            "page": 3,
+            "verified": false
+          },
+          {
+            "label": "Total value",
+            "value": "₹3,60,000",
+            "page": 2,
+            "verified": false
+          },
+          {
+            "label": "Governing law",
+            "value": "Laws of India; courts at Bengaluru",
+            "page": 4,
+            "verified": false
+          }
+        ],
+        "clauses": [
+          {
+            "title": "Milestone payments",
+            "clauseType": "payment",
+            "plainEnglish": "The fee of ₹3.6 L is split into 3 equal parts, each paid within 7 days of you approving that stage.",
+            "importance": "high",
+            "page": 2
+          },
+          {
+            "title": "Ownership of the work",
+            "clauseType": "intellectual_property",
+            "plainEnglish": "You own the final artwork only after paying everything. The freelancer keeps rough drafts and ideas you didn't use.",
+            "importance": "high",
+            "page": 3
+          },
+          {
+            "title": "Termination",
+            "clauseType": "termination",
+            "plainEnglish": "Either side can stop with 15 days' notice; you still pay for work already done.",
+            "importance": "medium",
+            "page": 4
+          },
+          {
+            "title": "Confidentiality",
+            "clauseType": "confidentiality",
+            "plainEnglish": "The freelancer keeps your information private but may show the finished work in their portfolio.",
+            "importance": "low",
+            "page": 4
+          }
+        ],
+        "risks": [
+          {
+            "title": "IP transfers only after final payment",
+            "severity": "high",
+            "category": "legal",
+            "explanation": "Until the last milestone is paid, you don't own the work — a payment dispute could block you from using it.",
+            "recommendation": "Ask for a licence to use each approved milestone as soon as it's paid.",
+            "page": 3,
+            "reviewStatus": "open"
+          },
+          {
+            "title": "Portfolio use of client work",
+            "severity": "medium",
+            "category": "privacy",
+            "explanation": "The freelancer can publish your deliverables, which may reveal unreleased brand work.",
+            "recommendation": "Add \"only after public launch, with written consent\".",
+            "page": 4,
+            "reviewStatus": "open"
+          }
+        ],
+        "payments": [
+          {
+            "description": "Milestone 2 — illustrations",
+            "amount": 120000,
+            "frequency": "milestone",
+            "dueRule": "Within 7 days of approval",
+            "page": 2
+          },
+          {
+            "description": "Milestone 3 — final files",
+            "amount": 120000,
+            "frequency": "milestone",
+            "dueRule": "Within 7 days of approval",
+            "page": 2
+          }
+        ],
+        "dates": [
+          {
+            "label": "Effective date",
+            "date": "2026-09-29"
+          },
+          {
+            "label": "Next: Milestone 2 — illustrations",
+            "date": "2026-11-30"
+          },
+          {
+            "label": "Last day to give notice",
+            "date": "2027-03-18"
+          },
+          {
+            "label": "Expiry date",
+            "date": "2027-04-02"
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "kind": "portfolio",
+      "title": "Portfolio summary — 6 Nov 2026",
+      "contractId": null,
+      "generatedAt": "2026-11-06T09:09:46.537Z",
+      "content": {
+        "kind": "portfolio",
+        "totals": {
+          "contracts": 13,
+          "active": 13,
+          "portfolioValue": 10034000,
+          "openRisks": 17,
+          "expiringIn30Days": 2,
+          "overdueReminders": 1
+        },
+        "byType": [
+          {
+            "type": "service",
+            "count": 4
+          },
+          {
+            "type": "rental",
+            "count": 2
+          },
+          {
+            "type": "freelance",
+            "count": 2
+          },
+          {
+            "type": "nda",
+            "count": 2
+          },
+          {
+            "type": "employment",
+            "count": 1
+          },
+          {
+            "type": "loan",
+            "count": 1
+          },
+          {
+            "type": "partnership",
+            "count": 1
+          }
+        ],
+        "riskDistribution": [
+          {
+            "level": "critical",
+            "count": 1
+          },
+          {
+            "level": "high",
+            "count": 3
+          },
+          {
+            "level": "medium",
+            "count": 5
+          },
+          {
+            "level": "low",
+            "count": 4
+          }
+        ],
+        "riskiest": [
+          {
+            "title": "Master Services Agreement — CloudNine Hosting",
+            "riskScore": 81,
+            "riskLevel": "critical",
+            "openRisks": 4
+          },
+          {
+            "title": "Office Lease — Indiranagar Studio",
+            "riskScore": 72,
+            "riskLevel": "high",
+            "openRisks": 3
+          },
+          {
+            "title": "Freelance Agreement — Arjun Mehta (Illustration)",
+            "riskScore": 64,
+            "riskLevel": "high",
+            "openRisks": 2
+          },
+          {
+            "title": "NDA — Northwind Ventures (Pitch)",
+            "riskScore": 58,
+            "riskLevel": "high",
+            "openRisks": 2
+          },
+          {
+            "title": "Equipment Loan — HDFC Business",
+            "riskScore": 55,
+            "riskLevel": "medium",
+            "openRisks": 2
+          }
+        ],
+        "expiring": [
+          {
+            "title": "Office Lease — Indiranagar Studio",
+            "expiryDate": "2026-11-25",
+            "autoRenewal": true
+          },
+          {
+            "title": "Software Licence — Figma Organization",
+            "expiryDate": "2026-12-09",
+            "autoRenewal": true
+          },
+          {
+            "title": "Website Redesign SOW — Lumen Retail",
+            "expiryDate": "2027-01-12",
+            "autoRenewal": false
+          },
+          {
+            "title": "Co-working Desk Agreement — WeWork Galaxy",
+            "expiryDate": "2027-02-01",
+            "autoRenewal": true
+          }
+        ],
+        "upcoming": [
+          {
+            "title": "Give notice or lease auto-renews",
+            "contractTitle": "Office Lease — Indiranagar Studio",
+            "dueDate": "2026-11-11"
+          },
+          {
+            "title": "Decide on Figma renewal (auto-renews)",
+            "contractTitle": "Software Licence — Figma Organization",
+            "dueDate": "2026-11-18"
+          },
+          {
+            "title": "Monthly rent payment — ₹90,000",
+            "contractTitle": "Office Lease — Indiranagar Studio",
+            "dueDate": "2026-11-18"
+          },
+          {
+            "title": "Send Q4 campaign report to Chai Point",
+            "contractTitle": "Brand Partnership — Chai Point",
+            "dueDate": "2026-11-22"
+          },
+          {
+            "title": "Office lease expires",
+            "contractTitle": "Office Lease — Indiranagar Studio",
+            "dueDate": "2026-11-25"
+          },
+          {
+            "title": "Milestone 2 invoice due to Arjun",
+            "contractTitle": "Freelance Agreement — Arjun Mehta (Illustration)",
+            "dueDate": "2026-11-30"
+          },
+          {
+            "title": "Review SOW deliverables with Lumen",
+            "contractTitle": "Website Redesign SOW — Lumen Retail",
+            "dueDate": "2026-12-04"
+          },
+          {
+            "title": "Figma licence expires",
+            "contractTitle": "Software Licence — Figma Organization",
+            "dueDate": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ]
+}

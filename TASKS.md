@@ -38,6 +38,8 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-13: **Phase 3 approved** — FastAPI backend: 47 endpoints, JWT auth with refresh rotation, PDF uploads, 223 pytest tests, Postman collection (244 Newman assertions). Next: Phase 4 (document processing), after your go-ahead.
+- Phase 9 follow-up: a scheduled clean-up of old `login_attempts` and expired/revoked `refresh_tokens` rows (they are only used for recent lockout and session checks).
 - 2026-11-13: **Phase 2 approved** — MySQL schema (22 tables), migrations, seed and 46 tests. Next: Phase 3 (FastAPI backend), after your go-ahead.
 - 2026-11-13: **Phase 1 approved.** Next: Phase 2 (MySQL database).
 - 2026-11-13 polish (1.16): every route checked at 3 sizes; axe-core accessibility audit 0 violations (light + dark); fault injection added and every page now shows an error with "Try again" instead of a stuck skeleton; failed saves roll back; real notifications in the bell; "In-app alerts" setting now works; dead "coming soon" page removed.
@@ -46,9 +48,9 @@ A task is marked **Completed** only after verification.
 - Upload list lives in page state: leaving /upload clears the list (processing itself continues). A global upload tray could keep it visible across pages — optional polish.
 - Seed contract "Vendor Agreement — PrintHaus" is permanently "processing" (no job behind it), so the Documents page keeps polling every 2 s while it is listed. Harmless with mock data; real jobs always finish or fail.
 - **Before any deployment (Phase 7/9): remove the mock layer.** The production bundle currently contains the mock database, including the demo account's password. That's harmless for mock data, but it shows that anything in frontend code is public.
-- **Data isolation is mocked:** every account (including newly registered ones) sees the same sample workspace. Real per-user isolation (NFR-2) is enforced by the backend in Phase 3 (every query filtered by the JWT's user id).
+- **Data isolation is mocked:** every account (including newly registered ones) sees the same sample workspace. Real per-user isolation (NFR-2) is now enforced by the backend (Phase 3: every query filtered by the JWT's user id; other users' ids → 404); the frontend uses it from Phase 7.
 - Newly registered mock accounts last until reload; a restored session stays signed in but can't sign in again by password after a reload (passwords are never stored in the browser).
-- Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. Phase 3 replaces it with bcrypt hashes in MySQL.
+- Demo password for mock login / change-password lives in `frontend/src/mocks/user.ts` (`DEMO_PASSWORD`), dev-only. The backend stores bcrypt hashes in MySQL (Phase 3); the mock goes away in Phase 7.
 - Dashboard "Mark done" state lives in memory, so it resets on page reload. Real persistence arrives with the API in Phase 7.
 
 ## Phase 2 — MySQL Database
@@ -73,7 +75,7 @@ A task is marked **Completed** only after verification.
 | 3.5 | Reminders, risks, key terms, dashboard, profile & settings | Completed |
 | 3.6 | File upload APIs | Completed |
 | 3.7 | Postman collection + Newman run | Completed |
-| 3.8 | Docs, TASKS, checkpoint, your approval | In Progress |
+| 3.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
 ## Phases 4–10
 | Phase | Status |

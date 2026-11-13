@@ -3,7 +3,7 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Phase 3 — FastAPI backend (in progress)
+### Phase 3 — FastAPI backend (completed 2026-11-13)
 #### Added
 - FastAPI app (`app/main.py`) under `/api/v1`, Swagger at `/docs`, ReDoc at `/redoc`, OpenAPI at `/api/v1/openapi.json`.
 - `GET /api/v1/health` — 200 when MySQL answers, 503 when it doesn't.

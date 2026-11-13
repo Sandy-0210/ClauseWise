@@ -4,6 +4,7 @@
 |---|---|---|
 | 0.1 | Phase 0 plan — implemented in Phases 3–7 | 2026-11-11 |
 | 0.2 | Phase 3 in progress — implemented endpoints marked ✅ with real examples | 2026-11-13 |
+| 0.3 | Phase 3 complete — 47 endpoints ✅; rows without ✅ are planned for Phases 5–6 | 2026-11-13 |
 
 ---
 
@@ -167,6 +168,8 @@ Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in
 Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid4.pdf` names, mode `600`, written to a hidden temporary name and renamed only after all checks pass. Deleting a contract, many contracts or an account also deletes their files (after the database commit).
 
 ### 2.6 Clauses — `/contracts/{id}/clauses`
+_Not built in Phase 3: a contract's clauses already come with `GET /contracts/{id}`. These separate endpoints arrive with clause editing and re-explaining in Phase 6._
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/contracts/{id}/clauses` | List (filter `clause_type`) |
@@ -177,15 +180,15 @@ Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid
 ### 2.7 Extracted entities & payments
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts/{id}/entities` | Parties, dates, amounts… |
+| GET | `/contracts/{id}/entities` | Planned — today part of `GET /contracts/{id}` |
 | POST | `/entities/{entity_id}/verify` | ✅ "Mark as correct" → `{entity}` |
 | PATCH | `/entities/{entity_id}` | ✅ `{raw_value?, normalized_value?}` → corrected and verified |
-| GET | `/contracts/{id}/payments` | Payment obligations |
+| GET | `/contracts/{id}/payments` | Planned — today part of `GET /contracts/{id}` |
 
 ### 2.8 Risk — `/risks`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts/{id}/risks` | Risks for one contract (+ overall score) |
+| GET | `/contracts/{id}/risks` | Planned — today part of `GET /contracts/{id}`; `GET /risks?contract_id=` also filters |
 | GET | `/risks` | ✅ All risks of analysed, non-archived contracts, most severe first, each with contract id/title/type, document id and source clause title. Filters: `severity, category, review_status, contract_id, search`; `page, page_size` (≤ 100) |
 | GET | `/risks/summary` | ✅ `{open_by_severity, open_by_category, by_review_status, riskiest_contracts[5]}` (every key present) |
 | PATCH | `/risks/{risk_id}` | ✅ `{review_status}` → `{risk, contract_open_risks}` |
@@ -205,6 +208,8 @@ Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid
 | ~~GET~~ | ~~`/reminders/upcoming`~~ | Replaced by `upcoming_deadlines` in `GET /dashboard` |
 
 ### 2.10 Chat (RAG) — `/chat`
+_Planned for Phase 5 (needs the RAG pipeline)._
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/chat/sessions` | List my sessions |
@@ -222,6 +227,8 @@ Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid
 | GET | `/dashboard` | One response with everything the page shows: `stats {total_contracts, active_contracts, expiring_in_30_days, high_risk_contracts, open_risks, portfolio_value}`, `risk_distribution[4]`, `contracts_by_type[]`, `expiry_timeline[12 months, YYYY-MM]`, `upcoming_deadlines[]` (pending, ≤ 30 days incl. overdue), `needs_attention[5]`, `recent_activity[10]`. (The Phase 0 plan split this into `/stats`, `/charts`, `/activity`; the page always needs all of it, so it is one request.) |
 
 ### 2.12 Reports — `/reports`
+_Planned for Phase 6._
+
 | Method | Path | Description |
 |---|---|---|
 | POST | `/reports` | `{contract_id, report_type}` → generate |
@@ -232,19 +239,23 @@ Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid
 
 ## 3. Example: upload a contract
 
-```http
-POST /api/v1/documents/upload
-Authorization: Bearer eyJhbGciOi...
-Content-Type: multipart/form-data
+```bash
+curl -X POST http://localhost:8000/api/v1/documents/upload \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -F "file=@rental_agreement.pdf" \
+  -F "title=Flat 302 Rental Agreement" \
+  -F "contract_type=rental"
+```
+`-F` makes curl send `multipart/form-data`: one part per field, the `@` part carrying the file's bytes.
 
-file=@rental_agreement.pdf
-title=Flat 302 Rental Agreement
-contract_type=rental
+```http
+HTTP/1.1 202 Accepted
+X-Request-ID: 3f2b9c…
+Content-Type: application/json
+
+{"document_id": 16, "contract_id": 116, "job_id": 16, "status": "uploaded", "new_contract": true}
 ```
-```json
-202 Accepted
-{ "document_id": 55, "contract_id": 42, "status": "uploaded" }
-```
+Then poll `GET /documents/16/status` (`job_status: "queued"` until the Phase 4 processor picks it up).
 
 ## 4. Status
-Plan only. Endpoints are implemented in Phase 3 and documented here with real request/response examples as they are built. The Postman collection is in `postman/` (see `postman/README.md`): 56 requests with test scripts, run with Newman.
+Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Chat (Phase 5), reports and per-clause endpoints (Phase 6) are still plans.

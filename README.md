@@ -10,7 +10,8 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data.
 ✅ **Phase 2 — MySQL database** completed and approved (2026-11-13): 22 tables, Alembic migrations, demo seed, 46 tests.
-Next: Phase 3 (FastAPI backend). See [TASKS.md](TASKS.md).
+✅ **Phase 3 — FastAPI backend** built (2026-11-13), awaiting approval: 47 endpoints (auth with JWT, contracts, reminders, risks, dashboard, account, PDF uploads), 223 pytest tests, Postman collection.
+Next: Phase 4 (document processing). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -29,7 +30,8 @@ Next: Phase 3 (FastAPI backend). See [TASKS.md](TASKS.md).
 | [Requirements](docs/requirements.md) | Problem, personas, scope, functional & non-functional requirements |
 | [Architecture](docs/architecture.md) | System, frontend & backend architecture, folder structure, challenges |
 | [Database Design](docs/database-design.md) | ER diagram, tables, indexes |
-| [API Documentation](docs/api-documentation.md) | Endpoint plan |
+| [API Documentation](docs/api-documentation.md) | Endpoints, status codes, examples |
+| [Postman](postman/README.md) | API collection with test scripts (Newman) |
 | [RAG Workflow](docs/rag-workflow.md) | Chunking, embeddings, retrieval, grounded answers |
 | [Roadmap](docs/roadmap.md) | Phases 0–10 |
 | [Testing](docs/testing-report.md) | Strategy and execution log |
@@ -50,7 +52,7 @@ Other scripts: `npm run lint`, `npm run build`, `npm run preview`.
 
 **Signing in (Phase 1 mock data).** The app has no backend yet, so accounts live in the browser's memory.
 On the login page, click **"Fill in the demo account"** (shown only in development), or create an account on
-the Register page. Everyone sees the same sample workspace until the real backend arrives in Phase 3.
+the Register page. Everyone sees the same sample workspace. The frontend switches from mock data to the real API in Phase 7.
 
 **Developer tools (development only, in the browser console):**
 
@@ -62,7 +64,7 @@ the Register page. Everyone sees the same sample workspace until the real backen
 
 None of these are included in the production build.
 
-### Backend (Phase 2: database layer)
+### Backend (FastAPI + MySQL)
 Requires Python 3.11 and MySQL 8 running locally.
 
 ```bash
@@ -85,6 +87,12 @@ backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 
+**Postman / Newman** — with the API running, from the project root (registers and deletes its own test account):
+
+```bash
+npx newman@6.2.1 run postman/ClauseWise.postman_collection.json -e postman/ClauseWise.local.postman_environment.json --working-dir postman
+```
+
 **Database migrations (Alembic)** — every schema change is a script in `backend/alembic/versions/`:
 
 | Command | What it does |
@@ -98,4 +106,4 @@ Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then op
 
 **Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). After changing the frontend mocks, refresh the file with `node scripts/export-seed-data.mjs` in `frontend/`.
 
-`check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running). The API server arrives in Phase 3.
+`check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running).

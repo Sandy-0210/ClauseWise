@@ -3,7 +3,7 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Phase 2 — Database (in progress)
+### Phase 2 — Database (completed 2026-11-13)
 #### Added
 - Database design v0.2: 8 changes found by comparing the design with the frontend (portfolio reports, chat Stop/feedback, user settings, sign-in devices, login lockout, password reset, notification read state).
 - `backend/` skeleton: Python 3.11 virtual environment; exact-version `requirements.txt` (SQLAlchemy 2.1, Alembic 1.20, PyMySQL 1.2, pydantic-settings 2.16, bcrypt 5, pytest 9); `.env.example`; `app/core/config.py` (validated settings, password kept as `SecretStr`, safe URL building); `app/db/session.py` (connection pool + `get_db`); `scripts/check_db.py` with plain-language connection errors.

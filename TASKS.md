@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-13: **Phase 2 approved** — MySQL schema (22 tables), migrations, seed and 46 tests. Next: Phase 3 (FastAPI backend), after your go-ahead.
 - 2026-11-13: **Phase 1 approved.** Next: Phase 2 (MySQL database).
 - 2026-11-13 polish (1.16): every route checked at 3 sizes; axe-core accessibility audit 0 violations (light + dark); fault injection added and every page now shows an error with "Try again" instead of a stuck skeleton; failed saves roll back; real notifications in the bell; "In-app alerts" setting now works; dead "coming soon" page removed.
 - 2026-11-11 shell review: restored the committed foundation, re-verified it, fixed the mobile drawer (Escape / scroll lock / auto-close), added the Light/Dark/System choice and per-page tab titles.
@@ -60,7 +61,7 @@ A task is marked **Completed** only after verification.
 | 2.5 | First Alembic migration; inspect tables in MySQL | Completed |
 | 2.6 | Seed script (demo user + sample data) | Completed |
 | 2.7 | Database tests (constraints, cascades, indexes) | Completed |
-| 2.8 | Docs, TASKS, Git checkpoint, your approval | In Progress |
+| 2.8 | Docs, TASKS, Git checkpoint, your approval | Completed |
 
 ## Phases 3–10
 | Phase | Status |

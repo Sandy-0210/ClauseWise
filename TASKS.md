@@ -77,6 +77,18 @@ A task is marked **Completed** only after verification.
 | 3.7 | Postman collection + Newman run | Completed |
 | 3.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 4 — Document Processing (plan, awaiting approval)
+| # | Task | Status |
+|---|---|---|
+| 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Not Started |
+| 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Not Started |
+| 4.3 | Text cleaning: hyphenation, whitespace, ligatures, repeated headers/footers, page numbers | Not Started |
+| 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Not Started |
+| 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Not Started |
+| 4.6 | API + live run: real page text, chunks view, reprocess, Postman upload → poll → completed | Not Started |
+| 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Not Started |
+| 4.8 | Docs, TASKS, checkpoint, your approval | Not Started |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
@@ -94,3 +106,5 @@ A task is marked **Completed** only after verification.
 | D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
 | D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |
+| D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
+| D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

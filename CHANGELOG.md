@@ -11,6 +11,7 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - `X-Request-ID` on every response (also on 500s); CORS limited to the frontend's origins; `DbSession` dependency (`app/api/deps.py`).
 - Dependencies: FastAPI 0.162.5, Uvicorn 0.54.0, httpx2 2.16.0 (test client). `backend` entry in `.claude/launch.json`.
 - `POST /api/v1/auth/register`: Pydantic schemas (`app/schemas/user.py`) with the frontend's password rules, trimmed name, lowercased email, unknown fields rejected; `UserOut` without any password field; 201 / 409 `EMAIL_TAKEN` (also for simultaneous sign-ups) / 422. Default `user_settings` row created.
+- Authentication (step 3.3): `POST /auth/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout`. 15-minute HS256 access tokens (only `sub`, `type`, `iat`, `exp`); refresh tokens stored as SHA-256 hashes with device label, 8 h or 30 days (`remember_me`), rotated on use, reuse revokes all sessions. `CurrentUser` dependency (401 + `WWW-Authenticate: Bearer`; codes `NOT_AUTHENTICATED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`). Lockout: 5 failures in a row per email → 429 for 30 s with `Retry-After`. Same 401 and timing for unknown email / wrong password / disabled account. `JWT_SECRET_KEY` (≥ 32 chars) required in `.env`. PyJWT 2.15.1.
 - `app/core/security.py`: shared bcrypt hashing and password rules (the seed uses it too). `UtcDateTime` schema type: API times end in `Z`. `422 INVALID_JSON` for bodies that aren't JSON. email-validator 2.3.0.
 
 #### Fixed

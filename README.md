@@ -83,7 +83,7 @@ cp .env.example .env               # then put your real MySQL app password in .e
 backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health.
+Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 
 **Database migrations (Alembic)** — every schema change is a script in `backend/alembic/versions/`:
 

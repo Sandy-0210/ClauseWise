@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     # No default: the app must not start without a real password.
     db_password: SecretStr
 
+    # ---------- authentication (step 3.3) ----------
+    # Signs access tokens. Required, at least 32 characters, only in .env.
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    jwt_algorithm: str = "HS256"  # HMAC-SHA256: the same secret signs and verifies
+    access_token_minutes: int = 15  # short: a stolen access token is useful only briefly
+    refresh_token_hours: int = 8  # normal sign-in: one working day
+    refresh_token_remember_days: int = 30  # "Keep me signed in"
+    login_lock_after_failures: int = 5  # same rule as the frontend: 5 wrong passwords in a row…
+    login_lock_seconds: int = 30  # …lock that email for 30 seconds
+
     # Password for the demo account created by scripts/seed.py (development only).
     # If empty, the seed generates one and saves it to backend/.env.
     seed_demo_password: SecretStr | None = None

@@ -57,12 +57,12 @@ Every response carries an `X-Request-ID` header (send your own to trace a reques
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/auth/register` | ✅ `{full_name, email, password, organization?}` | `201 {user}` · `409 EMAIL_TAKEN` · `422 VALIDATION_ERROR` |
-| POST | `/auth/login` | `{email, password}` | `{access_token, refresh_token, token_type, user}` |
-| POST | `/auth/refresh` | `{refresh_token}` | new `{access_token, refresh_token}` |
-| POST | `/auth/logout` | `{refresh_token}` | `204` |
+| POST | `/auth/login` | ✅ `{email, password, remember_me?}` | `200 {access_token, token_type, expires_in, refresh_token, refresh_expires_at, user}` · `401 INVALID_CREDENTIALS` · `429 TOO_MANY_ATTEMPTS` + `Retry-After` |
+| POST | `/auth/refresh` | ✅ `{refresh_token}` | `200` new pair (old one revoked; same expiry) · `401 INVALID_REFRESH_TOKEN` |
+| POST | `/auth/logout` | ✅ `{refresh_token}` | `204` (also for unknown/already revoked tokens) |
 | POST | `/auth/forgot-password` | `{email}` | `202` always, whether or not the account exists (no account enumeration) |
 | POST | `/auth/reset-password` | `{token, new_password}` | `204` |
-| GET | `/auth/me` | — | `{user}` |
+| GET | `/auth/me` | ✅ `Authorization: Bearer <access_token>` | `200 {user}` · `401 NOT_AUTHENTICATED / INVALID_TOKEN / TOKEN_EXPIRED` + `WWW-Authenticate: Bearer` |
 
 Example — register:
 
@@ -84,6 +84,28 @@ Rules: name 2–120 characters (trimmed); email lowercased; password ≥ 8 chara
   {"field": "password", "location": "body", "message": "Password needs at least 8 characters, a number."}]}}
 ```
 A body that isn't JSON → `422 INVALID_JSON`. Times are UTC ISO-8601 ending in `Z`.
+
+**How sign-in works**
+
+| Token | What | Lifetime | Stored on server |
+|---|---|---|---|
+| Access | JWT (HS256) with `sub` (user id), `type: "access"`, `iat`, `exp` — no personal data | 15 min | No (verified by signature) |
+| Refresh | 64 random characters | 8 h, or 30 days with `remember_me` | SHA-256 hash in `refresh_tokens` (device, IP, last used) |
+
+- On `401 TOKEN_EXPIRED`, call `/auth/refresh` and retry. Each refresh returns a **new** refresh token and revokes the old one; presenting a revoked token again revokes **all** of the user's sessions (stolen-token signal).
+- Wrong password, unknown email and disabled account all return the same `401 INVALID_CREDENTIALS` in the same time.
+- 5 failed attempts in a row for an email (existing or not) → `429` for 30 s, even with the right password.
+
+```http
+POST /api/v1/auth/login
+{"email": "asha@example.com", "password": "Contract2026", "remember_me": false}
+```
+```json
+200 OK
+{"access_token": "eyJhbGciOiJIUzI1NiIs…", "token_type": "bearer", "expires_in": 900,
+ "refresh_token": "CvdEZ7EjIYwr7nyp…", "refresh_expires_at": "2026-11-13T21:07:02Z",
+ "user": {"id": 4, "email": "asha@example.com", "full_name": "Asha Verma", …}}
+```
 
 ### 2.3 Users — `/users`
 | Method | Path | Description |

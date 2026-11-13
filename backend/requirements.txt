@@ -15,5 +15,6 @@ pydantic-settings==2.16.2  # reads and validates settings from .env
 # Security
 bcrypt==5.0.0              # password hashing (seed user now; login in Phase 3)
 
-# Testing
+# Testing and code quality
 pytest==9.2.0
+ruff==0.17.5               # linter: unused imports, undefined names, common bugs

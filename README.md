@@ -69,6 +69,7 @@ python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env               # then put your real MySQL app password in .env
 .venv/bin/python -m scripts.check_db
+.venv/bin/ruff check .             # lint
 ```
 
 `check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running). The API server arrives in Phase 3.

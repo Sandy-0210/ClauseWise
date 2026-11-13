@@ -4,6 +4,7 @@
 |---|---|---|
 | 0.1 | Phase 0 design | 2026-11-11 |
 | 0.2 | Phase 2 revision: 8 changes found by comparing the design with the finished frontend (see §7) | 2026-11-13 |
+| 0.3 | Details settled while writing the SQLAlchemy models (see §8) — 22 tables | 2026-11-13 |
 
 ---
 
@@ -407,3 +408,15 @@ Phase 2 in progress — implemented with SQLAlchemy models and Alembic migration
 | 6 | New `login_attempts` | Lockout after 5 failures per email, without revealing which emails exist |
 | 7 | New `password_reset_tokens` | Forgot-password flow |
 | 8 | New `notification_reads` | Read state for the bell's notifications |
+
+## 8. Refinements in v0.3 (while writing the models, step 2.4)
+| Table / column | Change | Reason |
+|---|---|---|
+| `contracts.detailed_summary` | LONGTEXT → **JSON** list of paragraphs | Contract Details shows it as separate paragraphs |
+| `chat_message_sources` | + `document_id`, `contract_id` (SET NULL), `contract_title`, `file_name`, `snippet` | A citation card shows these; copies keep old answers readable after a document is deleted (same idea as `page_number`) |
+| `processing_jobs.stage` / `status` | stage = extracting / chunking / embedding / analyzing; status = queued / running / completed / failed | Separates *where* the job is from *how* it is going |
+| `activity_logs` | + `message` | The feed shows a ready sentence ("Analysis complete: Office Lease") |
+| `reminders`, `user_settings`, `chat_sessions` | + `updated_at` | Sorting and "last changed" |
+| All tables | Named constraints (`fk_…`, `ix_…`, `ck_…`), UTC timestamps, 22 CHECK rules (score 0–100, expiry ≥ effective, money ≥ 0, page ≥ 1, confidence 0–1, …) | Predictable migrations; bad data rejected by the database itself |
+
+Implementation: `backend/app/models/` — one file per area (user, contract, document, analysis, reminder, chat, report).

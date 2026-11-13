@@ -7,6 +7,8 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 #### Added
 - Database design v0.2: 8 changes found by comparing the design with the frontend (portfolio reports, chat Stop/feedback, user settings, sign-in devices, login lockout, password reset, notification read state).
 - `backend/` skeleton: Python 3.11 virtual environment; exact-version `requirements.txt` (SQLAlchemy 2.1, Alembic 1.20, PyMySQL 1.2, pydantic-settings 2.16, bcrypt 5, pytest 9); `.env.example`; `app/core/config.py` (validated settings, password kept as `SecretStr`, safe URL building); `app/db/session.py` (connection pool + `get_db`); `scripts/check_db.py` with plain-language connection errors.
+- SQLAlchemy models for all **22 tables** (`backend/app/models/`), MySQL ENUMs that match the frontend's values, exact `DECIMAL` money, UTC timestamps with `ON UPDATE`, 29 foreign keys (24 cascade, 5 set-null), 32 indexes including a FULLTEXT search index, and 22 CHECK rules. Design doc v0.3.
+- `ruff` linter (`.venv/bin/ruff check .`) and `pyproject.toml`.
 
 ### Phase 1 polish
 #### Added

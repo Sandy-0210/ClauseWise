@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     )
 
     app_env: str = Field(default="development", description="development | test | production")
+    app_name: str = "ClauseWise API"
+    app_version: str = "0.3.0"
+
+    # Browsers only let these web pages call the API (CORS). The Vite dev server by default.
+    # In .env, a JSON list: CORS_ORIGINS=["http://localhost:5173","https://clausewise.example"]
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     db_host: str = "localhost"
     db_port: int = 3306

@@ -74,8 +74,16 @@ cp .env.example .env               # then put your real MySQL app password in .e
 .venv/bin/alembic upgrade head     # create / update all tables
 .venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over)
 .venv/bin/ruff check .             # lint
-.venv/bin/pytest                   # 46 database tests (use clausewise_test, leave no data behind)
+.venv/bin/pytest                   # database + API tests (use clausewise_test, leave no data behind)
 ```
+
+**Run the API** (from the project root):
+
+```bash
+backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health.
 
 **Database migrations (Alembic)** — every schema change is a script in `backend/alembic/versions/`:
 

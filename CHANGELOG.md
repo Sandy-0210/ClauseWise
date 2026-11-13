@@ -3,6 +3,17 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 3 — FastAPI backend (in progress)
+#### Added
+- FastAPI app (`app/main.py`) under `/api/v1`, Swagger at `/docs`, ReDoc at `/redoc`, OpenAPI at `/api/v1/openapi.json`.
+- `GET /api/v1/health` — 200 when MySQL answers, 503 when it doesn't.
+- One error format for every error (`app/core/errors.py`): our own `AppError`, 404/405, 422 validation (simplified field list) and safe 500s that hide tracebacks.
+- `X-Request-ID` on every response (also on 500s); CORS limited to the frontend's origins; `DbSession` dependency (`app/api/deps.py`).
+- Dependencies: FastAPI 0.162.5, Uvicorn 0.54.0, httpx2 2.16.0 (test client). `backend` entry in `.claude/launch.json`.
+
+#### Fixed
+- A crash's 500 response lacked `X-Request-ID` (crashes are answered outside the middleware) — found by a test.
+
 ### Phase 2 — Database (completed 2026-11-13)
 #### Added
 - Database design v0.2: 8 changes found by comparing the design with the frontend (portfolio reports, chat Stop/feedback, user settings, sign-in devices, login lockout, password reset, notification read state).

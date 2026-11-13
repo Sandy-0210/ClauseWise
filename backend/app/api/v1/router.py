@@ -1,0 +1,12 @@
+"""All version-1 endpoints, collected under the /api/v1 prefix (added in app/main.py).
+
+A version prefix means a future /api/v2 can change things without breaking apps that use v1.
+Each area lives in its own file in endpoints/ and is added here.
+"""
+
+from fastapi import APIRouter
+
+from app.api.v1.endpoints import health
+
+api_router = APIRouter()
+api_router.include_router(health.router)

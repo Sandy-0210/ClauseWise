@@ -2,6 +2,10 @@
 # Install:  .venv/bin/pip install -r requirements.txt
 # Update a package on purpose: change its version here, reinstall, run the tests.
 
+# Web API (Phase 3)
+fastapi==0.162.5           # the web framework: routes, validation, automatic docs
+uvicorn==0.54.0            # the server that runs the FastAPI app
+
 # Database
 SQLAlchemy==2.1.8          # ORM: tables as Python classes, safe parameterised queries
 alembic==1.20.1            # versioned schema migrations
@@ -17,4 +21,5 @@ bcrypt==5.0.0              # password hashing (seed user now; login in Phase 3)
 
 # Testing and code quality
 pytest==9.2.0
+httpx2==2.16.0             # used by FastAPI's TestClient to call the API in tests (successor of httpx, as Starlette 1.x recommends)
 ruff==0.17.5               # linter: unused imports, undefined names, common bugs

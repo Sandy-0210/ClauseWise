@@ -3,6 +3,7 @@
 | Version | Status | Last updated |
 |---|---|---|
 | 0.1 | Phase 0 plan — implemented in Phases 3–7 | 2026-11-11 |
+| 0.2 | Phase 3 in progress — implemented endpoints marked ✅ with real examples | 2026-11-13 |
 
 ---
 
@@ -40,7 +41,17 @@
 ### 2.1 Health
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | Liveness + DB/Chroma connectivity |
+| GET | `/health` | ✅ Liveness + DB connectivity (Chroma check added in Phase 5) |
+
+```http
+GET /api/v1/health
+```
+```json
+200 OK                                      503 Service Unavailable (MySQL unreachable)
+{"status":"ok","database":"ok",             {"status":"degraded","database":"unavailable",
+ "version":"0.3.0"}                          "version":"0.3.0"}
+```
+Every response carries an `X-Request-ID` header (send your own to trace a request); a 500 error also returns it in `error.details.request_id`.
 
 ### 2.2 Auth — `/auth`
 | Method | Path | Body | Response |

@@ -12,9 +12,14 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Dependencies: FastAPI 0.162.5, Uvicorn 0.54.0, httpx2 2.16.0 (test client). `backend` entry in `.claude/launch.json`.
 - `POST /api/v1/auth/register`: Pydantic schemas (`app/schemas/user.py`) with the frontend's password rules, trimmed name, lowercased email, unknown fields rejected; `UserOut` without any password field; 201 / 409 `EMAIL_TAKEN` (also for simultaneous sign-ups) / 422. Default `user_settings` row created.
 - Authentication (step 3.3): `POST /auth/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout`. 15-minute HS256 access tokens (only `sub`, `type`, `iat`, `exp`); refresh tokens stored as SHA-256 hashes with device label, 8 h or 30 days (`remember_me`), rotated on use, reuse revokes all sessions. `CurrentUser` dependency (401 + `WWW-Authenticate: Bearer`; codes `NOT_AUTHENTICATED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`). Lockout: 5 failures in a row per email → 429 for 30 s with `Retry-After`. Same 401 and timing for unknown email / wrong password / disabled account. `JWT_SECRET_KEY` (≥ 32 chars) required in `.env`. PyJWT 2.15.1.
+- Contracts CRUD (step 3.4): `GET /contracts` (search incl. type labels with literal `%`/`_`, status tabs + `status_counts`, type/risk/favourite filters, 5 sort fields with empty values last, clamped pages), `POST` (201 + `Location`), `GET /{id}` (everything the details page shows), `PATCH` (only sent fields; recomputes status; verifies matching key terms), `DELETE` (204, cascades), favourite / archive / restore, `POST /contracts/bulk`. Ownership: other users' contracts are 404. `open_risks` is a computed column; date-driven statuses refresh as the calendar moves; `APP_TIMEZONE` (Asia/Kolkata) defines "today" (seed uses it too).
+- Safety net test: every endpoint must require sign-in except an explicit public list.
 - `app/core/security.py`: shared bcrypt hashing and password rules (the seed uses it too). `UtcDateTime` schema type: API times end in `Z`. `422 INVALID_JSON` for bodies that aren't JSON. email-validator 2.3.0.
 
 #### Fixed
+- PATCH with only `expiry_date` earlier than the stored `effective_date` returned 500 (the database CHECK caught it) — now a 422 naming `expiry_date`, checked before anything changes.
+- Validation errors from two-field rules had an empty `field`; they now name the field to fix.
+- `currency: "usd"` was rejected (pattern checked before uppercasing) — now accepted as `USD`.
 - A crash's 500 response lacked `X-Request-ID` (crashes are answered outside the middleware) — found by a test.
 
 ### Phase 2 — Database (completed 2026-11-13)

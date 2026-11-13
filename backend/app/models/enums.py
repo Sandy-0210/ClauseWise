@@ -42,6 +42,19 @@ class ContractType(StrEnum):
     OTHER = "other"
 
 
+# Display names, same as the frontend (lib/format.ts). Used by search: "lease" finds rental contracts.
+CONTRACT_TYPE_LABELS = {
+    "nda": "NDA",
+    "rental": "Rental / Lease",
+    "employment": "Employment",
+    "service": "Service / Vendor",
+    "freelance": "Freelance",
+    "loan": "Loan",
+    "partnership": "Partnership",
+    "other": "Other",
+}
+
+
 class ContractStatus(StrEnum):
     DRAFT = "draft"
     PROCESSING = "processing"

@@ -6,8 +6,9 @@ Each area lives in its own file in endpoints/ and is added here.
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, health
+from app.api.v1.endpoints import auth, contracts, health
 
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
+api_router.include_router(contracts.router)

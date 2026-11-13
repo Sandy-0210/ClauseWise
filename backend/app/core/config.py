@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     app_env: str = Field(default="development", description="development | test | production")
     app_name: str = "ClauseWise API"
     app_version: str = "0.3.0"
+    # "Today" for business rules (expiring soon, overdue). Our users are in India; the database
+    # still stores UTC timestamps. One definition, so the API and the UI never disagree at midnight.
+    app_timezone: str = "Asia/Kolkata"
 
     # Browsers only let these web pages call the API (CORS). The Vite dev server by default.
     # In .env, a JSON list: CORS_ORIGINS=["http://localhost:5173","https://clausewise.example"]

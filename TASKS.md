@@ -69,7 +69,7 @@ A task is marked **Completed** only after verification.
 | 3.1 | FastAPI foundation: app, `GET /health`, error format, CORS, request ids, Swagger | Completed |
 | 3.2 | Pydantic schemas + first POST: `POST /auth/register` | Completed |
 | 3.3 | Authentication + JWT: login, me, refresh, logout, lockout | Completed |
-| 3.4 | Contracts CRUD | Not Started |
+| 3.4 | Contracts CRUD | Completed |
 | 3.5 | Reminders, risks, key terms, dashboard, profile & settings | Not Started |
 | 3.6 | File upload APIs | Not Started |
 | 3.7 | Postman collection + Newman run | Not Started |

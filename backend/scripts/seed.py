@@ -35,6 +35,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import ENV_FILE, get_settings
+from app.core.dates import today
 from app.core.security import hash_password
 from app.models import (
     ActivityLog,
@@ -70,7 +71,7 @@ class DateShifter:
     """Moves exported dates forward by the days passed since the export."""
 
     def __init__(self, exported_on: str):
-        self.delta = date.today() - date.fromisoformat(exported_on)
+        self.delta = today() - date.fromisoformat(exported_on)
 
     def day(self, value: str | None) -> date | None:
         return None if value is None else date.fromisoformat(value) + self.delta

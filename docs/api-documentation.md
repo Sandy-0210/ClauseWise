@@ -117,19 +117,32 @@ POST /api/v1/auth/login
 ### 2.4 Contracts — `/contracts`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts` | List. Query: `search, contract_type, status (all\|active\|expiring_soon\|expired\|archived), risk_level, favorites_only, sort_by (created_at\|title\|expiry_date\|risk_score\|contract_value), order, page, page_size`. Response adds `status_counts` (count per status tab, ignoring the status filter) for the tab badges. `all` excludes archived. |
-| POST | `/contracts` | Create empty contract `{title, contract_type, counterparty}` |
-| GET | `/contracts/{id}` | Full details (metadata, summary, key dates, counts) |
-| PATCH | `/contracts/{id}` | Update metadata / correct extracted values |
-| DELETE | `/contracts/{id}` | Delete contract + documents + vectors |
-| POST | `/contracts/{id}/favorite` | Toggle favourite |
-| POST | `/contracts/{id}/archive` | Archive (soft-hide) a contract |
-| POST | `/contracts/{id}/restore` | Un-archive; status is recomputed from dates (expired / expiring_soon / active) |
-| POST | `/contracts/bulk` | `{ids[], action: archive\|delete}` — bulk actions from the list page |
+| GET | `/contracts` | ✅ List. Query: `search, contract_type, status (all\|active\|expiring_soon\|expired\|archived), risk_level, favorites_only, sort_by (created_at\|title\|expiry_date\|risk_score\|contract_value), order, page, page_size`. Response adds `status_counts` (count per status tab, ignoring the status filter) for the tab badges. `all` excludes archived. |
+| POST | `/contracts` | ✅ Create `{title, contract_type, counterparty?, effective_date?, expiry_date?, auto_renewal?, notice_period_days?, contract_value?, currency?}` → `201` + `Location` header; status computed from the dates |
+| GET | `/contracts/{id}` | ✅ `{contract, executive_summary, detailed_summary[], governing_law, entities[], clauses[], risks[], payments[], documents[], reminders[]}` (page text: `/documents/{id}/pages/{n}`) |
+| PATCH | `/contracts/{id}` | ✅ Send only what changes; `null` clears optional fields. Recomputes date-driven status; marks matching key terms verified. `status`, `user_id` can't be set (422) |
+| DELETE | `/contracts/{id}` | ✅ `204`; cascades to documents, pages, clauses, risks, reminders (vectors in Phase 5) |
+| POST | `/contracts/{id}/favorite` | ✅ Toggle → `{id, is_favorite}` |
+| POST | `/contracts/{id}/archive` | ✅ Archive (soft-hide) a contract |
+| POST | `/contracts/{id}/restore` | ✅ Un-archive; status is recomputed from dates (expired / expiring_soon / active) |
+| POST | `/contracts/bulk` | ✅ `{ids[1–100], action: archive\|restore\|delete}` → `{action, affected}`; ids you don't own are skipped |
 | POST | `/contracts/{id}/reanalyze` | Re-run AI analysis |
 | GET | `/contracts/{id}/timeline` | Key dates and events |
 | POST | `/contracts/compare` | `{contract_a_id, contract_b_id}` → comparison table |
 | GET | `/contracts/search/semantic` | `?q=contracts with auto renewal` — NL search |
+
+Example — list (`GET /api/v1/contracts?status=expiring_soon&sort_by=expiry_date&order=asc`):
+```json
+200 OK
+{"items": [{"id": 101, "title": "Office Lease — Indiranagar Studio", "contract_type": "rental", "status": "expiring_soon",
+            "counterparty": "Prestige Estates Pvt Ltd", "effective_date": "2025-11-25", "expiry_date": "2026-11-25",
+            "auto_renewal": true, "notice_period_days": 14, "contract_value": "1080000.00", "currency": "INR",
+            "risk_score": 72, "risk_level": "high", "open_risks": 3, "is_favorite": true,
+            "created_at": "2026-07-16T09:00:00Z", "updated_at": "2026-11-13T13:10:00Z"}, …],
+ "total": 2, "page": 1, "page_size": 10, "total_pages": 1,
+ "status_counts": {"all": 15, "active": 13, "expiring_soon": 2, "expired": 1, "archived": 0}}
+```
+Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in JavaScript; `open_risks` is counted live; empty values sort last in both directions; a page beyond the end returns the last page; "today" for status rules uses `APP_TIMEZONE` (Asia/Kolkata). Someone else's contract → the same `404 CONTRACT_NOT_FOUND` as a missing one.
 
 ### 2.5 Documents — `/documents`
 | Method | Path | Description |

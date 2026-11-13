@@ -240,7 +240,19 @@ def test_logout(client: TestClient, user_id: int):
     assert client.post(f"{AUTH}/logout", json={"refresh_token": token}).status_code == 204  # repeatable
 
 
-def test_only_me_is_protected_so_far(client: TestClient):
+PUBLIC_ENDPOINTS = {
+    ("get", "/api/v1/health"),
+    ("post", "/api/v1/auth/register"),
+    ("post", "/api/v1/auth/login"),
+    ("post", "/api/v1/auth/refresh"),  # proves identity with the refresh token instead
+    ("post", "/api/v1/auth/logout"),  # same
+}
+
+
+def test_every_endpoint_requires_sign_in_except_the_public_list(client: TestClient):
+    """A safety net: a new endpoint that forgets `user: CurrentUser` fails this test."""
     spec = client.get("/api/v1/openapi.json").json()
-    locked = {path for path, ops in spec["paths"].items() for op in ops.values() if op.get("security")}
-    assert locked == {"/api/v1/auth/me"}
+    operations = {(method, path): op for path, ops in spec["paths"].items() for method, op in ops.items()}
+    unprotected = {key for key, op in operations.items() if not op.get("security")}
+    assert unprotected == PUBLIC_ENDPOINTS
+    assert len(operations) > len(PUBLIC_ENDPOINTS)

@@ -80,4 +80,4 @@ A task is marked **Completed** only after verification.
 |---|---|---|
 | D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
 | D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
-| D3 | GitHub repository | Create a private repo when you're ready to push |
+| D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |

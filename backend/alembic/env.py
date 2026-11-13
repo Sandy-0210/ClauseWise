@@ -13,9 +13,9 @@ Choose the database with -x:   alembic upgrade head            → clausewise (d
 
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import create_engine, pool
 
-from alembic import context
 from app.core.config import get_settings
 from app.models import Base  # importing the package registers all 22 tables
 

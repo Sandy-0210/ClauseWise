@@ -72,6 +72,7 @@ cp .env.example .env               # then put your real MySQL app password in .e
 .venv/bin/alembic upgrade head     # create / update all tables
 .venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over)
 .venv/bin/ruff check .             # lint
+.venv/bin/pytest                   # 46 database tests (use clausewise_test, leave no data behind)
 ```
 
 **Database migrations (Alembic)** — every schema change is a script in `backend/alembic/versions/`:

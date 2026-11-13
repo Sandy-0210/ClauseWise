@@ -59,8 +59,8 @@ A task is marked **Completed** only after verification.
 | 2.4 | SQLAlchemy models for all tables | Completed |
 | 2.5 | First Alembic migration; inspect tables in MySQL | Completed |
 | 2.6 | Seed script (demo user + sample data) | Completed |
-| 2.7 | Database tests (constraints, cascades, indexes) | Not Started |
-| 2.8 | Docs, TASKS, Git checkpoint, your approval | Not Started |
+| 2.7 | Database tests (constraints, cascades, indexes) | Completed |
+| 2.8 | Docs, TASKS, Git checkpoint, your approval | In Progress |
 
 ## Phases 3–10
 | Phase | Status |

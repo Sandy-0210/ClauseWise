@@ -7,7 +7,9 @@ target-version = "py311"
 select = ["E", "W", "F", "I", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "scripts"]
+known-first-party = ["app", "scripts", "tests"]
+# the local alembic/ folder holds migrations; "alembic" imports mean the installed package
+known-third-party = ["alembic"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

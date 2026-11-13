@@ -13,6 +13,8 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 
 - Seed: `frontend/scripts/export-seed-data.mjs` exports the Phase 1 mock data to `backend/seed/sample_data.json` (no passwords); `backend/scripts/seed.py` loads it in one transaction with dates shifted to today, `--reset` and `--test` options, bcrypt-hashed demo password from `SEED_DEMO_PASSWORD` (generated into `.env` if missing).
 
+- Database test suite (`backend/tests/`, 46 tests): schema matches migrations, InnoDB/utf8mb4, delete rules, 9+ rejected bad rows, case-insensitive unique email, cascades (contract, user, clause) and kept history (reports, citations), exact money, Unicode, JSON, enums, UTC and `ON UPDATE`, `EXPLAIN` index checks for 7 app queries, seed correctness, settings safety. Each test runs in a transaction that is rolled back.
+
 #### Fixed
 - The generated `downgrade()` failed on MySQL (error 1553: an index needed by a foreign key can't be dropped). It now drops tables only, children first.
 

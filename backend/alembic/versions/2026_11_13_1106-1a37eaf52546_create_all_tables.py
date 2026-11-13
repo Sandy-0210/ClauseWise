@@ -11,9 +11,8 @@ Create Date: 2026-11-13 11:06:53.649034+00:00
 from typing import Sequence, Union
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import mysql
-
 from alembic import op
+from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.
 revision: str = '1a37eaf52546'

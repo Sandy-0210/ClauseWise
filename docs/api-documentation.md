@@ -3,6 +3,8 @@
 | Version | Status | Last updated |
 |---|---|---|
 | 0.1 | Phase 0 plan — implemented in Phases 3–7 | 2026-11-11 |
+| 0.2 | Phase 3 in progress — implemented endpoints marked ✅ with real examples | 2026-11-13 |
+| 0.3 | Phase 3 complete — 47 endpoints ✅; rows without ✅ are planned for Phases 5–6 | 2026-11-13 |
 
 ---
 
@@ -14,6 +16,7 @@
 - **Versioning:** `/api/v1` prefix so a future `/api/v2` doesn't break old clients.
 - **Pagination:** `?page=1&page_size=20` → response `{ "items": [...], "total": 57, "page": 1, "page_size": 20 }`.
 - **Interactive docs:** FastAPI auto-generates Swagger UI at `/docs` and ReDoc at `/redoc`.
+- **Postman:** `postman/ClauseWise.postman_collection.json` + `ClauseWise.local.postman_environment.json` — every endpoint in user order, token saved automatically by the Login request (see `postman/README.md`).
 - **Ownership rule:** any `{id}` belonging to another user returns **404** (not 403) — so attackers cannot even learn that the ID exists.
 
 ### Error format
@@ -40,56 +43,133 @@
 ### 2.1 Health
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | Liveness + DB/Chroma connectivity |
+| GET | `/health` | ✅ Liveness + DB connectivity (Chroma check added in Phase 5) |
+
+```http
+GET /api/v1/health
+```
+```json
+200 OK                                      503 Service Unavailable (MySQL unreachable)
+{"status":"ok","database":"ok",             {"status":"degraded","database":"unavailable",
+ "version":"0.3.0"}                          "version":"0.3.0"}
+```
+Every response carries an `X-Request-ID` header (send your own to trace a request); a 500 error also returns it in `error.details.request_id`.
 
 ### 2.2 Auth — `/auth`
 | Method | Path | Body | Response |
 |---|---|---|---|
-| POST | `/auth/register` | `{full_name, email, password}` | `201 {user}` |
-| POST | `/auth/login` | `{email, password}` | `{access_token, refresh_token, token_type, user}` |
-| POST | `/auth/refresh` | `{refresh_token}` | new `{access_token, refresh_token}` |
-| POST | `/auth/logout` | `{refresh_token}` | `204` |
+| POST | `/auth/register` | ✅ `{full_name, email, password, organization?}` | `201 {user}` · `409 EMAIL_TAKEN` · `422 VALIDATION_ERROR` |
+| POST | `/auth/login` | ✅ `{email, password, remember_me?}` | `200 {access_token, token_type, expires_in, refresh_token, refresh_expires_at, user}` · `401 INVALID_CREDENTIALS` · `429 TOO_MANY_ATTEMPTS` + `Retry-After` |
+| POST | `/auth/refresh` | ✅ `{refresh_token}` | `200` new pair (old one revoked; same expiry) · `401 INVALID_REFRESH_TOKEN` |
+| POST | `/auth/logout` | ✅ `{refresh_token}` | `204` (also for unknown/already revoked tokens) |
 | POST | `/auth/forgot-password` | `{email}` | `202` always, whether or not the account exists (no account enumeration) |
 | POST | `/auth/reset-password` | `{token, new_password}` | `204` |
-| GET | `/auth/me` | — | `{user}` |
+| GET | `/auth/me` | ✅ `Authorization: Bearer <access_token>` | `200 {user}` · `401 NOT_AUTHENTICATED / INVALID_TOKEN / TOKEN_EXPIRED` + `WWW-Authenticate: Bearer` |
 
-### 2.3 Users — `/users`
-| Method | Path | Description |
+Example — register:
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+
+{"full_name": "Asha Verma", "email": "Asha@Example.com", "password": "Contract2026", "organization": "Verma Legal"}
+```
+```json
+201 Created
+{"id": 2, "email": "asha@example.com", "full_name": "Asha Verma", "organization": "Verma Legal",
+ "theme_preference": "system", "created_at": "2026-11-13T13:02:20Z"}
+```
+Rules: name 2–120 characters (trimmed); email lowercased; password ≥ 8 characters with a letter and a number, ≤ 72 bytes; unknown fields are rejected (422). A 422 lists every problem:
+```json
+{"error": {"code": "VALIDATION_ERROR", "message": "Some fields are invalid.", "details": [
+  {"field": "email", "location": "body", "message": "value is not a valid email address: …"},
+  {"field": "password", "location": "body", "message": "Password needs at least 8 characters, a number."}]}}
+```
+A body that isn't JSON → `422 INVALID_JSON`. Times are UTC ISO-8601 ending in `Z`.
+
+**How sign-in works**
+
+| Token | What | Lifetime | Stored on server |
+|---|---|---|---|
+| Access | JWT (HS256) with `sub` (user id), `type: "access"`, `iat`, `exp` — no personal data | 15 min | No (verified by signature) |
+| Refresh | 64 random characters | 8 h, or 30 days with `remember_me` | SHA-256 hash in `refresh_tokens` (device, IP, last used) |
+
+- On `401 TOKEN_EXPIRED`, call `/auth/refresh` and retry. Each refresh returns a **new** refresh token and revokes the old one; presenting a revoked token again revokes **all** of the user's sessions (stolen-token signal).
+- Wrong password, unknown email and disabled account all return the same `401 INVALID_CREDENTIALS` in the same time.
+- 5 failed attempts in a row for an email (existing or not) → `429` for 30 s, even with the right password.
+
+```http
+POST /api/v1/auth/login
+{"email": "asha@example.com", "password": "Contract2026", "remember_me": false}
+```
+```json
+200 OK
+{"access_token": "eyJhbGciOiJIUzI1NiIs…", "token_type": "bearer", "expires_in": 900,
+ "refresh_token": "CvdEZ7EjIYwr7nyp…", "refresh_expires_at": "2026-11-13T21:07:02Z",
+ "user": {"id": 4, "email": "asha@example.com", "full_name": "Asha Verma", …}}
+```
+
+### 2.3 Users — `/users/me` ✅
+| Method | Path | Body → Response |
 |---|---|---|
-| PATCH | `/users/me` | Update name, organization, theme |
-| POST | `/users/me/change-password` | `{current_password, new_password}` |
-| DELETE | `/users/me` | Delete account and all data |
+| PATCH | `/users/me` | `{full_name?, email?, organization?, theme_preference?}` → `200 {user}` · `409 EMAIL_TAKEN` |
+| POST | `/users/me/change-password` | `{current_password, new_password}` → `200 {revoked}` (other devices signed out; this one kept) · `400 WRONG_PASSWORD` |
+| GET / PATCH | `/users/me/settings` | `{notifications: {email_reminders, remind_days_before (1/3/7/14), weekly_digest, in_app_alerts}, ai: {explanation_style, answer_length, default_scope}}` — PATCH any subset |
+| GET | `/users/me/sessions` | `[{id, device, ip_address, signed_in_at, last_active_at, expires_at, current}]` |
+| POST | `/users/me/sessions/revoke-others` | `200 {revoked}` |
+| DELETE | `/users/me/sessions/{id}` | `204` · `404 SESSION_NOT_FOUND` |
+| GET | `/users/me/export` | JSON file download (`Content-Disposition: attachment`), no hashes |
+| DELETE | `/users/me` | `{confirm_email, password}` → `204` (everything cascades) · `400 WRONG_PASSWORD` · `422` |
+
+Access tokens carry `sid` (the sign-in's `refresh_tokens.id`) so the API knows "this device".
 
 ### 2.4 Contracts — `/contracts`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts` | List. Query: `search, contract_type, status (all\|active\|expiring_soon\|expired\|archived), risk_level, favorites_only, sort_by (created_at\|title\|expiry_date\|risk_score\|contract_value), order, page, page_size`. Response adds `status_counts` (count per status tab, ignoring the status filter) for the tab badges. `all` excludes archived. |
-| POST | `/contracts` | Create empty contract `{title, contract_type, counterparty}` |
-| GET | `/contracts/{id}` | Full details (metadata, summary, key dates, counts) |
-| PATCH | `/contracts/{id}` | Update metadata / correct extracted values |
-| DELETE | `/contracts/{id}` | Delete contract + documents + vectors |
-| POST | `/contracts/{id}/favorite` | Toggle favourite |
-| POST | `/contracts/{id}/archive` | Archive (soft-hide) a contract |
-| POST | `/contracts/{id}/restore` | Un-archive; status is recomputed from dates (expired / expiring_soon / active) |
-| POST | `/contracts/bulk` | `{ids[], action: archive\|delete}` — bulk actions from the list page |
+| GET | `/contracts` | ✅ List. Query: `search, contract_type, status (all\|active\|expiring_soon\|expired\|archived), risk_level, favorites_only, sort_by (created_at\|title\|expiry_date\|risk_score\|contract_value), order, page, page_size`. Response adds `status_counts` (count per status tab, ignoring the status filter) for the tab badges. `all` excludes archived. |
+| POST | `/contracts` | ✅ Create `{title, contract_type, counterparty?, effective_date?, expiry_date?, auto_renewal?, notice_period_days?, contract_value?, currency?}` → `201` + `Location` header; status computed from the dates |
+| GET | `/contracts/{id}` | ✅ `{contract, executive_summary, detailed_summary[], governing_law, entities[], clauses[], risks[], payments[], documents[], reminders[]}` (page text: `/documents/{id}/pages/{n}`) |
+| PATCH | `/contracts/{id}` | ✅ Send only what changes; `null` clears optional fields. Recomputes date-driven status; marks matching key terms verified. `status`, `user_id` can't be set (422) |
+| DELETE | `/contracts/{id}` | ✅ `204`; cascades to documents, pages, clauses, risks, reminders (vectors in Phase 5) |
+| POST | `/contracts/{id}/favorite` | ✅ Toggle → `{id, is_favorite}` |
+| POST | `/contracts/{id}/archive` | ✅ Archive (soft-hide) a contract |
+| POST | `/contracts/{id}/restore` | ✅ Un-archive; status is recomputed from dates (expired / expiring_soon / active) |
+| POST | `/contracts/bulk` | ✅ `{ids[1–100], action: archive\|restore\|delete}` → `{action, affected}`; ids you don't own are skipped |
 | POST | `/contracts/{id}/reanalyze` | Re-run AI analysis |
 | GET | `/contracts/{id}/timeline` | Key dates and events |
 | POST | `/contracts/compare` | `{contract_a_id, contract_b_id}` → comparison table |
 | GET | `/contracts/search/semantic` | `?q=contracts with auto renewal` — NL search |
 
-### 2.5 Documents — `/documents`
-| Method | Path | Description |
+Example — list (`GET /api/v1/contracts?status=expiring_soon&sort_by=expiry_date&order=asc`):
+```json
+200 OK
+{"items": [{"id": 101, "title": "Office Lease — Indiranagar Studio", "contract_type": "rental", "status": "expiring_soon",
+            "counterparty": "Prestige Estates Pvt Ltd", "effective_date": "2025-11-25", "expiry_date": "2026-11-25",
+            "auto_renewal": true, "notice_period_days": 14, "contract_value": "1080000.00", "currency": "INR",
+            "risk_score": 72, "risk_level": "high", "open_risks": 3, "is_favorite": true,
+            "created_at": "2026-07-16T09:00:00Z", "updated_at": "2026-11-13T13:10:00Z"}, …],
+ "total": 2, "page": 1, "page_size": 10, "total_pages": 1,
+ "status_counts": {"all": 15, "active": 13, "expiring_soon": 2, "expired": 1, "archived": 0}}
+```
+Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in JavaScript; `open_risks` is counted live; empty values sort last in both directions; a page beyond the end returns the last page; "today" for status rules uses `APP_TIMEZONE` (Asia/Kolkata). Someone else's contract → the same `404 CONTRACT_NOT_FOUND` as a missing one.
+
+### 2.5 Documents — `/documents` ✅
+| Method | Path | Notes |
 |---|---|---|
-| POST | `/documents/upload` | multipart: `file`, `contract_id?` (new version of an existing contract), `title?`, `contract_type?`, `counterparty?` → `202 {document_id, contract_id}`. The server re-checks magic bytes, size ≤ 20 MB, encryption, and SHA-256 duplicates |
-| GET | `/documents` | List all documents across contracts (filters: status completed\|processing\|failed, contract_id, q; sort). Each row includes contract title, page count, size, OCR flag, stage + progress, error message |
-| GET | `/documents/{id}` | Metadata |
-| GET | `/documents/{id}/status` | `{document_id, contract_id, stage (extracting\|chunking\|embedding\|analyzing\|completed\|failed), progress 0–100, error_message}`. The UI polls it every 1 s while a file is processing |
-| GET | `/documents/{id}/file` | Stream the original PDF (owner only) |
-| GET | `/documents/{id}/pages/{n}` | Extracted text of a page |
-| POST | `/documents/{id}/reprocess` | Retry failed processing |
-| DELETE | `/documents/{id}` | Delete file + DB rows + vectors. **409** if it is the contract's only document (delete the contract instead). Deleting a failed first upload also deletes its empty draft contract |
+| POST | `/documents/upload` | multipart: `file` (required), `contract_id?` (new version of one of your non-archived contracts), `title?`, `contract_type?`, `counterparty?` → **`202 {document_id, contract_id, job_id, status, new_contract}`**. Without `contract_id` a contract is created (title from the file name, type guessed from it, status `processing`). Checks on the server: content starts with `%PDF-` (400 `NOT_A_PDF`), opens (400 `PDF_DAMAGED`), not encrypted (400 `PDF_PASSWORD_PROTECTED`), not empty / has pages, ≤ `MAX_UPLOAD_MB` (413 `FILE_TOO_LARGE`, refused from `Content-Length` before reading), not a file you already uploaded (409 `DUPLICATE_FILE` with where it is; per user) |
+| GET | `/documents` | Tabs `status=all\|completed\|processing\|failed` + `status_counts`; `contract_id`, `search` (file name or contract title); `sort_by=uploaded_at\|name\|size\|pages`; pages. Rows include contract title and `is_only_document` |
+| GET | `/documents/{id}` | One row |
+| GET | `/documents/{id}/status` | `{document_id, contract_id, status, job_status, stage, progress, error_message}` — polled by the Upload page |
+| GET | `/documents/{id}/file` | The PDF, streamed: `Content-Disposition: inline; filename*=UTF-8''…`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. 404 `FILE_NOT_AVAILABLE` for seeded demo documents (no real PDF) |
+| GET | `/documents/{id}/pages/{n}` | `{page_number, page_count, text, ocr_used}` · 404 beyond the last page · 409 `TEXT_NOT_READY` until Phase 4 has extracted it |
+| POST | `/documents/{id}/reprocess` | Failed documents only (409 `NOT_FAILED` otherwise) → `202` with a new job |
+| DELETE | `/documents/{id}` | `204` and the file is removed · 409 `ONLY_DOCUMENT` for a contract's only document (delete the contract) — except a failed first upload, whose empty draft contract is deleted with it |
+
+Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid4.pdf` names, mode `600`, written to a hidden temporary name and renamed only after all checks pass. Deleting a contract, many contracts or an account also deletes their files (after the database commit).
 
 ### 2.6 Clauses — `/contracts/{id}/clauses`
+_Not built in Phase 3: a contract's clauses already come with `GET /contracts/{id}`. These separate endpoints arrive with clause editing and re-explaining in Phase 6._
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/contracts/{id}/clauses` | List (filter `clause_type`) |
@@ -100,29 +180,36 @@
 ### 2.7 Extracted entities & payments
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts/{id}/entities` | Parties, dates, amounts… |
-| PATCH | `/entities/{entity_id}` | Correct / verify a value |
-| GET | `/contracts/{id}/payments` | Payment obligations |
+| GET | `/contracts/{id}/entities` | Planned — today part of `GET /contracts/{id}` |
+| POST | `/entities/{entity_id}/verify` | ✅ "Mark as correct" → `{entity}` |
+| PATCH | `/entities/{entity_id}` | ✅ `{raw_value?, normalized_value?}` → corrected and verified |
+| GET | `/contracts/{id}/payments` | Planned — today part of `GET /contracts/{id}` |
 
 ### 2.8 Risk — `/risks`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts/{id}/risks` | Risks for one contract (+ overall score) |
-| GET | `/risks` | All risks across the portfolio, each with contract id/title, document id and source clause title (filters: severity, category, review_status, q; paginated) |
-| GET | `/risks/summary` | Counts by severity/category, top risky contracts — for charts |
-| PATCH | `/risks/{risk_id}` | Update `review_status` |
+| GET | `/contracts/{id}/risks` | Planned — today part of `GET /contracts/{id}`; `GET /risks?contract_id=` also filters |
+| GET | `/risks` | ✅ All risks of analysed, non-archived contracts, most severe first, each with contract id/title/type, document id and source clause title. Filters: `severity, category, review_status, contract_id, search`; `page, page_size` (≤ 100) |
+| GET | `/risks/summary` | ✅ `{open_by_severity, open_by_category, by_review_status, riskiest_contracts[5]}` (every key present) |
+| PATCH | `/risks/{risk_id}` | ✅ `{review_status}` → `{risk, contract_open_risks}` |
 
 ### 2.9 Reminders — `/reminders`
 | Method | Path | Description |
 |---|---|---|
-| GET | `/reminders` | Filters: `status, from_date, to_date, contract_id, type` |
-| POST | `/reminders` | Create manual reminder |
-| PATCH | `/reminders/{id}` | Edit title / date / type / priority / contract, or snooze (`due_date` moved forward; overdue reminders snooze from today) |
-| POST | `/reminders/{id}/complete` | Mark complete |
-| DELETE | `/reminders/{id}` | Delete |
-| GET | `/reminders/upcoming` | Next N days (dashboard widget) |
+| GET | `/reminders` | ✅ Filters: `status, from_date, to_date, contract_id, type`; dismissed hidden unless `status=dismissed`; sorted by due date; rows include `contract_title` |
+| GET | `/reminders/badge` | ✅ `{count}` — pending, overdue or due within 7 days |
+| POST | `/reminders` | ✅ `{title, due_date (≥ today), reminder_type?, priority?, contract_id?, description?}` → `201` |
+| PATCH | `/reminders/{id}` | ✅ Edit (an overdue date may be kept, not moved into the past) |
+| POST | `/reminders/{id}/snooze` | ✅ `{days}` — overdue reminders snooze from today |
+| POST | `/reminders/{id}/reopen` | ✅ Mark not done |
+| POST | `/reminders/{id}/restore` | ✅ Undo a delete |
+| POST | `/reminders/{id}/complete` | ✅ Mark complete (`completed_at` set) |
+| DELETE | `/reminders/{id}` | ✅ Soft delete (status `dismissed`) → `204` |
+| ~~GET~~ | ~~`/reminders/upcoming`~~ | Replaced by `upcoming_deadlines` in `GET /dashboard` |
 
 ### 2.10 Chat (RAG) — `/chat`
+_Planned for Phase 5 (needs the RAG pipeline)._
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/chat/sessions` | List my sessions |
@@ -134,14 +221,14 @@
 | POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events: events `retrieved {source_count}` → many `token {text}` → `done {message}`. Closing the connection (Stop) saves the partial answer with `stopped: true`, keeping only sources whose `[n]` marker made it into the text |
 | POST | `/chat/sessions/{id}/messages/{msg_id}/feedback` | `{feedback: up\|down\|null}` — answer quality signal for RAG evaluation |
 
-### 2.11 Dashboard — `/dashboard`
-| Method | Path | Description |
+### 2.11 Dashboard ✅
+| Method | Path | Response |
 |---|---|---|
-| GET | `/dashboard/stats` | KPIs: total, active, expiring_30d, high_risk, total_value |
-| GET | `/dashboard/charts` | by_type, risk_distribution, uploads_by_month, expiry_timeline |
-| GET | `/dashboard/activity` | Recent activity feed |
+| GET | `/dashboard` | One response with everything the page shows: `stats {total_contracts, active_contracts, expiring_in_30_days, high_risk_contracts, open_risks, portfolio_value}`, `risk_distribution[4]`, `contracts_by_type[]`, `expiry_timeline[12 months, YYYY-MM]`, `upcoming_deadlines[]` (pending, ≤ 30 days incl. overdue), `needs_attention[5]`, `recent_activity[10]`. (The Phase 0 plan split this into `/stats`, `/charts`, `/activity`; the page always needs all of it, so it is one request.) |
 
 ### 2.12 Reports — `/reports`
+_Planned for Phase 6._
+
 | Method | Path | Description |
 |---|---|---|
 | POST | `/reports` | `{contract_id, report_type}` → generate |
@@ -152,19 +239,23 @@
 
 ## 3. Example: upload a contract
 
-```http
-POST /api/v1/documents/upload
-Authorization: Bearer eyJhbGciOi...
-Content-Type: multipart/form-data
+```bash
+curl -X POST http://localhost:8000/api/v1/documents/upload \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -F "file=@rental_agreement.pdf" \
+  -F "title=Flat 302 Rental Agreement" \
+  -F "contract_type=rental"
+```
+`-F` makes curl send `multipart/form-data`: one part per field, the `@` part carrying the file's bytes.
 
-file=@rental_agreement.pdf
-title=Flat 302 Rental Agreement
-contract_type=rental
+```http
+HTTP/1.1 202 Accepted
+X-Request-ID: 3f2b9c…
+Content-Type: application/json
+
+{"document_id": 16, "contract_id": 116, "job_id": 16, "status": "uploaded", "new_contract": true}
 ```
-```json
-202 Accepted
-{ "document_id": 55, "contract_id": 42, "status": "uploaded" }
-```
+Then poll `GET /documents/16/status` (`job_status: "queued"` until the Phase 4 processor picks it up).
 
 ## 4. Status
-Plan only. Endpoints are implemented in Phase 3 and documented here with real request/response examples as they are built. A Postman collection will live in `postman/`.
+Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Chat (Phase 5), reports and per-clause endpoints (Phase 6) are still plans.

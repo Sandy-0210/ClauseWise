@@ -13,10 +13,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session
 
-from app.db.session import make_engine
+from app.db.session import get_db, make_engine
+from app.main import create_app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -56,3 +58,15 @@ def db(connection: Connection) -> Iterator[Session]:
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
     yield session
     session.close()
+
+
+@pytest.fixture
+def client(db: Session) -> Iterator[TestClient]:
+    """
+    Calls the API in-process (no real server needed). The app's get_db dependency is swapped for
+    the test session, so API calls hit clausewise_test inside the test's rolled-back transaction.
+    """
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db
+    with TestClient(app) as test_client:
+        yield test_client

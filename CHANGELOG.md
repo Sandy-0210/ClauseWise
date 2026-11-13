@@ -3,6 +3,30 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 3 — FastAPI backend (completed 2026-11-13)
+#### Added
+- FastAPI app (`app/main.py`) under `/api/v1`, Swagger at `/docs`, ReDoc at `/redoc`, OpenAPI at `/api/v1/openapi.json`.
+- `GET /api/v1/health` — 200 when MySQL answers, 503 when it doesn't.
+- One error format for every error (`app/core/errors.py`): our own `AppError`, 404/405, 422 validation (simplified field list) and safe 500s that hide tracebacks.
+- `X-Request-ID` on every response (also on 500s); CORS limited to the frontend's origins; `DbSession` dependency (`app/api/deps.py`).
+- Dependencies: FastAPI 0.162.5, Uvicorn 0.54.0, httpx2 2.16.0 (test client). `backend` entry in `.claude/launch.json`.
+- `POST /api/v1/auth/register`: Pydantic schemas (`app/schemas/user.py`) with the frontend's password rules, trimmed name, lowercased email, unknown fields rejected; `UserOut` without any password field; 201 / 409 `EMAIL_TAKEN` (also for simultaneous sign-ups) / 422. Default `user_settings` row created.
+- Authentication (step 3.3): `POST /auth/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout`. 15-minute HS256 access tokens (only `sub`, `type`, `iat`, `exp`); refresh tokens stored as SHA-256 hashes with device label, 8 h or 30 days (`remember_me`), rotated on use, reuse revokes all sessions. `CurrentUser` dependency (401 + `WWW-Authenticate: Bearer`; codes `NOT_AUTHENTICATED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`). Lockout: 5 failures in a row per email → 429 for 30 s with `Retry-After`. Same 401 and timing for unknown email / wrong password / disabled account. `JWT_SECRET_KEY` (≥ 32 chars) required in `.env`. PyJWT 2.15.1.
+- Contracts CRUD (step 3.4): `GET /contracts` (search incl. type labels with literal `%`/`_`, status tabs + `status_counts`, type/risk/favourite filters, 5 sort fields with empty values last, clamped pages), `POST` (201 + `Location`), `GET /{id}` (everything the details page shows), `PATCH` (only sent fields; recomputes status; verifies matching key terms), `DELETE` (204, cascades), favourite / archive / restore, `POST /contracts/bulk`. Ownership: other users' contracts are 404. `open_risks` is a computed column; date-driven statuses refresh as the calendar moves; `APP_TIMEZONE` (Asia/Kolkata) defines "today" (seed uses it too).
+- Safety net test: every endpoint must require sign-in except an explicit public list.
+- Step 3.5: reminders (list with filters, badge count, create/edit with date rules, complete/reopen, snooze from today when overdue, soft delete + restore), portfolio risks (filters, most severe first, summary, review status with live open count), key terms (verify, correct), `GET /dashboard` (all Dashboard numbers in one response), my account (profile, change password → other devices signed out, preferences, devices with "this device", sign out one/others, JSON export without hashes, account deletion needing email **and** password). Access tokens carry `sid`. Activity log entries for new reminders.
+- Step 3.6 file uploads: `POST /documents/upload` (multipart, 202 Accepted, server-side checks: magic bytes, damaged, password-protected, empty, size from `Content-Length` and while copying, per-user SHA-256 duplicates), documents list with tabs/search/sort, status, streamed PDF download with safe headers, page text, reprocess, delete rules. Random file names, private permissions, temporary-then-rename writes, files removed when documents, contracts or accounts are deleted. `app/core/storage.py`; pypdf 7.1.0, python-multipart 0.0.33; `UPLOAD_DIR`, `MAX_UPLOAD_MB`.
+- Step 3.7 Postman: `postman/ClauseWise.postman_collection.json` (56 requests in 8 folders, collection-wide and per-request test scripts, Bearer auth from `{{accessToken}}` saved by Login, self-contained run that deletes its own account), local environment, upload fixtures, `postman/README.md`. Runs with Newman 6.2.1.
+- `app/core/security.py`: shared bcrypt hashing and password rules (the seed uses it too). `UtcDateTime` schema type: API times end in `Z`. `422 INVALID_JSON` for bodies that aren't JSON. email-validator 2.3.0.
+
+#### Fixed
+- PDFs written with default permissions were readable by other accounts on the machine — now `600`.
+- Reminder endpoints returned 500 (`as_row` renamed by a careless text replace) — found live via the request id in the log; covered by tests now.
+- PATCH with only `expiry_date` earlier than the stored `effective_date` returned 500 (the database CHECK caught it) — now a 422 naming `expiry_date`, checked before anything changes.
+- Validation errors from two-field rules had an empty `field`; they now name the field to fix.
+- `currency: "usd"` was rejected (pattern checked before uppercasing) — now accepted as `USD`.
+- A crash's 500 response lacked `X-Request-ID` (crashes are answered outside the middleware) — found by a test.
+
 ### Phase 2 — Database (completed 2026-11-13)
 #### Added
 - Database design v0.2: 8 changes found by comparing the design with the frontend (portfolio reports, chat Stop/feedback, user settings, sign-in devices, login lockout, password reset, notification read state).

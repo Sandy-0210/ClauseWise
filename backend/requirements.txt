@@ -2,6 +2,14 @@
 # Install:  .venv/bin/pip install -r requirements.txt
 # Update a package on purpose: change its version here, reinstall, run the tests.
 
+# Web API (Phase 3)
+fastapi==0.162.5           # the web framework: routes, validation, automatic docs
+uvicorn==0.54.0            # the server that runs the FastAPI app
+python-multipart==0.0.33   # lets FastAPI read file uploads (multipart/form-data)
+
+# Documents
+pypdf==7.1.0               # opens PDFs: page count, password check (text extraction in Phase 4)
+
 # Database
 SQLAlchemy==2.1.8          # ORM: tables as Python classes, safe parameterised queries
 alembic==1.20.1            # versioned schema migrations
@@ -11,10 +19,13 @@ cryptography==50.0.2       # needed by PyMySQL for MySQL 8's default login metho
 # Configuration
 pydantic==2.14.3
 pydantic-settings==2.16.2  # reads and validates settings from .env
+email-validator==2.3.0     # lets Pydantic check email addresses (EmailStr)
 
 # Security
-bcrypt==5.0.0              # password hashing (seed user now; login in Phase 3)
+bcrypt==5.0.0              # password hashing
+PyJWT==2.15.1              # signs and checks JSON Web Tokens (login sessions)
 
 # Testing and code quality
 pytest==9.2.0
+httpx2==2.16.0             # used by FastAPI's TestClient to call the API in tests (successor of httpx, as Starlette 1.x recommends)
 ruff==0.17.5               # linter: unused imports, undefined names, common bugs

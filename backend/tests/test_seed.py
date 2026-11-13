@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
+from app.core.dates import today
 from app.models import Contract, RiskAssessment, User
 from scripts.seed import DATA_FILE, DateShifter, seed
 
@@ -47,14 +48,14 @@ def test_numbers_match_the_frontend(db: Session, seeded: User):
     q = lambda sql: db.execute(text(sql), {"u": seeded.id}).scalar()  # noqa: E731
     assert q("SELECT COUNT(*) FROM risk_assessments r JOIN contracts c ON c.id = r.contract_id "
              "WHERE c.user_id = :u AND r.review_status = 'open'") == 17
-    assert q("SELECT COUNT(*) FROM reminders WHERE user_id = :u AND status = 'pending' "
-             "AND due_date <= CURDATE() + INTERVAL 7 DAY") == 3  # sidebar badge
-    assert q("SELECT DATEDIFF(expiry_date, CURDATE()) FROM contracts WHERE id = 101 AND user_id = :u") == 12
+    assert db.execute(text("SELECT COUNT(*) FROM reminders WHERE user_id = :u AND status = 'pending' AND due_date <= :d"),
+                      {"u": seeded.id, "d": today() + timedelta(days=7)}).scalar() == 3  # sidebar badge
+    assert (db.get(Contract, 101).expiry_date - today()).days == 12
     assert q("SELECT GROUP_CONCAT(id ORDER BY id) FROM contracts WHERE user_id = :u AND is_favorite") == "101,102,105"
 
 
 def test_date_shifter_moves_dates_by_days_since_export():
-    ten_days_ago = (date.today() - timedelta(days=10)).isoformat()
+    ten_days_ago = (today() - timedelta(days=10)).isoformat()
     shifter = DateShifter(ten_days_ago)
     assert shifter.day("2026-01-01") == date(2026, 1, 11)
     assert shifter.deep({"due": "2026-01-01", "n": 3, "items": ["2026-02-01"]}) == {"due": "2026-01-11", "n": 3, "items": ["2026-02-11"]}

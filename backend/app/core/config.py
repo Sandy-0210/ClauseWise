@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     )
 
     app_env: str = Field(default="development", description="development | test | production")
+    app_name: str = "ClauseWise API"
+    app_version: str = "0.3.0"
+    # "Today" for business rules (expiring soon, overdue). Our users are in India; the database
+    # still stores UTC timestamps. One definition, so the API and the UI never disagree at midnight.
+    app_timezone: str = "Asia/Kolkata"
+
+    # Browsers only let these web pages call the API (CORS). The Vite dev server by default.
+    # In .env, a JSON list: CORS_ORIGINS=["http://localhost:5173","https://clausewise.example"]
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     db_host: str = "localhost"
     db_port: int = 3306
@@ -35,6 +44,22 @@ class Settings(BaseSettings):
     db_user: str = "clausewise_app"
     # No default: the app must not start without a real password.
     db_password: SecretStr
+
+    # ---------- authentication (step 3.3) ----------
+    # Signs access tokens. Required, at least 32 characters, only in .env.
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    jwt_algorithm: str = "HS256"  # HMAC-SHA256: the same secret signs and verifies
+    access_token_minutes: int = 15  # short: a stolen access token is useful only briefly
+    refresh_token_hours: int = 8  # normal sign-in: one working day
+    refresh_token_remember_days: int = 30  # "Keep me signed in"
+    login_lock_after_failures: int = 5  # same rule as the frontend: 5 wrong passwords in a row…
+    login_lock_seconds: int = 30  # …lock that email for 30 seconds
+
+    # ---------- uploads (step 3.6) ----------
+    # Where PDFs are stored. Outside app/ and never served directly — files go out only through
+    # GET /documents/{id}/file, after the ownership check. Relative paths are inside backend/.
+    upload_dir: str = "storage/uploads"
+    max_upload_mb: int = 20
 
     # Password for the demo account created by scripts/seed.py (development only).
     # If empty, the seed generates one and saves it to backend/.env.

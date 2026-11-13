@@ -56,13 +56,34 @@ Every response carries an `X-Request-ID` header (send your own to trace a reques
 ### 2.2 Auth — `/auth`
 | Method | Path | Body | Response |
 |---|---|---|---|
-| POST | `/auth/register` | `{full_name, email, password}` | `201 {user}` |
+| POST | `/auth/register` | ✅ `{full_name, email, password, organization?}` | `201 {user}` · `409 EMAIL_TAKEN` · `422 VALIDATION_ERROR` |
 | POST | `/auth/login` | `{email, password}` | `{access_token, refresh_token, token_type, user}` |
 | POST | `/auth/refresh` | `{refresh_token}` | new `{access_token, refresh_token}` |
 | POST | `/auth/logout` | `{refresh_token}` | `204` |
 | POST | `/auth/forgot-password` | `{email}` | `202` always, whether or not the account exists (no account enumeration) |
 | POST | `/auth/reset-password` | `{token, new_password}` | `204` |
 | GET | `/auth/me` | — | `{user}` |
+
+Example — register:
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+
+{"full_name": "Asha Verma", "email": "Asha@Example.com", "password": "Contract2026", "organization": "Verma Legal"}
+```
+```json
+201 Created
+{"id": 2, "email": "asha@example.com", "full_name": "Asha Verma", "organization": "Verma Legal",
+ "theme_preference": "system", "created_at": "2026-11-13T13:02:20Z"}
+```
+Rules: name 2–120 characters (trimmed); email lowercased; password ≥ 8 characters with a letter and a number, ≤ 72 bytes; unknown fields are rejected (422). A 422 lists every problem:
+```json
+{"error": {"code": "VALIDATION_ERROR", "message": "Some fields are invalid.", "details": [
+  {"field": "email", "location": "body", "message": "value is not a valid email address: …"},
+  {"field": "password", "location": "body", "message": "Password needs at least 8 characters, a number."}]}}
+```
+A body that isn't JSON → `422 INVALID_JSON`. Times are UTC ISO-8601 ending in `Z`.
 
 ### 2.3 Users — `/users`
 | Method | Path | Description |

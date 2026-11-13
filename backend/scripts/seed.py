@@ -31,11 +31,11 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import bcrypt
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import ENV_FILE, get_settings
+from app.core.security import hash_password
 from app.models import (
     ActivityLog,
     ChatMessage,
@@ -58,7 +58,6 @@ from app.models import (
 from app.models.enums import DocumentStatus, JobStage, JobStatus
 
 DATA_FILE = Path(__file__).resolve().parents[1] / "seed" / "sample_data.json"
-BCRYPT_ROUNDS = 12  # ~0.25 s per hash: slow for attackers guessing, fine for one login
 
 
 # ---------- dates ----------
@@ -110,10 +109,6 @@ def demo_password() -> str:
         env.write(f"\n# Added by scripts/seed.py — password of the demo account\nSEED_DEMO_PASSWORD={generated}\n")
     print(f"  A demo password was generated and saved as SEED_DEMO_PASSWORD in {ENV_FILE} (not printed).")
     return generated
-
-
-def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)).decode()
 
 
 # ---------- seeding ----------

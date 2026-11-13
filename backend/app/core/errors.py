@@ -68,6 +68,11 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # A body that isn't JSON at all has no "field" to point at.
+        if any(err["type"] == "json_invalid" for err in exc.errors()):
+            return error_response(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_JSON", "The request body isn't valid JSON.", None
+            )
         # Simplify Pydantic's error list to what a form needs: which field, and what's wrong.
         fields = [
             {

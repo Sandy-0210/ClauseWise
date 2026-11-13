@@ -10,6 +10,8 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - One error format for every error (`app/core/errors.py`): our own `AppError`, 404/405, 422 validation (simplified field list) and safe 500s that hide tracebacks.
 - `X-Request-ID` on every response (also on 500s); CORS limited to the frontend's origins; `DbSession` dependency (`app/api/deps.py`).
 - Dependencies: FastAPI 0.162.5, Uvicorn 0.54.0, httpx2 2.16.0 (test client). `backend` entry in `.claude/launch.json`.
+- `POST /api/v1/auth/register`: Pydantic schemas (`app/schemas/user.py`) with the frontend's password rules, trimmed name, lowercased email, unknown fields rejected; `UserOut` without any password field; 201 / 409 `EMAIL_TAKEN` (also for simultaneous sign-ups) / 422. Default `user_settings` row created.
+- `app/core/security.py`: shared bcrypt hashing and password rules (the seed uses it too). `UtcDateTime` schema type: API times end in `Z`. `422 INVALID_JSON` for bodies that aren't JSON. email-validator 2.3.0.
 
 #### Fixed
 - A crash's 500 response lacked `X-Request-ID` (crashes are answered outside the middleware) — found by a test.

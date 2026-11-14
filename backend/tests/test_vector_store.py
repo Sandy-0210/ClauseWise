@@ -119,7 +119,7 @@ def test_reprocessing_replaces_the_vectors(client: TestClient, db: Session, owne
     db.commit()
     client.post(f"/api/v1/documents/{document.id}/reprocess", headers=auth(owner))
     run_worker_until_idle(db)
-    assert len(get_store().collection.get(where={"document_id": document.id})["ids"]) == 3  # not 6
+    assert len(get_store().collection.get(where={"document_id": document.id})["ids"]) == 4  # not 8
 
 
 def test_deleting_a_document_contract_or_account_removes_its_vectors(client: TestClient, db: Session, owner: User):

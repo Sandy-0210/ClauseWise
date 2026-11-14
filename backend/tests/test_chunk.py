@@ -143,3 +143,11 @@ def test_token_estimate():
 def test_overlap_must_be_less_than_half_the_chunk_size():
     with pytest.raises(ValidationError, match="CHUNK_OVERLAP"):
         Settings(chunk_size=400, chunk_overlap=200)  # type: ignore[call-arg]
+
+
+def test_a_page_break_is_a_boundary_unless_the_sentence_continues():
+    pages = [CleanPage(1, "RENT\nThe rent is Rs. 90,000."), CleanPage(2, "RENEWAL\nThe lease renews for 11 months."),
+             CleanPage(3, "The rent for the remaining months shall be", continues=True), CleanPage(4, "deducted from the deposit.")]
+    chunks = chunk_document(1, pages)
+    assert [(c.page_start, c.page_end) for c in chunks] == [(1, 1), (2, 2), (3, 4)]  # short pages are NOT packed together
+    assert chunks[2].content == "The rent for the remaining months shall be deducted from the deposit."

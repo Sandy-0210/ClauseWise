@@ -127,7 +127,7 @@ def test_failed_processing_then_try_again(client: TestClient, db: Session, owner
     assert db.get(Contract, body["contract_id"]).status == "processing"
     run_worker_until_idle(db)
     done = get(client, owner, f"/{doc_id}/status").json()
-    assert (done["status"], done["error_message"], done["chunk_count"]) == ("completed", None, 3)
+    assert (done["status"], done["error_message"], done["chunk_count"]) == ("completed", None, 4)
     assert db.get(Contract, body["contract_id"]).status == "active"
 
 

@@ -85,8 +85,13 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / norms if norms else 0.0
 
 
-@lru_cache(maxsize=4)
 def get_embedder(model_name: str | None = None) -> Embedder:
-    """One loaded model per process (and per model name, so the evaluation can compare models)."""
+    """One loaded model per process and model name. The name is resolved BEFORE the cache, so a changed
+    EMBEDDING_MODEL is honoured (step 5.3 found the first model staying cached under the key `None`)."""
     s = get_settings()
-    return Embedder(model_name or s.embedding_model, s.embedding_device)
+    return _load(model_name or s.embedding_model, s.embedding_device)
+
+
+@lru_cache(maxsize=4)
+def _load(model_name: str, device: str) -> Embedder:
+    return Embedder(model_name, device)

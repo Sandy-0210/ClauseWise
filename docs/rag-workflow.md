@@ -84,7 +84,8 @@ flowchart TB
 - `CHUNK_SIZE=900` characters (a hard maximum), `CHUNK_OVERLAP=150`; the overlap starts at a paragraph, sentence or word start.
 - The cleaned pages are joined into one text, so a sentence that crosses a page break stays whole; every chunk stores `page_start` and `page_end` (e.g. pp. 1–2).
 - `vector_id` = `doc{document_id}-c{index}-{hash}`: the same id in MySQL and ChromaDB. `token_count` is an estimate (words + punctuation).
-- Sample results: 2-page contracts give 3–5 chunks of 580–890 characters.
+- Sample results: 2-page contracts give 3–5 chunks of 150–890 characters.
+- Step 5.3: a page break is a **hard boundary** unless the page's last sentence continues (the demo's one-clause pages had been packed into chunks spanning up to 6 pages: vague citations and blurred vectors).
 - *Enhancement (Phase 6):* clause-aware splitting on numbered headings (`12. TERMINATION`, `Section 4.2`) so one chunk ≈ one clause.
 
 ### 3.4 Chroma record
@@ -121,9 +122,12 @@ where = {"$and": [{"user_id": current_user.id},
 ```
 `allowed_contract_ids` is computed from MySQL (contracts owned by the user). The frontend can never pass a `user_id`; it comes from the JWT.
 
-### 4.2 Relevance check
-- If the best cosine similarity < **0.35** (tuned during evaluation), we do **not** call the LLM — we return: *"I couldn't find information about this in your selected documents."*
-- Chunks below a lower floor are dropped even if in top-k.
+### 4.2 Relevance check (as built in step 5.3, `backend/app/rag/retrieval.py`)
+- Top-k = 8 nearest chunks, filtered in ChromaDB by user and scope, then **double-checked in MySQL** (chunk exists, document completed, contract owned and in scope) — a stale vector is never shown.
+- **Relevance gate:** chunks below the model's threshold are dropped; none left → refuse without calling the LLM. Threshold **0.20** for all-MiniLM-L6-v2 (0.55 for bge-small), chosen by `scripts/rag_eval.py` — not the 0.35 guessed in Phase 0.
+- **Coverage gate:** at least **25 %** of the question's key words (stop words removed, light stemming, hyphenated words kept whole) must appear in the kept passages; otherwise refuse ("Who won the cricket match?" passes the similarity gate but not this one).
+- At most 5 passages, best first, go to the LLM.
+- Related-but-absent questions ("Is there a joining bonus?" when only a performance bonus exists) pass both gates: the LLM's rule 3 must catch them.
 
 ### 4.3 Prompt template (draft)
 ```

@@ -75,9 +75,13 @@ class Settings(BaseSettings):
     chunk_overlap: int = Field(default=150, ge=0)  # characters repeated from the previous chunk
 
     # ---------- RAG (Phase 5) ----------
-    # all-MiniLM-L6-v2 or BAAI/bge-small-en-v1.5 — step 5.3's evaluation decides the default.
+    # Chosen by step 5.3's evaluation (decision D6): ranks best and has the widest safe threshold range.
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_device: str = "cpu"  # "cpu" gives the same numbers on every run; "mps" (Apple GPU) is faster but not exactly repeatable
+    retrieval_top_k: int = Field(default=8, ge=1, le=50)  # nearest chunks fetched from ChromaDB
+    retrieval_final_k: int = Field(default=5, ge=1, le=20)  # at most this many go to the LLM
+    relevance_threshold: float | None = Field(default=None, ge=0, le=1)  # None = the per-model value from step 5.3's evaluation
+    min_coverage: float = Field(default=0.25, ge=0, le=1)  # share of the question's key words the passages must contain (5.3)
     chroma_dir: str = "storage/chroma"  # the vector index (rebuildable from MySQL); relative paths are inside backend/
 
     # ---------- worker process (step 4.5) ----------

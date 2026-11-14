@@ -95,6 +95,17 @@ A task is marked **Completed** only after verification.
 | 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Completed |
 | 4.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 5 — RAG (plan, awaiting approval)
+| # | Task | Status |
+|---|---|---|
+| 5.1 | Tools + embeddings: install Sentence Transformers (PyTorch) and ChromaDB, download all-MiniLM-L6-v2 and bge-small-en-v1.5; `app/rag/embeddings.py` (model loaded once); similarity sanity check | Not Started |
+| 5.2 | Vector store + indexing: ChromaDB on disk (`storage/chroma`, not in Git), `embedding` stage in the worker, vectors deleted with documents/contracts/accounts, re-index script (MySQL is the source of truth), demo documents indexed | Not Started |
+| 5.3 | Retrieval + evaluation set: mandatory user/scope filter, top-k, relevance threshold + coverage check; ~40 questions (the frontend's 24 + new ones on the samples, incl. unanswerable); hit-rate@k and MRR; pick the embedding model and threshold from the data; isolation test | Not Started |
+| 5.4 | LLM layer: one interface for Ollama (default), Gemini (optional, your key in `.env`) and a fake for tests; prompt with numbered sources; citations `[n]` → document + page; "not in your documents" path; timeouts; prompt-injection test | Not Started |
+| 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Not Started |
+| 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Not Started |
+| 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Not Started |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
@@ -109,8 +120,9 @@ A task is marked **Completed** only after verification.
 ## Open Decisions (for you)
 | # | Decision | Default if you don't choose |
 |---|---|---|
-| D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
+| D1 | Primary LLM provider | **Decided 2026-11-14: Ollama by default** (local: free, offline, contracts never leave the machine), **Gemini optional** via `LLM_PROVIDER=gemini` + your own key in `.env`; the evaluation picks llama3 (8B) or llama3.2 (3B) |
 | D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |
 | D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
+| D6 | Embeddings | **Decided 2026-11-14: Sentence Transformers** (in-process, repeatable); all-MiniLM-L6-v2 vs bge-small-en-v1.5 decided by the retrieval evaluation (5.3) |
 | D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

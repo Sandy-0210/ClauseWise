@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (4.1): Tesseract 5.5.4 (eng). OCR on the scanned samples scores ~90% word similarity raw and **99–100% after a 3×3 median filter** (removes the dust specks), so 4.2 should despeckle before OCR.
 - 2026-11-13: **Phase 3 approved** — FastAPI backend: 47 endpoints, JWT auth with refresh rotation, PDF uploads, 223 pytest tests, Postman collection (244 Newman assertions). Next: Phase 4 (document processing), after your go-ahead.
 - Phase 9 follow-up: a scheduled clean-up of old `login_attempts` and expired/revoked `refresh_tokens` rows (they are only used for recent lockout and session checks).
 - 2026-11-13: **Phase 2 approved** — MySQL schema (22 tables), migrations, seed and 46 tests. Next: Phase 3 (FastAPI backend), after your go-ahead.
@@ -77,10 +78,10 @@ A task is marked **Completed** only after verification.
 | 3.7 | Postman collection + Newman run | Completed |
 | 3.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
-## Phase 4 — Document Processing (plan, awaiting approval)
+## Phase 4 — Document Processing (plan approved 2026-11-14)
 | # | Task | Status |
 |---|---|---|
-| 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Not Started |
+| 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Completed |
 | 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Not Started |
 | 4.3 | Text cleaning: hyphenation, whitespace, ligatures, repeated headers/footers, page numbers | Not Started |
 | 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Not Started |
@@ -92,7 +93,7 @@ A task is marked **Completed** only after verification.
 ## Phases 4–10
 | Phase | Status |
 |---|---|
-| 4 — Document Processing | Not Started |
+| 4 — Document Processing | In Progress |
 | 5 — RAG | Not Started |
 | 6 — Advanced AI | Not Started |
 | 7 — Integration | Not Started |

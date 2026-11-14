@@ -3,6 +3,10 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 4 — Document processing (in progress)
+#### Added
+- Step 4.1: pypdfium2 5.15.2, pytesseract 0.3.13, Pillow 13.0.0, fpdf2 2.9.0; Tesseract 5.5.4 (`brew install tesseract`, English). `scripts/make_samples.py` writes 5 fictional sample contracts to `backend/samples/` (typed rental, NDA, job offer; a scanned rental agreement; a typed service agreement with a scanned annexure) plus `samples/ground-truth/*.txt`, byte-identical on every run.
+
 ### Phase 3 — FastAPI backend (completed 2026-11-13)
 #### Added
 - FastAPI app (`app/main.py`) under `/api/v1`, Swagger at `/docs`, ReDoc at `/redoc`, OpenAPI at `/api/v1/openapi.json`.

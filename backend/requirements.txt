@@ -8,7 +8,10 @@ uvicorn==0.54.0            # the server that runs the FastAPI app
 python-multipart==0.0.33   # lets FastAPI read file uploads (multipart/form-data)
 
 # Documents
-pypdf==7.1.0               # opens PDFs: page count, password check (text extraction in Phase 4)
+pypdf==7.1.0               # opens PDFs: page count, password check, text extraction per page
+pypdfium2==5.15.2          # renders a PDF page to an image for OCR (self-contained, no poppler needed)
+pytesseract==0.3.13        # calls the Tesseract OCR program (install it with: brew install tesseract)
+pillow==13.0.0             # images: OCR input, scanned sample PDFs
 
 # Database
 SQLAlchemy==2.1.8          # ORM: tables as Python classes, safe parameterised queries
@@ -28,4 +31,5 @@ PyJWT==2.15.1              # signs and checks JSON Web Tokens (login sessions)
 # Testing and code quality
 pytest==9.2.0
 httpx2==2.16.0             # used by FastAPI's TestClient to call the API in tests (successor of httpx, as Starlette 1.x recommends)
+fpdf2==2.9.0               # writes the sample contract PDFs (scripts/make_samples.py) and test PDFs
 ruff==0.17.5               # linter: unused imports, undefined names, common bugs

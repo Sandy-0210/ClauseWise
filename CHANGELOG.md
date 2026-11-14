@@ -7,6 +7,7 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 #### Added
 - Step 6.1: `app/analysis/types.py` (the analysis result: clauses, facts, payments, risks, contract fields, summaries, with rule/LLM origin), a stub `app/analysis/pipeline.py`, the hand annotation `eval/analysis_truth.json` and `scripts/analysis_eval.py` → `docs/analysis-evaluation.md`.
 - Step 6.2: `app/analysis/clauses.py` — clause splitting (numbered, run-in, unnumbered capital and schedule headings; title, preamble and signatures excluded) and classification by ordered heading rules (+ contract-type context), the LLM only for unmatched headings; `json_schema` option for `LLM.generate` (Ollama `format`, Gemini `responseSchema`, temperature 0); held-out evaluation on the demo contracts (`--llm` to include the fallback).
+- Step 6.3: `app/analysis/facts.py` — parsers for Indian amounts, dates and durations; parties, start / end date (incl. "continues for N years" and the date it was made), notice period, security deposit, contract value, governing law, courts, auto-renewal; payments with frequency (nearest word) and due rule. Held-out fact scoring on the demo contracts.
 
 ### Phase 5 — RAG (completed 2026-11-14)
 #### Added

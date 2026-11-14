@@ -189,7 +189,40 @@ def score_risks(truth: dict, result: AnalysisResult) -> tuple[Score, Score]:
     return found, alarms
 
 
+DEMO_FACTS = Score()  # filled by evaluate_demo
 LLM = None  # set by --llm: the analysis may then ask the LLM where its rules don't decide
+
+
+DEMO_FACT_TYPES = ("party", "effective_date", "expiry_date", "notice_period", "governing_law")
+
+
+def written_in(entity: dict, text: str) -> bool:
+    """Is this fact actually written in the document? The Phase 1 demo data invented many entities (most end dates,
+    some laws) that its short pages never mention — no method can extract those, so they are not scored."""
+    t = re.sub(r"\s+", " ", text.lower())
+    raw = entity["rawValue"].lower()
+    if entity["entityType"] == "governing_law":
+        return bool(re.search(r"laws? of", t))
+    if entity["entityType"] == "notice_period":
+        return bool(re.search(r"\d+\s*(?:\)\s*)?(?:days|months)['’]?\s+(?:written\s+)?notice", t))
+    return raw in t
+
+
+def demo_facts(contract: dict, result: AnalysisResult, text: str) -> tuple[Score, list[str]]:
+    """The demo contract's own entities as the answer key — the ones its text really contains."""
+    score, notes = Score(), []
+    for e in contract["analysis"]["entities"]:
+        if e["entityType"] not in DEMO_FACT_TYPES or not written_in(e, text):
+            continue
+        expected = e["normalizedValue"] or e["rawValue"]
+        score.total += 1
+        if any(f.entity_type.value == e["entityType"] and (same_value(expected, f.normalized_value or f.raw_value)
+                                                            or same_value(f.normalized_value or f.raw_value, expected))
+               for f in result.facts):
+            score.found += 1
+        else:
+            score.misses.append(f"{e['entityType']} = {expected}")
+    return score, notes
 
 
 def evaluate_demo() -> tuple[Score, Score, Score, list[str]]:
@@ -199,6 +232,7 @@ def evaluate_demo() -> tuple[Score, Score, Score, list[str]]:
     from app.processing.clean import CleanPage, mark_continuations
 
     found, typed, paged, notes = Score(), Score(), Score(), []
+    DEMO_FACTS.__init__()
     for contract in json.loads(DEMO.read_text())["contracts"]:
         analysis = contract["analysis"]
         documents = [d for d in analysis["documents"] if d["status"] == "completed" and d["pages"]]
@@ -211,6 +245,9 @@ def evaluate_demo() -> tuple[Score, Score, Score, list[str]]:
         f.wrong, f.mistakes = 0, []  # the demo lists only key clauses: extra ones aren't wrong
         for total, part in ((found, f), (typed, t), (paged, pg)):
             total.add(part)
+        facts, _ = demo_facts(contract, result, "\n".join(p.text for p in pages))
+        DEMO_FACTS.add(facts)
+        notes += [f"| demo: {contract['title'][:40]} | fact | missed | {m} |" for m in facts.misses]
         notes += [f"| demo: {contract['title'][:40]} | clause | missed | {m} |" for m in f.misses]
         notes += [f"| demo: {contract['title'][:40]} | clause | wrong | {m} |" for m in t.mistakes + pg.mistakes]
     return found, typed, paged, notes
@@ -258,13 +295,18 @@ def report(totals: dict[str, Score], notes: list[str], demo: tuple[Score, Score,
                   "| What | Found / listed | Share |", "|---|---|---|",
                   f"| clauses | {d_found.found}/{d_found.total} | {pct(d_found.recall)} |",
                   f"| clause type | {d_typed.found}/{d_typed.total} | {pct(d_typed.recall)} |",
-                  f"| clause page | {d_paged.found}/{d_paged.total} | {pct(d_paged.recall)} |", "",
+                  f"| clause page | {d_paged.found}/{d_paged.total} | {pct(d_paged.recall)} |",
+                  f"| facts (parties, dates, notice, law) | {DEMO_FACTS.found}/{DEMO_FACTS.total} | {pct(DEMO_FACTS.recall)} |", "",
                   "History (step 6.2, honest about tuning): the FIRST run on these contracts — before any rule was changed "
                   "for them — found 67/67 clauses on the right page with 91% of the types right (rules only), 94% with "
                   "llama3 deciding the unmatched headings. Then two general rules were added (ownership / work product / "
                   "trademark / copyright / licence → intellectual property; personal guarantee / guarantor → liability), "
                   "so this set is no longer fully held out. The remaining miss (prepayment charges → payment, listed as "
-                  "\"other\") is debatable.", ""]
+                  "\"other\") is debatable.", "",
+                  "Facts (step 6.3): only facts that are actually written in the document are scored — the Phase 1 demo data "
+                  "invented most end dates and some laws that its pages never mention (counting those gave 42/80). On the facts "
+                  "that are written, the FIRST run found 42/56 (75%); every miss was a start date written as \"made on …\". "
+                  "One general rule was then added (no separate start date → the date the contract was made), giving 56/56.", ""]
         notes = notes + d_notes
     lines += ["## Missed or wrong", "", "| Sample | What | | Detail |", "|---|---|---|---|", *(notes or ["| — | — | — | nothing |"])]
     return "\n".join(lines)

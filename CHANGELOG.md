@@ -3,13 +3,14 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Phase 5 — RAG (in progress)
+### Phase 5 — RAG (done 2026-11-14, awaiting approval)
 #### Added
 - Step 5.1: sentence-transformers 6.3.0, torch 2.15.0, chromadb 1.5.9. `app/rag/embeddings.py`: model loaded once per process, offline-first, normalised vectors, bge query instruction, real token counts with a warning for passages over the model's limit. Settings `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`.
 - Step 5.2: `app/rag/vector_store.py` — ChromaDB on disk (`CHROMA_DIR`, telemetry off), one collection per embedding model, user/contract-filtered search, delete by document or user. Worker stage `embedding` (after chunking; model loaded at start-up). Vectors removed when documents, contracts or accounts are deleted. `scripts/reindex.py` (chunks from stored pages, vectors, leftovers, `--rechunk`, `--check`, `--test`); `scripts.seed` runs it (`--no-index` to skip). `clean.mark_continuations()`.
 - Step 5.3: `app/rag/retrieval.py` — scope from MySQL, filtered vector search, MySQL double-check, relevance gate (per-model threshold) and coverage gate, top 5 sources. `eval/rag_cases.json` (60 questions) and `scripts/rag_eval.py` → `docs/rag-evaluation.md`. Settings `RETRIEVAL_TOP_K`, `RETRIEVAL_FINAL_K`, `RELEVANCE_THRESHOLD`, `MIN_COVERAGE`. Default model all-MiniLM-L6-v2 at 0.20 / 0.25.
 - Step 5.4: `app/rag/llm.py` — one interface for Ollama (default, local), Gemini (optional, key in a header) and a fake for tests; generate and stream; errors as `LLMError` codes (`LLM_UNAVAILABLE`, `LLM_MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_BUSY`, `LLM_NOT_CONFIGURED`, `LLM_ERROR`). `app/rag/answer.py` — system prompt with rules, prompt-injection fence, `NOT_IN_DOCUMENTS` refusals, citation parsing and strict attribution, `answer()` and `stream_answer()`. Settings `LLM_PROVIDER`, `LLM_MODEL`, `OLLAMA_BASE_URL`, `GEMINI_MODEL`, `GEMINI_API_KEY`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS`, `LLM_CONTEXT_TOKENS`, `LLM_TIMEOUT_SECONDS`. httpx2 is now a runtime dependency.
 - Step 5.5: chat API — 8 endpoints under `/api/v1/chat` (sessions with scope, ask, Server-Sent Events stream with Stop, feedback); follow-up rewriting; sources copied into `chat_message_sources` with the best-matching page; `503`/`504` for LLM or index problems with nothing saved. ChromaDB server mode (`CHROMA_MODE`, `CHROMA_HOST`, `CHROMA_PORT`, decision D7) and a `chroma` entry in `.claude/launch.json`. `get_session_factory` dependency.
+- Step 5.7: Postman folder "6. AI Assistant" (13 requests: chat with scope, cited answer on page 2, follow-up rewrite, refusal, streamed answer parsed from Server-Sent Events, feedback, history, rename, delete); 60 s limit for LLM questions; 77 requests in all.
 - Step 5.6: `scripts/rag_eval.py --answers` — every evaluation question through the full pipeline per LLM, judged on decision, cited page, exact facts and unsupported numbers; results in `docs/rag-evaluation.md`.
 #### Changed
 - Default LLM is now llama3 (8B) — 59/60 vs 54/60 for llama3.2 in the answer evaluation.

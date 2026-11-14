@@ -1,5 +1,10 @@
 """
-Step 5.2 — the vector store: ChromaDB on disk, holding one vector per chunk.
+Step 5.2 — the vector store: ChromaDB, holding one vector per chunk.
+
+- Server mode (default, decision D7): a ChromaDB server owns the files (storage/chroma) and the API,
+  the worker and the scripts talk to it over HTTP. Embedded mode (the files opened directly) is only
+  safe for ONE process — tests and the evaluation use it with a temporary folder. Step 5.5 found the
+  API's embedded copy going stale while the worker wrote ("Error finding id").
 
 - MySQL `document_chunks` is the SOURCE OF TRUTH (text, pages, ownership). ChromaDB is an index
   that can always be rebuilt from it (`python -m scripts.reindex`). The two are linked by
@@ -61,13 +66,31 @@ def chroma_path() -> Path:
     return path if path.is_absolute() else BACKEND_DIR / path
 
 
-class VectorStore:
-    def __init__(self, path: Path, model_name: str):
-        import chromadb  # imported here: the API only needs it when RAG is used
-        from chromadb.config import Settings as ChromaSettings
+class VectorStoreUnavailable(Exception):
+    """The ChromaDB server can't be reached."""
 
+    code = "VECTOR_STORE_UNAVAILABLE"
+    message = "The search index isn't running. Start it: `cd backend && .venv/bin/chroma run --path storage/chroma --port 8001`."
+
+
+def make_client(mode: str, path: Path | None = None, host: str = "localhost", port: int = 8001):
+    import chromadb  # imported here: the API only needs it when RAG is used
+    from chromadb.config import Settings as ChromaSettings
+
+    settings = ChromaSettings(anonymized_telemetry=False)
+    if mode == "embedded":
         path.mkdir(parents=True, exist_ok=True)
-        self.client = chromadb.PersistentClient(path=str(path), settings=ChromaSettings(anonymized_telemetry=False))
+        return chromadb.PersistentClient(path=str(path), settings=settings)
+    try:
+        return chromadb.HttpClient(host=host, port=port, settings=settings)
+    except Exception as exc:  # connection refused, wrong port…
+        logger.warning("ChromaDB server at %s:%s is unreachable: %s", host, port, exc)
+        raise VectorStoreUnavailable() from None
+
+
+class VectorStore:
+    def __init__(self, client, model_name: str):
+        self.client = client
         self.collection = self.client.get_or_create_collection(
             collection_name(model_name),
             configuration={"hnsw": {"space": "cosine"}},
@@ -120,13 +143,18 @@ class VectorStore:
 
 
 @lru_cache(maxsize=4)
-def _store(path: str, model_name: str) -> VectorStore:
-    return VectorStore(Path(path), model_name)
+def _store(mode: str, where: str, model_name: str) -> VectorStore:
+    if mode == "embedded":
+        return VectorStore(make_client("embedded", Path(where)), model_name)
+    host, port = where.rsplit(":", 1)
+    return VectorStore(make_client("server", host=host, port=int(port)), model_name)
 
 
 def get_store() -> VectorStore:
-    """The store for the current settings (one open client per path and model)."""
-    return _store(str(chroma_path()), get_settings().embedding_model)
+    """The store for the current settings (one client per mode, location and model)."""
+    s = get_settings()
+    where = str(chroma_path()) if s.chroma_mode == "embedded" else f"{s.chroma_host}:{s.chroma_port}"
+    return _store(s.chroma_mode, where, s.embedding_model)
 
 
 def delete_documents_quietly(document_ids: Iterable[int]) -> None:

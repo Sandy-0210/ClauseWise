@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (5.5): a local run now needs MySQL + ChromaDB server + API + worker (+ Ollama). The first question after start-up takes ~4–20 s (models load); later ones 1–4 s, streamed first token ~1 s.
 - 2026-11-14 (5.4): small local models often forget the `[n]` marker (2 of 7 answers on the first try). Fixed with a worked example + a reminder after the question, and a strict fallback: an uncited answer is attributed to one source only if **every number** and ≥ 70% of its key words are in it (flagged `citation_added`). Gemini support is written and unit-tested against a fake server, but has not been run against Google (no key).
 - 2026-11-14 (5.3): retrieval finds the right page in the top 3 for 100% of 47 answerable questions; the retrieval gates refuse 10 of 13 unanswerable ones. The 3 left (joining bonus, non-compete in the NDA, CEO's salary) are *related* to real clauses — the LLM must refuse them (measured in 5.6). Chunks no longer cross a page break unless a sentence continues (demo chunks spanned up to 6 pages).
 - 2026-11-14 (5.2): the demo documents give only 25 chunks for 14 contracts, and much of their text is shared boilerplate; first searches find the right contract type but often the wrong passage ("notice period" → renewal text). Step 5.3 measures this; the evaluation should lean on the real-looking sample contracts too.
@@ -106,7 +107,7 @@ A task is marked **Completed** only after verification.
 | 5.2 | Vector store + indexing: ChromaDB on disk (`storage/chroma`, not in Git), `embedding` stage in the worker, vectors deleted with documents/contracts/accounts, re-index script (MySQL is the source of truth), demo documents indexed | Completed |
 | 5.3 | Retrieval + evaluation set: mandatory user/scope filter, top-k, relevance threshold + coverage check; ~40 questions (the frontend's 24 + new ones on the samples, incl. unanswerable); hit-rate@k and MRR; pick the embedding model and threshold from the data; isolation test | Completed |
 | 5.4 | LLM layer: one interface for Ollama (default), Gemini (optional, your key in `.env`) and a fake for tests; prompt with numbered sources; citations `[n]` → document + page; "not in your documents" path; timeouts; prompt-injection test | Completed |
-| 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Not Started |
+| 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Completed |
 | 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Not Started |
 | 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Not Started |
 
@@ -129,4 +130,5 @@ A task is marked **Completed** only after verification.
 | D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |
 | D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
 | D6 | Embeddings | **Decided 2026-11-14: Sentence Transformers, all-MiniLM-L6-v2**, relevance threshold 0.20, coverage 0.25 — chosen by the retrieval evaluation (5.3, `docs/rag-evaluation.md`): best ranking and the widest safe threshold range; bge-small-en-v1.5 only works at exactly 0.55 |
+| D7 | Vector index process | **Decided 2026-11-14: ChromaDB as its own server** (`chroma run … --port 8001`, `CHROMA_MODE=server`); embedded mode only for single-process tests/evaluation. Found in 5.5: the API's embedded copy went stale while the worker wrote |
 | D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

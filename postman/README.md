@@ -15,9 +15,10 @@ The run is **self-contained**:
 
 ## Run it from the command line (Newman)
 
-Start the API **and the worker** first, each in its own terminal:
+Start the vector index, the API **and the worker** first, each in its own terminal:
 
 ```bash
+cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
 cd backend && .venv/bin/uvicorn app.main:app --port 8000
 cd backend && .venv/bin/python -m app.workers.processor
 ```

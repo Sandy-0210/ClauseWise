@@ -87,7 +87,15 @@ cp .env.example .env               # then put your real MySQL app password in .e
 backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-**Run the document worker** in a second terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).
+**Run the vector index (ChromaDB server)** in its own terminal — the API, the worker and the scripts all use it (decision D7):
+
+```bash
+cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
+```
+
+**The AI assistant** uses a local model through [Ollama](https://ollama.com) (decision D1): install it, then `ollama pull llama3.2` once; it runs in the background. (Or set `LLM_PROVIDER=gemini` and your own `GEMINI_API_KEY` in `.env`.)
+
+**Run the document worker** in another terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).
 
 ```bash
 cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job

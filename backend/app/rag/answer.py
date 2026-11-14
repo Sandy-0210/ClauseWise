@@ -165,11 +165,12 @@ def answer(db: Session, user_id: int, question: str, contract_ids: list[int] | N
 def stream_answer(db: Session, user_id: int, question: str, contract_ids: list[int] | None = None, *,
                   history: list[dict] | None = None, llm: LLM | None = None,
                   settings: Settings | None = None) -> Iterator[tuple[str, object]]:
-    """Events for the chat (step 5.5): ("retrieved", n), then ("token", text)…, then ("done", Answer)."""
+    """Events for the chat (step 5.5): ("retrieved", Retrieval), then ("token", text)…, then ("done", Answer).
+    The Retrieval comes first so a stopped stream can still cite what it had written."""
     s = settings or get_settings()
     started = time.monotonic()
     retrieval = retrieve(db, user_id, question, contract_ids, settings=s)
-    yield "retrieved", len(retrieval.sources)
+    yield "retrieved", retrieval
     if not retrieval.grounded:
         result = not_grounded(question, retrieval, started)
         yield "token", result.text

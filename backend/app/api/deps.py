@@ -17,11 +17,12 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.security import TokenError, decode_access_token
-from app.db.session import get_db
+from app.db.session import get_db, get_session_factory
 from app.models import User
 from app.services.auth import ClientInfo
 
 DbSession = Annotated[Session, Depends(get_db)]
+SessionFactory = Annotated[object, Depends(get_session_factory)]  # a callable that opens a new Session
 
 # HTTPBearer reads the Authorization header. auto_error=False: we raise our own error (our format).
 # It also puts the padlock / "Authorize" button into Swagger UI.

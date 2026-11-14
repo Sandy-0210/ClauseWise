@@ -198,11 +198,11 @@ def main() -> None:
 
     cases = json.loads(CASES.read_text())["cases"]
     s = get_settings()
-    saved = (s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir)
+    saved = (s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir, s.chroma_mode)
     engine = make_engine(test=True)
     with tempfile.TemporaryDirectory() as tmp, engine.connect() as connection:
         transaction = connection.begin()
-        s.chroma_dir = tmp
+        s.chroma_dir, s.chroma_mode = tmp, "embedded"  # a private, temporary index: never the real one
         try:
             db = Session(bind=connection, join_transaction_mode="create_savepoint")
             demo_user = db.scalar(select(User.id).where(User.email == DEMO_EMAIL))
@@ -213,7 +213,7 @@ def main() -> None:
             results = [evaluate_model(db, m, users, samples, cases) for m in (args.model or MODELS)]
         finally:
             transaction.rollback()  # leave clausewise_test exactly as it was
-            s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir = saved
+            s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir, s.chroma_mode = saved
             vector_store._store.cache_clear()
     text = report(results, samples)
     print(text)

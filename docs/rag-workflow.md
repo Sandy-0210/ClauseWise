@@ -55,7 +55,7 @@ flowchart TB
     end
 
     subgraph QRY[B. Query pipeline — runs on every question]
-        B1[User question] --> B2[Rewrite with chat history<br/>if follow-up]
+        B1[User question] --> B2[Rewrite with chat history<br/>only if it is a clear follow-up]
         B2 --> B3[Embed question]
         B3 --> B4[Vector search top-k=8<br/>WHERE user_id = me AND contract_id IN scope]
         B4 --> B5{Best similarity ≥ threshold?}
@@ -153,6 +153,9 @@ SOURCES:
 
 QUESTION: How much notice must I give to leave?
 ```
+
+### 4.3b Follow-up questions (step 5.5)
+Only clear follow-ups are rewritten — ≤ 4 words or containing "it / that / and / what about"… — by one short LLM call with the last two turns ("And the deposit?" → "What happens to the deposit when the tenancy ends?"). The rewritten question is searched **and answered without the history**: passing the history to the answer distracted llama3.2 (a non-compete question was refused after a lease conversation), and rewriting complete questions invented details ("…between India and Australia").
 
 ### 4.4 Response to frontend
 ```json

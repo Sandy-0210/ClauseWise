@@ -83,7 +83,13 @@ class Settings(BaseSettings):
     retrieval_final_k: int = Field(default=5, ge=1, le=20)  # at most this many go to the LLM
     relevance_threshold: float | None = Field(default=None, ge=0, le=1)  # None = the per-model value from step 5.3's evaluation
     min_coverage: float = Field(default=0.25, ge=0, le=1)  # share of the question's key words the passages must contain (5.3)
-    chroma_dir: str = "storage/chroma"  # the vector index (rebuildable from MySQL); relative paths are inside backend/
+    # ChromaDB runs as its own small server (decision D7): the API, the worker and the scripts all write
+    # and read the index, and the embedded mode is not safe across processes (step 5.5 found
+    # "Error finding id"). Start it with:  .venv/bin/chroma run --path storage/chroma --port 8001
+    chroma_mode: Literal["server", "embedded"] = "server"  # embedded = one process only (tests, evaluation)
+    chroma_host: str = "localhost"
+    chroma_port: int = 8001
+    chroma_dir: str = "storage/chroma"  # the vector index (rebuildable from MySQL); used by the server and by embedded mode
 
     # LLM (decision D1): local Ollama by default; Gemini optional with your own key.
     llm_provider: Literal["ollama", "gemini", "fake"] = "ollama"

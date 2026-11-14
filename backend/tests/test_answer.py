@@ -117,7 +117,7 @@ def test_llm_errors_are_passed_on(db: Session, owner: User):
 def test_stream_answer_events(db: Session, owner: User):
     events = list(stream_answer(db, owner.id, QUESTION, llm=FakeLLM(["You must give two (2) months' written notice [1]."])))
     kinds = [k for k, _ in events]
-    assert kinds[0] == "retrieved" and events[0][1] >= 1 and kinds[-1] == "done" and set(kinds[1:-1]) == {"token"}
+    assert kinds[0] == "retrieved" and len(events[0][1].sources) >= 1 and kinds[-1] == "done" and set(kinds[1:-1]) == {"token"}
     assert "".join(v for k, v in events if k == "token") == "You must give two (2) months' written notice [1]."
     assert events[-1][1].status == "answered"
 

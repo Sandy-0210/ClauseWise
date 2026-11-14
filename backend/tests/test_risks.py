@@ -5,8 +5,8 @@ import pytest
 from app.analysis.clauses import classify, split_clauses
 from app.analysis.pipeline import analyze
 from app.analysis.risks import ai_risks, check_risks, risk_score
-from app.analysis.types import ContractFacts, RiskResult
-from app.models.enums import ContractType, RiskCategory, RiskLevel
+from app.analysis.types import ClauseResult, ContractFacts, RiskResult
+from app.models.enums import ClauseType, ContractType, RiskCategory, RiskLevel
 from app.processing.clean import CleanPage
 from app.rag.llm import FakeLLM, LLMError
 
@@ -157,3 +157,14 @@ def test_ai_risks_are_filtered(reply: str):
 def test_ai_failure_is_ignored():
     clauses = classify(split_clauses(SURVIVAL))
     assert ai_risks(FakeLLM(error=LLMError("LLM_UNAVAILABLE", "down")), clauses, [], None) == []
+
+
+def test_one_sided_indemnity_names_who_pays_whom():
+    """6.7: the generic wording let llama3 reverse it in summaries."""
+    from app.analysis.risks import one_sided_indemnity
+    clause = ClauseResult("INDEMNITY", ClauseType.INDEMNITY, "The Client shall indemnify and hold harmless the Provider against all "
+                          "claims, losses and expenses arising out of the Client's use of the Services.", 1, 1)
+    risk = one_sided_indemnity(clause, ContractFacts())
+    assert risk.explanation == "Only the Client has to cover the Provider's losses and legal costs, not the other way round."
+    vague = ClauseResult("INDEMNITY", ClauseType.INDEMNITY, "Indemnities are given to the supplier for third-party claims.", 1, 1)
+    assert one_sided_indemnity(vague, ContractFacts()).explanation.startswith("Only one side")

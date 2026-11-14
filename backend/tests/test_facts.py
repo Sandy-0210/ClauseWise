@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.analysis.clauses import classify, split_clauses
-from app.analysis.facts import add_duration, extract, find_parties, parse_amount, parse_date, parse_duration, to_days
+from app.analysis.facts import add_duration, extract, find_parties, parse_amount, payment_description, parse_date, parse_duration, to_days
 from app.models.enums import ContractType, EntityType, PaymentFrequency
 from app.processing.clean import CleanPage, clean_pages
 from app.processing.extract import extract_pdf
@@ -132,3 +132,18 @@ def test_nothing_written_means_nothing_guessed():
     facts, contract, payments = extract(pages, classify(split_clauses(pages)))
     assert facts == [] and payments == []
     assert (contract.effective_date, contract.expiry_date, contract.notice_period_days, contract.auto_renewal) == (None, None, None, None)
+
+
+@pytest.mark.parametrize("before, title, expected", [
+    ("The monthly rent is ", "RENT", "monthly rent"),
+    ("Your annual cost to company is ", "COMPENSATION", "annual cost to company (compensation)"),  # was "cost company"
+    ("If you leave within eighteen (18) months of joining, you shall repay ", "TRAINING BOND",
+     "you shall repay (training bond)"),  # was "joining you repay" → llama3: "a one-time payment upon joining" (6.7)
+    ("Minor repairs costing up to ", "MAINTENANCE AND UTILITIES", "minor repairs costing up to (maintenance and utilities)"),
+    ("The annual fee is ", "FEES", "annual fee"),
+    ("payable in monthly instalments of ", "FEES", "monthly instalments (fees)"),
+    ("The fee is ", "PAYMENT", "fee (payment)"),
+    ("", "RENT", "rent"),
+])
+def test_payment_description(before: str, title: str, expected: str):
+    assert payment_description(before, title) == expected

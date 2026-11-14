@@ -256,6 +256,31 @@ def _frequency(before: str, after: str) -> PaymentFrequency:
     return PaymentFrequency.ONE_TIME
 
 
+EDGE_FILLER = {"is", "of", "the", "a", "an", "shall", "pay", "be", "in", "payable", "by", "at", "for", "to", "and", "with", "are",
+               "will", "your", "its", "their", "his", "her", "this", "that", "amount"}
+
+
+def payment_description(before: str, title: str) -> str:
+    """What an amount is, from the words just before it ("The monthly rent is Rs. …" → "monthly rent"), with the clause title
+    in front when those words don't name it. Found in 6.7: dropping every small word gave "cost company" (cost TO company) and
+    "joining you repay" ("…within 18 months of joining, you shall repay") — which llama3 then summarised as "a one-time
+    payment of Rs. 2,00,000 upon joining". Now: only this part of the sentence (after its last comma), small words trimmed at
+    the edges only, and "you shall repay (training bond)"."""
+    part = re.split(r"[,;(]", before)[-1]
+    words = re.findall(r"[a-z][a-z-]*", part.lower())[-5:]
+    while words and words[0] in EDGE_FILLER:
+        words.pop(0)
+    while words and words[-1] in EDGE_FILLER and not (words[-1] == "to" and len(words) > 1 and words[-2] == "up"):
+        words.pop()
+    phrase, name = " ".join(words), title.strip().lower()
+    if not phrase:
+        return name
+    title_words = [w for w in re.findall(r"[a-z]{3,}", name) if w not in {"and", "the"}]
+    if any(t.startswith(w) or w.startswith(t) for t in title_words for w in words if len(w) >= 3):
+        return phrase
+    return f"{phrase} ({name})"
+
+
 def extract_payments(clauses: list[ClauseResult]) -> list[PaymentResult]:
     """Amounts in payment and maintenance clauses, each with the frequency the words around it say."""
     out: list[PaymentResult] = []
@@ -270,11 +295,9 @@ def extract_payments(clauses: list[ClauseResult]) -> list[PaymentResult]:
                 after = sentence[m.end():m.end() + 40]
                 # the words right before the amount say what it is ("monthly instalments of", "a late fee of")
                 frequency = _frequency(before[-45:], after[:25])
-                words = re.findall(r"[a-z][a-z-]+", before.lower())[-4:]
-                filler = {"is", "of", "the", "a", "an", "shall", "pay", "be", "in", "payable", "by", "at", "for", "to", "and", "with"}
-                description = " ".join(w for w in words if w not in filler) or clause.title.lower()
+                description = payment_description(before, clause.title)
                 due = DUE.search(sentence[m.end():])
-                payment = PaymentResult(description=description[:120] or clause.title.lower(), amount=parse_amount(m.group(0)),
+                payment = PaymentResult(description=description[:120], amount=parse_amount(m.group(0)),
                                         frequency=frequency, page=clause.page_start, due_rule=due.group(1).strip() if due else None)
                 same = next((p for p in out if p.amount == payment.amount and p.frequency == payment.frequency), None)
                 if same is None:

@@ -166,13 +166,20 @@ def document_row(db: Session, user: User, document_id: int) -> dict:
     return row_out(d, d.contract.title, siblings)
 
 
+# The progress the worker reports when it enters each stage (app/workers/processor.py).
+STAGE_PROGRESS = {DocumentStatus.EXTRACTING: 5, DocumentStatus.CHUNKING: 70, DocumentStatus.EMBEDDING: 85, DocumentStatus.ANALYZING: 92}
+
+
 def processing_status(db: Session, user: User, document_id: int) -> dict:
     d = get_owned(db, user, document_id)
     job = db.scalar(select(ProcessingJob).where(ProcessingJob.document_id == d.id).order_by(ProcessingJob.id.desc()).limit(1))
     done = d.status == DocumentStatus.COMPLETED
     chunk_count = db.scalar(select(func.count()).select_from(DocumentChunk).where(DocumentChunk.document_id == d.id))
+    # No job: a demo document (the seed gives unfinished ones none) — its own status says the stage.
+    stage = job.stage if job else (JobStage(d.status) if d.status in STAGE_PROGRESS else None)
+    progress = 100 if done else (job.progress if job else STAGE_PROGRESS.get(d.status, 0))
     return {"document_id": d.id, "contract_id": d.contract_id, "status": d.status, "job_status": job.status if job else None,
-            "stage": job.stage if job else None, "progress": 100 if done else (job.progress if job else 0),
+            "stage": stage, "progress": progress,
             "error_message": d.error_message or (job.error_message if job else None), "page_count": d.page_count,
             "chunk_count": chunk_count}
 

@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from app.analysis import store
 from app.analysis.pipeline import analyze
 from app.analysis.store import next_due
-from app.analysis.summary import clauses_to_explain, explain, llm_summary, numbers_supported, rupees, template_summary, tidy_bullets
-from app.analysis.types import PaymentResult
+from app.analysis.summary import clauses_to_explain, explain, explanation_problem, llm_summary, numbers_supported, rupees, template_summary, tidy_bullets
+from app.analysis.types import ClauseResult, PaymentResult
 from app.core import storage
 from app.models import (
     ActivityLog,
@@ -107,7 +107,7 @@ def test_automatic_reminders(client: TestClient, db: Session, owner: User):
     assert renewal.due_date == date(2027, 9, 1) and renewal.priority == Priority.HIGH  # 31 Oct 2027 − 60 days
     assert "60 days' notice" in renewal.description and all(r.source == ReminderSource.AUTO for r in rows(db, Reminder, service))
     payment = next(r for r in rows(db, Reminder, service) if r.reminder_type == ReminderType.PAYMENT)
-    assert payment.due_date == date(2026, 12, 1) and payment.title == "Pay monthly instalments: Rs. 20,000"
+    assert payment.due_date == date(2026, 12, 1) and payment.title == "Pay monthly instalments (fees): Rs. 20,000"
 
 
 def test_reanalysis_keeps_what_the_user_did(client: TestClient, db: Session, owner: User):
@@ -186,6 +186,10 @@ def test_rupees_and_number_check():
                                                                             "Rs. 1,00,00,000"]
     assert numbers_supported("Rent Rs. 27,000, deposit 150000.", "Rs. 27,000 and Rs. 1,50,000")
     assert not numbers_supported("Deposit Rs. 2,50,000.", "Rs. 1,50,000")
+    # 6.7: numbers in words count — "two (2) consecutive months" must not become "three months straight"
+    assert not numbers_supported("unpaid for three months straight", "unpaid for more than two (2) consecutive months")
+    assert numbers_supported("24 days of leave and two days at home", "twenty-four days of paid leave, two days of remote work")
+    assert numbers_supported("No one may sublet it.", "The Tenant shall not sublet.")  # "one" is mostly not a number
 
 
 def test_template_summary_is_correct_without_any_llm():
@@ -214,7 +218,23 @@ def test_clause_explanations():
     painting = next(c for c in result.clauses if c.title == "PAINTING ON EXIT")
     assert explain(FakeLLM(['{"plain_english": "You pay Rs. 15,000 to repaint when you leave."}']), painting) == \
         "You pay Rs. 15,000 to repaint when you leave."
-    assert explain(FakeLLM(['{"plain_english": "You pay Rs. 25,000 to repaint."}']), painting) is None  # wrong figure
+    assert explain(FakeLLM(['{"plain_english": "You pay Rs. 25,000 to repaint."}']), painting) is None  # wrong figure, twice
+
+
+def test_a_bad_explanation_gets_one_retry_that_says_what_is_wrong():
+    """6.7: at temperature 0 llama3 writes the same computed number ("12 monthly instalments") every time; feedback fixes it."""
+    fees = ClauseResult("FEES", ClauseType.PAYMENT, "The annual fee is Rs. 2,40,000, payable in monthly instalments of Rs. 20,000.", 1, 1)
+    llm = FakeLLM(['{"plain_english": "Rs. 2,40,000 a year in 12 payments of Rs. 20,000."}',
+                   '{"plain_english": "Rs. 2,40,000 a year, paid in monthly instalments of Rs. 20,000."}'])
+    assert explain(llm, fees) == "Rs. 2,40,000 a year, paid in monthly instalments of Rs. 20,000."
+    assert len(llm.calls) == 2 and "These numbers are not in the clause: 12" in llm.calls[1]["messages"][-1]["content"]
+    renewal = ClauseResult("TERM", ClauseType.RENEWAL, "It renews automatically unless either party gives 60 days' notice.", 1, 1)
+    placeholder = FakeLLM(['{"plain_english": "Unless {Party A} gives 60 days\' notice, it renews."}',
+                           '{"plain_english": "Unless a party gives 60 days\' notice, it renews automatically."}'])
+    assert explain(placeholder, renewal).startswith("Unless a party") and "placeholder" in placeholder.calls[1]["messages"][-1]["content"]
+    assert explanation_problem("Party B pays Rs. 20,000.", fees).startswith('"Party B" is a placeholder')
+    held_out = FakeLLM(['{"plain_english": "It renews for 60 more days unless [Party] gives {Other Party} 60 days\' notice."}'])
+    assert explain(held_out, renewal) == "It renews for 60 more days unless a party gives the other party 60 days' notice."
 
 
 def test_tidy_bullets():
@@ -222,6 +242,7 @@ def test_tidy_bullets():
     cut = "The rent is Rs. 27,000. The deposit is Rs. 1,50,000. " + "and then it goes on " * 12  # cut off at the length limit
     assert tidy_bullets([cut[:299]], "x") == ["The rent is Rs. 27,000. The deposit is Rs. 1,50,000."]
     assert tidy_bullets(["word " * 60], "x") == []  # cut off with no full sentence: dropped
+    assert tidy_bullets(["You must give notice in time. (Risk: medium)"], "x") == ["You must give notice in time."]  # 6.7
     live = "The rent is Rs. 27,000 per month, payable by the 5th. " + "Late fees apply after the 10th day of each month. " * 4 + \
         "The security deposit is Rs."  # 6.5 live run: cut off right after "Rs."
     assert tidy_bullets([live[:299]], "x")[0].endswith("each month.")

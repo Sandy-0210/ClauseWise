@@ -11,6 +11,14 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Step 6.4: `app/analysis/risks.py` — 15 checks (lock-in, per-day late fee, late interest, fixed exit charge, non-compete, training bond, auto-renewal, liability cap, personal guarantee, one-sided indemnity, data outside India, long notice, price increase, floating rate, non-solicitation) with severity from the numbers, plain-English explanation and recommendation; risk score 1 − Π(1 − weight) and level; optional AI-suggested risks (`ANALYSIS_AI_RISKS`, off) filtered by severity and numbers.
 - Step 6.5: `app/analysis/summary.py` (LLM summary and up to 8 clause explanations from the extracted facts, every number checked, length-limited JSON; a template summary otherwise), `app/analysis/store.py` (saves clauses, facts, payments, risks — keeping review status — fills empty contract fields, summary and score; automatic reminders for expiry, renewal-notice deadline and the next monthly payment, replacing only pending automatic ones). Worker stage `analyzing` (a failed analysis still completes the document). Settings `ANALYSIS_LLM`. Tests never call a real model.
 - Step 6.6: 10 endpoints — clauses (list, get, correct, explain again), `POST /contracts/compare`, `GET /contracts/search/semantic`, reports (`POST/GET /reports`, `GET/DELETE /reports/{id}`, JSON snapshots in the frontend's layout). `clauses.plain_english_source` (migration `b8ca5249048d`).
+- Step 6.7: `docs/explanation-review.md`, a hand review of every AI clause explanation and summary (samples and held-out demo contracts).
+#### Changed (6.7)
+- Clause explanations are written in the third person with the clause's own party names and keep who does what, conditions and limits. A text that fails a check gets one retry that names the problem. "[Party]" placeholders become "a party" / "the other party".
+- The number check also reads numbers written as words ("two", "twenty-four").
+- Payment descriptions are a clean phrase plus the clause title when needed ("you shall repay (training bond)", "monthly instalments (fees)"), which also changes reminder titles.
+- The one-sided indemnity risk names who indemnifies whom.
+#### Fixed (6.7)
+- The seed gave unfinished demo documents a running job that the worker then failed (no PDF). They now get no job, and their status comes from the document.
 
 ### Phase 5 — RAG (completed 2026-11-14)
 #### Added

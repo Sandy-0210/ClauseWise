@@ -30,15 +30,28 @@ EXPLAIN_LIMIT = 8
 SUMMARY_PROMPT = ("You explain a contract to the person who signs it, in simple English. Use ONLY the facts and clauses given. "
                   "Write an executive summary of 2–3 sentences (who, what, how long, the money), then 3–6 bullet points of at "
                   "most 25 words each with what matters most, including the risks. Quote amounts, dates and periods exactly as "
-                  "given. No legal advice.")
+                  "given, and describe each amount as the contract does: what it is for, who pays whom and when. Keep exactly who must "
+                  "do what. No legal advice.")
+# 6.7 hand review: a training-bond repayment was called a "joining fee", and "major repairs are paid by the Landlord" became
+# "the tenant's responsibility" — numbers right, meaning wrong, so the prompt now insists on who pays and who does what.
 # Length limits are enforced while generating: in 6.5 llama3 wrote one endless bullet, hit the token limit mid-string and
 # the JSON was cut off ("Unterminated string").
 SUMMARY_SCHEMA = {"type": "object", "properties": {
     "executive_summary": {"type": "string", "maxLength": 600},
     "detailed_summary": {"type": "array", "items": {"type": "string", "maxLength": 300}, "minItems": 1, "maxItems": 6}},
     "required": ["executive_summary", "detailed_summary"]}
-EXPLAIN_PROMPT = ("Explain this contract clause to the person who signs it in ONE or TWO short, simple sentences: what it means for "
-                  "them in practice. Use only the clause text and quote numbers exactly. No legal advice.")
+# Rules from the 6.7 hand review of 35 explanations: llama3 swapped who notifies whom ("you must tell the landlord before
+# they inspect"), dropped "either party" and "renews automatically", called a money cap a "timeframe", and added a computed
+# number ("12 monthly payments") that the number check then rejected. Writing to "you" made it guess which party the reader
+# is ("if you're the tenant…"), and role examples in the prompt leaked ("As the tenant, you will work 9:30 to 6:30"), so it
+# now writes in the third person with the clause's own names. Asked for names, it then invented "{Party A}" and
+# "(e.g. Company X)" when a clause names none — hence "a party" / "the other party".
+EXPLAIN_PROMPT = ("Explain this contract clause in ONE or TWO short, simple sentences: what it means in practice. Use only the "
+                  "clause text and add nothing that isn't in it. Write in the third person and call the parties by the names the "
+                  "clause uses; if it names none, say \"a party\" or \"the other party\" — never invent names, placeholders or "
+                  "examples. Keep exactly who must do what, who pays whom and who notifies whom. Keep every condition that "
+                  "changes the outcome, such as automatic renewal, exceptions, deadlines and limits. A limit on liability is a "
+                  "maximum amount of money. Quote numbers exactly and do not calculate new ones. No legal advice.")
 EXPLAIN_SCHEMA = {"type": "object", "properties": {"plain_english": {"type": "string", "maxLength": 500}}, "required": ["plain_english"]}
 
 KIND = {"rental": "Rental agreement", "employment": "Employment offer", "service": "Service agreement",
@@ -64,12 +77,26 @@ def day(d) -> str:
     return f"{d.day} {d.strftime('%B %Y')}"
 
 
+# Numbers written as words count too (found in 6.7: llama3 turned "two (2) consecutive months" into "three months straight",
+# which a digits-only check can't see). "one" is left out: it is mostly not a number ("no one", "one of").
+NUMBER_WORDS = {w: str(i) for i, w in enumerate(
+    "zero . two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+    "nineteen twenty".split()) if w != "."}
+NUMBER_WORDS |= {"thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90"}
+TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+UNITS = "one|two|three|four|five|six|seven|eight|nine"
+COMPOUND = re.compile(rf"\b({TENS})[- ]({UNITS})\b", re.IGNORECASE)  # "twenty-four" is 24, not 20 and 4
+WORD_NUMBER = re.compile(r"\b(" + "|".join(NUMBER_WORDS) + r")\b", re.IGNORECASE)
+
+
 def digits(text: str) -> set[str]:
-    return {n.replace(",", "") for n in NUMBER_IN.findall(text)}
+    unit = {w: i + 1 for i, w in enumerate(UNITS.split("|"))}
+    text = COMPOUND.sub(lambda m: str(int(NUMBER_WORDS[m[1].lower()]) + unit[m[2].lower()]), text)
+    return {n.replace(",", "") for n in NUMBER_IN.findall(text)} | {NUMBER_WORDS[w.lower()] for w in WORD_NUMBER.findall(text)}
 
 
 def numbers_supported(text: str, *sources: str) -> bool:
-    """Every number written must be in a source (commas ignored: 1,50,000 = 150000)."""
+    """Every number written — in digits or words — must be in a source (commas ignored: 1,50,000 = 150000)."""
     allowed = set().union(*(digits(s) for s in sources))
     return digits(text) <= allowed
 
@@ -142,6 +169,8 @@ def tidy_bullets(raw: list[str], summary: str) -> list[str]:
     out: list[str] = []
     for item in raw:
         text = re.sub(r"^\s*[•*\-–]+\s*", "", str(item)).strip()
+        # a label copied from the FACTS lines, e.g. "… the notice date. (Risk: medium)" (found in 6.7)
+        text = re.sub(r"\s*\((?:Risk|Payment|Service Level)[^()]*:[^()]*\)\s*$", "", text).strip()
         if not text or re.fullmatch(r"[\w ]{1,40}:", text) or re.fullmatch(r"\w+_\w+.*", text):
             continue
         if re.sub(r"\W", "", text.lower()) == re.sub(r"\W", "", summary.lower()):
@@ -177,24 +206,59 @@ def llm_summary(llm, result: AnalysisResult, contract_type: ContractType | None,
 
 
 def explain(llm, clause: ClauseResult, *, raise_llm_errors: bool = False) -> str | None:
-    """`raise_llm_errors`: on request ("explain again") the user must hear that the model is down; in the worker it isn't fatal."""
+    """`raise_llm_errors`: on request ("explain again") the user must hear that the model is down; in the worker it isn't fatal.
+
+    A text with a number that isn't in the clause gets ONE retry that names the numbers (found in 6.7: llama3 likes to work
+    things out — "12 monthly instalments", "Rs. 1,00,000 a month" from a yearly CTC — and at temperature 0 it writes the same
+    text every time, so without feedback "explain again" could never succeed). If the retry also fails, nothing is stored."""
     from app.rag.llm import LLMError
 
-    try:
-        reply = json.loads(llm.generate(EXPLAIN_PROMPT, [{"role": "user", "content": f"{clause.title}\n{clause.text[:2000]}"}],
-                                        json_schema=EXPLAIN_SCHEMA))
-        text = re.sub(r"\s+", " ", reply["plain_english"]).strip()
-    except LLMError:
-        if raise_llm_errors:
-            raise
-        logger.warning("Could not explain clause %r: the LLM is unavailable", clause.title)
-        return None
-    except Exception as exc:
-        logger.warning("Could not explain clause %r: %s", clause.title, exc)
-        return None
-    if not text or not numbers_supported(text, clause.title, clause.text):
-        return None
-    return text
+    messages = [{"role": "user", "content": f"{clause.title}\n{clause.text[:2000]}"}]
+    for attempt in range(2):
+        try:
+            reply = json.loads(llm.generate(EXPLAIN_PROMPT, messages, json_schema=EXPLAIN_SCHEMA))
+            text = generic_parties(re.sub(r"\s+", " ", reply["plain_english"]).strip())
+        except LLMError:
+            if raise_llm_errors:
+                raise
+            logger.warning("Could not explain clause %r: the LLM is unavailable", clause.title)
+            return None
+        except Exception as exc:
+            logger.warning("Could not explain clause %r: %s", clause.title, exc)
+            return None
+        if not text:
+            return None
+        problem = explanation_problem(text, clause)
+        if problem is None:
+            return text
+        if attempt == 0:
+            messages += [{"role": "assistant", "content": json.dumps({"plain_english": text})},
+                         {"role": "user", "content": f"{problem} Write the explanation again."}]
+    logger.info("Dropped the explanation of %r: %s", clause.title, problem)
+    return None
+
+
+def generic_parties(text: str) -> str:
+    """"[Party]" / "{Other Party}" → "a party" / "the other party". Found on the held-out demo contracts in 6.7: for a clause that
+    names no one ("either party gives 90 days' notice"), llama3 wrote bracketed placeholders even after being told not to — the
+    meaning was right, so the words are fixed rather than the explanation dropped."""
+    text = re.sub(r"[\[{]\s*(?:the\s+)?other\s+party\s*[\]}]", "the other party", text, flags=re.IGNORECASE)
+    return re.sub(r"[\[{]\s*(?:a\s+|the\s+)?party\s*[\]}]", "a party", text, flags=re.IGNORECASE)
+
+
+PLACEHOLDER = re.compile(r"[{}\[\]]|\be\.g\.|\bParty [A-Z]\b|\bCompany [A-Z]\b")
+
+
+def explanation_problem(text: str, clause: ClauseResult) -> str | None:
+    """What is wrong with an explanation that a rule can see, said so the model can fix it — or None."""
+    extra = digits(text) - digits(clause.title) - digits(clause.text)
+    if extra:
+        return f"These numbers are not in the clause: {', '.join(sorted(extra))}. Use only numbers that appear in the clause."
+    found = PLACEHOLDER.search(text)
+    if found and not PLACEHOLDER.search(clause.text):
+        return (f"\"{found[0]}\" is a placeholder or example. Use the names the clause uses, or \"a party\" / \"the other "
+                "party\".")
+    return None
 
 
 def clauses_to_explain(result: AnalysisResult, limit: int = EXPLAIN_LIMIT) -> list[ClauseResult]:

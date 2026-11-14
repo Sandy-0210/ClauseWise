@@ -188,8 +188,13 @@ def personal_guarantee(clause: ClauseResult, _: ContractFacts) -> RiskResult | N
 def one_sided_indemnity(clause: ClauseResult, _: ContractFacts) -> RiskResult | None:
     if clause.clause_type != ClauseType.INDEMNITY or re.search(r"each party|mutual|both parties|either party", clause.text, re.I):
         return None
+    # Name the sides when the clause does (found in 6.7: given "only one side has to cover the other's losses", llama3 wrote
+    # "only the provider has to cover the client's losses" in two summaries — the clause says the Client indemnifies the Provider).
+    who = re.search(r"\b(?:the\s+)?([A-Z][\w-]+)\s+shall\s+indemnify(?:\s+and\s+hold\s+harmless)?\s+(?:the\s+)?([A-Z][\w-]+)", clause.text)
+    explanation = (f"Only the {who[1]} has to cover the {who[2]}'s losses and legal costs, not the other way round." if who
+                   else "Only one side has to cover the other's losses and legal costs.")
     return _risk("one_sided_indemnity", clause, "One-sided indemnity", RiskCategory.LEGAL, RiskLevel.MEDIUM,
-                 "Only one side has to cover the other's losses and legal costs.", "Ask for the indemnity to apply to both sides.")
+                 explanation, "Ask for the indemnity to apply to both sides.")
 
 
 def data_outside_india(clause: ClauseResult, _: ContractFacts) -> RiskResult | None:

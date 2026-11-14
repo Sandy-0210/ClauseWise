@@ -3,6 +3,10 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 6 — Advanced AI (in progress)
+#### Added
+- Step 6.1: `app/analysis/types.py` (the analysis result: clauses, facts, payments, risks, contract fields, summaries, with rule/LLM origin), a stub `app/analysis/pipeline.py`, the hand annotation `eval/analysis_truth.json` and `scripts/analysis_eval.py` → `docs/analysis-evaluation.md`.
+
 ### Phase 5 — RAG (completed 2026-11-14)
 #### Added
 - Step 5.1: sentence-transformers 6.3.0, torch 2.15.0, chromadb 1.5.9. `app/rag/embeddings.py`: model loaded once per process, offline-first, normalised vectors, bge query instruction, real token counts with a warning for passages over the model's limit. Settings `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`.

@@ -38,6 +38,8 @@ Next: Phase 6 (advanced AI). See [TASKS.md](TASKS.md).
 | [Roadmap](docs/roadmap.md) | Phases 0–10 |
 | [Testing](docs/testing-report.md) | Strategy and execution log |
 | [Processing quality](docs/processing-quality.md) | Extraction/OCR accuracy, chunking and timings on the sample contracts |
+| [RAG evaluation](docs/rag-evaluation.md) | Retrieval and answer quality of the AI assistant |
+| [Analysis evaluation](docs/analysis-evaluation.md) | Clauses, facts, payments and risks found in the sample contracts |
 | [Deployment](docs/deployment.md) | Production plan |
 
 ## Getting Started

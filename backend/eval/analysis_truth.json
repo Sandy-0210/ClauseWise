@@ -1,0 +1,154 @@
+{
+  "about": "Ground truth for the contract analysis (step 6.1), annotated by hand from samples/ground-truth/*.txt. Point of view: the person who uploads the contract — the tenant, the employee, the client, either party of the mutual NDA. clauses: every numbered clause (title without its number), the clause types that are acceptable, and the page. facts: values as normalized strings (dates ISO, money and days as whole numbers, places as names). contract: the contract's own fields; a field left out is not scored. payments: amount + frequency must match; optional_payments are fine to find but not required. risks: required = a careful reader would flag it (with the lowest acceptable severity); optional = fair to flag, not required; not_risks = clauses that must NOT be flagged (ordinary, fair terms).",
+  "samples": [
+    {
+      "name": "rental-agreement",
+      "contract_type": "rental",
+      "clauses": [
+        {"title": "TERM", "types": ["other", "renewal"], "page": 1},
+        {"title": "RENT", "types": ["payment"], "page": 1},
+        {"title": "SECURITY DEPOSIT", "types": ["security_deposit"], "page": 1},
+        {"title": "MAINTENANCE AND UTILITIES", "types": ["maintenance", "payment"], "page": 1},
+        {"title": "RENT INCREASE", "types": ["payment", "renewal"], "page": 1},
+        {"title": "USE OF PREMISES", "types": ["other"], "page": 1},
+        {"title": "LOCK-IN PERIOD", "types": ["termination"], "page": 1},
+        {"title": "INSPECTION", "types": ["other"], "page": 2},
+        {"title": "TERMINATION AND NOTICE", "types": ["termination"], "page": 2},
+        {"title": "RENEWAL", "types": ["renewal"], "page": 2},
+        {"title": "PAINTING ON EXIT", "types": ["maintenance", "payment"], "page": 2},
+        {"title": "GOVERNING LAW AND DISPUTES", "types": ["governing_law", "dispute_resolution"], "page": 2}
+      ],
+      "facts": [
+        {"type": "party", "value": "Ramesh Iyer"},
+        {"type": "party", "value": "Priya Sharma"},
+        {"type": "effective_date", "value": "2026-03-01"},
+        {"type": "expiry_date", "value": "2027-01-31"},
+        {"type": "notice_period", "value": "60"},
+        {"type": "security_deposit", "value": "150000"},
+        {"type": "governing_law", "value": "India"},
+        {"type": "jurisdiction", "value": "Bengaluru"}
+      ],
+      "contract": {"effective_date": "2026-03-01", "expiry_date": "2027-01-31", "auto_renewal": false, "notice_period_days": 60, "governing_law": "India"},
+      "payments": [
+        {"description": "monthly rent", "amount": 27000, "frequency": "monthly"},
+        {"description": "society maintenance charge", "amount": 3000, "frequency": "monthly"},
+        {"description": "painting charge on exit", "amount": 15000, "frequency": "one_time"}
+      ],
+      "optional_payments": [
+        {"description": "late fee per day", "amount": 500, "frequency": "other"},
+        {"description": "minor repairs up to", "amount": 2000, "frequency": "other"}
+      ],
+      "risks": {
+        "required": [
+          {"clause": "LOCK-IN PERIOD", "min_severity": "medium", "why": "Can't leave for 6 months; leaving early costs the remaining months' rent from the deposit"},
+          {"clause": "RENT", "min_severity": "medium", "why": "Late fee of Rs. 500 for EACH day of delay — adds up fast"},
+          {"clause": "PAINTING ON EXIT", "min_severity": "medium", "why": "Fixed Rs. 15,000 charge regardless of the walls' condition"}
+        ],
+        "optional": ["RENT INCREASE", "SECURITY DEPOSIT", "TERMINATION AND NOTICE", "MAINTENANCE AND UTILITIES", "RENEWAL"],
+        "not_risks": ["INSPECTION", "GOVERNING LAW AND DISPUTES", "USE OF PREMISES", "TERM"]
+      }
+    },
+    {
+      "name": "nda",
+      "contract_type": "nda",
+      "clauses": [
+        {"title": "CONFIDENTIAL INFORMATION", "types": ["confidentiality"], "page": 1},
+        {"title": "OBLIGATIONS", "types": ["confidentiality"], "page": 1},
+        {"title": "EXCLUSIONS", "types": ["confidentiality"], "page": 1},
+        {"title": "TERM", "types": ["other", "termination", "confidentiality"], "page": 1},
+        {"title": "RETURN OF INFORMATION", "types": ["confidentiality"], "page": 1},
+        {"title": "REMEDIES", "types": ["liability", "dispute_resolution"], "page": 1},
+        {"title": "GOVERNING LAW", "types": ["governing_law"], "page": 1}
+      ],
+      "facts": [
+        {"type": "party", "value": "Pixel Works LLP"},
+        {"type": "party", "value": "Northwind Analytics Private Limited"},
+        {"type": "effective_date", "value": "2026-08-10"},
+        {"type": "governing_law", "value": "India"},
+        {"type": "jurisdiction", "value": "Mumbai"}
+      ],
+      "contract": {"effective_date": "2026-08-10", "expiry_date": "2028-08-10", "governing_law": "India"},
+      "payments": [],
+      "optional_payments": [],
+      "risks": {
+        "required": [],
+        "optional": ["REMEDIES", "TERM", "OBLIGATIONS"],
+        "not_risks": ["CONFIDENTIAL INFORMATION", "EXCLUSIONS", "RETURN OF INFORMATION", "GOVERNING LAW"]
+      }
+    },
+    {
+      "name": "employment-offer",
+      "contract_type": "employment",
+      "clauses": [
+        {"title": "START DATE AND PLACE OF WORK", "types": ["other"], "page": 1},
+        {"title": "COMPENSATION", "types": ["payment"], "page": 1},
+        {"title": "PROBATION", "types": ["termination", "other"], "page": 1},
+        {"title": "NOTICE PERIOD", "types": ["termination"], "page": 1},
+        {"title": "WORKING HOURS AND LEAVE", "types": ["other"], "page": 1},
+        {"title": "CONFIDENTIALITY AND INTELLECTUAL PROPERTY", "types": ["confidentiality", "intellectual_property"], "page": 1},
+        {"title": "NON-COMPETE", "types": ["non_compete"], "page": 1},
+        {"title": "TRAINING BOND", "types": ["payment", "termination", "other"], "page": 1},
+        {"title": "GOVERNING LAW", "types": ["governing_law"], "page": 1}
+      ],
+      "facts": [
+        {"type": "party", "value": "Northwind Analytics Private Limited"},
+        {"type": "party", "value": "Arjun Menon"},
+        {"type": "effective_date", "value": "2026-10-01"},
+        {"type": "notice_period", "value": "90"},
+        {"type": "governing_law", "value": "India"},
+        {"type": "jurisdiction", "value": "Pune"}
+      ],
+      "contract": {"effective_date": "2026-10-01", "notice_period_days": 90, "contract_value": 1200000, "governing_law": "India"},
+      "payments": [],
+      "optional_payments": [
+        {"description": "annual cost to company", "amount": 1200000, "frequency": "yearly"},
+        {"description": "training bond repayment", "amount": 200000, "frequency": "one_time"}
+      ],
+      "risks": {
+        "required": [
+          {"clause": "NON-COMPETE", "min_severity": "high", "why": "24 months, all of India, any role — very broad (and often not enforceable in India: check with a lawyer)"},
+          {"clause": "TRAINING BOND", "min_severity": "medium", "why": "Leaving within 18 months costs Rs. 2,00,000"}
+        ],
+        "optional": ["NOTICE PERIOD", "CONFIDENTIALITY AND INTELLECTUAL PROPERTY", "PROBATION"],
+        "not_risks": ["START DATE AND PLACE OF WORK", "WORKING HOURS AND LEAVE", "GOVERNING LAW", "COMPENSATION"]
+      }
+    },
+    {
+      "name": "service-agreement-mixed",
+      "contract_type": "service",
+      "clauses": [
+        {"title": "SERVICES", "types": ["other", "warranty"], "page": 1},
+        {"title": "TERM AND RENEWAL", "types": ["renewal"], "page": 1},
+        {"title": "FEES", "types": ["payment"], "page": 1},
+        {"title": "SERVICE LEVELS", "types": ["warranty", "other"], "page": 1},
+        {"title": "LIABILITY", "types": ["liability"], "page": 1},
+        {"title": "GOVERNING LAW", "types": ["governing_law"], "page": 1},
+        {"title": "ANNEXURE A - PAYMENT SCHEDULE", "types": ["payment"], "page": 2}
+      ],
+      "facts": [
+        {"type": "party", "value": "Lakeview Bakery"},
+        {"type": "party", "value": "Pixel Works LLP"},
+        {"type": "effective_date", "value": "2026-11-01"},
+        {"type": "expiry_date", "value": "2027-10-31"},
+        {"type": "notice_period", "value": "60"},
+        {"type": "governing_law", "value": "India"},
+        {"type": "jurisdiction", "value": "Bengaluru"}
+      ],
+      "contract": {"effective_date": "2026-11-01", "expiry_date": "2027-10-31", "auto_renewal": true, "notice_period_days": 60, "contract_value": 240000, "governing_law": "India"},
+      "payments": [
+        {"description": "monthly instalment", "amount": 20000, "frequency": "monthly"}
+      ],
+      "optional_payments": [
+        {"description": "annual fee", "amount": 240000, "frequency": "yearly"}
+      ],
+      "risks": {
+        "required": [
+          {"clause": "TERM AND RENEWAL", "min_severity": "medium", "why": "Renews automatically for a year unless notice is given 60 days before the end"},
+          {"clause": "LIABILITY", "min_severity": "medium", "why": "The provider's liability is capped at only 3 months of fees"}
+        ],
+        "optional": ["ANNEXURE A - PAYMENT SCHEDULE", "FEES", "SERVICE LEVELS"],
+        "not_risks": ["SERVICES", "GOVERNING LAW"]
+      }
+    }
+  ]
+}

@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (6.1): analysis ground truth for the 4 samples — 35 clauses, 26 facts, 18 contract fields, 4 payments, 7 required risks and 14 fair clauses that must not be flagged (`backend/eval/analysis_truth.json`). Baseline: 0% everywhere (the analysis is still a stub); `docs/analysis-evaluation.md` tracks progress.
 - 2026-11-14: **Phase 5 approved** — retrieval (MiniLM + ChromaDB server, user-filtered, two gates), answers with citations from a local llama3, chat API with streaming/Stop/follow-ups/feedback; evaluation 59/60 fully correct; 56 endpoints, 438 pytest tests, Newman 0 failures with the whole stack. Merged into `main`, tagged `v0.5-rag`. Next: Phase 6 (advanced AI), after your go-ahead.
 - 2026-11-14 (5.6): answer evaluation — llama3 59/60 fully correct (all 25 expected facts exact, 13/13 refusals, 0 unsupported numbers), llama3.2 54/60. The one llama3 miss cites the rent-increase passage for "renew automatically?" (answer right, page wrong). Gemini was not evaluated (no key).
 - 2026-11-14 (5.5): a local run now needs MySQL + ChromaDB server + API + worker (+ Ollama). The first question after start-up takes ~4–20 s (models load); later ones 1–4 s, streamed first token ~1 s.
@@ -113,10 +114,10 @@ A task is marked **Completed** only after verification.
 | 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Completed |
 | 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Completed |
 
-## Phase 6 — Advanced AI (plan, awaiting approval)
+## Phase 6 — Advanced AI (plan approved 2026-11-14)
 | # | Task | Status |
 |---|---|---|
-| 6.1 | Ground truth + evaluation first: annotate the 4 sample contracts (clauses and types, dates, amounts, notice periods, payments, expected risks); `scripts/analysis_eval.py` with precision / recall | Not Started |
+| 6.1 | Ground truth + evaluation first: annotate the 4 sample contracts (clauses and types, dates, amounts, notice periods, payments, expected risks); `scripts/analysis_eval.py` with precision / recall | Completed |
 | 6.2 | Clauses: split at numbered headings (unheaded text in blocks), classify from the heading by rules, LLM only for what the rules can't place → `clauses` | Not Started |
 | 6.3 | Facts by rules: parties, effective / expiry dates, notice periods, amounts in Indian format (Rs. 1,50,000), deposit, governing law, jurisdiction, payment schedule → `extracted_entities`, `payment_obligations`, contract fields | Not Started |
 | 6.4 | Risks: a checklist of known red flags per contract type (lock-in, fixed exit charges, long non-compete, auto-renewal with notice, low liability cap, per-day late fees, training bond…), severity, recommendation; extra AI-suggested risks marked as such; risk score / level | Not Started |
@@ -130,7 +131,7 @@ A task is marked **Completed** only after verification.
 |---|---|
 | 4 — Document Processing | Completed |
 | 5 — RAG | Completed |
-| 6 — Advanced AI | Not Started |
+| 6 — Advanced AI | In Progress |
 | 7 — Integration | Not Started |
 | 8 — Testing | Not Started |
 | 9 — Deployment | Not Started |

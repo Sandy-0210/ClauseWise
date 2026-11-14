@@ -11,7 +11,8 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 ✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data.
 ✅ **Phase 2 — MySQL database** completed and approved (2026-11-13): 22 tables, Alembic migrations, demo seed, 46 tests.
 ✅ **Phase 3 — FastAPI backend** completed and approved (2026-11-13): 47 endpoints (auth with JWT, contracts, reminders, risks, dashboard, account, PDF uploads), 223 pytest tests, Postman collection.
-Next: Phase 4 (document processing). See [TASKS.md](TASKS.md).
+🟡 **Phase 4 — Document processing** done, awaiting approval (2026-11-14): a separate worker process extracts text per page (pypdf, Tesseract OCR with deskew for scans), cleans it, splits it into ~900-character chunks with page numbers; 48 endpoints, 329 pytest tests, quality report in [docs/processing-quality.md](docs/processing-quality.md).
+Next: Phase 5 (RAG), after your approval. See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -66,7 +67,7 @@ the Register page. Everyone sees the same sample workspace. The frontend switche
 None of these are included in the production build.
 
 ### Backend (FastAPI + MySQL)
-Requires Python 3.11 and MySQL 8 running locally.
+Requires Python 3.11 and MySQL 8 running locally, and Tesseract for scanned PDFs (`brew install tesseract`).
 
 ```bash
 cd backend

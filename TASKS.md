@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14: **Phase 4 ready for approval** — worker process (extract with OCR + deskew → clean → chunk), 48 endpoints, 329 pytest tests, Newman 0 failures with the worker running, quality report. After approval: merge into `main`, tag `v0.4-processing`.
 - 2026-11-14 (4.7): quality report in `docs/processing-quality.md` (`python -m scripts.quality_report --write`). Fixed: 100 DPI scans (31% → 2.4% word errors) and 3° tilt ("Rs. 1,50,000" read as "Rs. 4,50,000" → exact). Still hard: very dusty scans and phone photos (confidence ~64–67, some facts wrong) — they are flagged by `ocr_confidence`; **Phase 7: show a "hard to read, check the original" warning on pages below 85**.
 - 2026-11-14 (4.3) known cleaning limits: a header printed on only one page can't be recognised as a header (mixed sample: the scanned annexure has none); a line without a full stop followed by a new sentence is joined ("To: …address" + next paragraph). When unsure, the cleaner splits a paragraph rather than gluing two together.
 - 2026-11-14 (4.2 → solved in 4.5): a page that hangs inside pypdf can't be interrupted from Python, so the worker runs extraction in a child process that is killed at the deadline.
@@ -82,7 +83,7 @@ A task is marked **Completed** only after verification.
 | 3.7 | Postman collection + Newman run | Completed |
 | 3.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
-## Phase 4 — Document Processing (plan approved 2026-11-14)
+## Phase 4 — Document Processing (done 2026-11-14, awaiting your approval)
 | # | Task | Status |
 |---|---|---|
 | 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Completed |
@@ -92,12 +93,12 @@ A task is marked **Completed** only after verification.
 | 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Completed |
 | 4.6 | API + live run: real page text, chunks view, reprocess, Postman upload → poll → completed | Completed |
 | 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Completed |
-| 4.8 | Docs, TASKS, checkpoint, your approval | Not Started |
+| 4.8 | Docs, TASKS, checkpoint, your approval | Testing |
 
 ## Phases 4–10
 | Phase | Status |
 |---|---|
-| 4 — Document Processing | In Progress |
+| 4 — Document Processing | Testing (awaiting approval) |
 | 5 — RAG | Not Started |
 | 6 — Advanced AI | Not Started |
 | 7 — Integration | Not Started |

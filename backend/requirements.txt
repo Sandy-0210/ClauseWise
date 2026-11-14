@@ -6,6 +6,7 @@
 fastapi==0.162.5           # the web framework: routes, validation, automatic docs
 uvicorn==0.54.0            # the server that runs the FastAPI app
 python-multipart==0.0.33   # lets FastAPI read file uploads (multipart/form-data)
+httpx2==2.16.0             # HTTP client: calls Ollama / Gemini (Phase 5) and FastAPI's TestClient (successor of httpx)
 
 # Documents
 pypdf==7.1.0               # opens PDFs: page count, password check, text extraction per page
@@ -35,6 +36,5 @@ PyJWT==2.15.1              # signs and checks JSON Web Tokens (login sessions)
 
 # Testing and code quality
 pytest==9.2.0
-httpx2==2.16.0             # used by FastAPI's TestClient to call the API in tests (successor of httpx, as Starlette 1.x recommends)
 fpdf2==2.9.0               # writes the sample contract PDFs (scripts/make_samples.py) and test PDFs
 ruff==0.17.5               # linter: unused imports, undefined names, common bugs

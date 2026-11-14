@@ -10,6 +10,7 @@ Why a settings class instead of os.getenv() everywhere?
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -83,6 +84,17 @@ class Settings(BaseSettings):
     relevance_threshold: float | None = Field(default=None, ge=0, le=1)  # None = the per-model value from step 5.3's evaluation
     min_coverage: float = Field(default=0.25, ge=0, le=1)  # share of the question's key words the passages must contain (5.3)
     chroma_dir: str = "storage/chroma"  # the vector index (rebuildable from MySQL); relative paths are inside backend/
+
+    # LLM (decision D1): local Ollama by default; Gemini optional with your own key.
+    llm_provider: Literal["ollama", "gemini", "fake"] = "ollama"
+    llm_model: str = "llama3.2"  # an Ollama model you have pulled (`ollama list`); step 5.6 compares llama3.2 and llama3
+    ollama_base_url: str = "http://localhost:11434"
+    gemini_model: str = "gemini-2.5-flash"  # check Google's current model names: they change often
+    gemini_api_key: SecretStr | None = None  # only in .env, never committed
+    llm_temperature: float = Field(default=0.1, ge=0, le=1)  # low: stick to the sources, little creativity
+    llm_max_tokens: int = Field(default=600, ge=50, le=4000)  # the longest answer
+    llm_context_tokens: int = Field(default=4096, ge=1024)  # Ollama's window: rules + 5 sources + history + question
+    llm_timeout_seconds: float = Field(default=90, ge=5)
 
     # ---------- worker process (step 4.5) ----------
     worker_poll_seconds: float = Field(default=2.0, gt=0)  # how often an idle worker looks for new jobs

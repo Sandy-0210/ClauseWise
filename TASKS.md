@@ -39,7 +39,8 @@ A task is marked **Completed** only after verification.
 
 ## Notes
 - 2026-11-14 (4.3) known cleaning limits: a header printed on only one page can't be recognised as a header (mixed sample: the scanned annexure has none); a line without a full stop followed by a new sentence is joined ("To: …address" + next paragraph). When unsure, the cleaner splits a paragraph rather than gluing two together.
-- 2026-11-14 (4.2): the whole-document deadline is checked between pages; a single page that hangs inside pypdf can't be interrupted from Python. The worker's heartbeat + stale-job recovery (4.5) covers that case.
+- 2026-11-14 (4.2 → solved in 4.5): a page that hangs inside pypdf can't be interrupted from Python, so the worker runs extraction in a child process that is killed at the deadline.
+- 2026-11-14 (4.5): the seeded "Vendor Agreement — PrintHaus" job ("running", no PDF) is now recovered by the worker and fails with "The original PDF is missing…"; the contract becomes a draft. That ends the endless polling noted in Phase 1. Run the worker next to the API: `backend/.venv/bin/python -m app.workers.processor` (from `backend/`).
 - 2026-11-14 (4.1): Tesseract 5.5.4 (eng). OCR on the scanned samples scores ~90% word similarity raw and **99–100% after a 3×3 median filter** (removes the dust specks), so 4.2 should despeckle before OCR.
 - 2026-11-13: **Phase 3 approved** — FastAPI backend: 47 endpoints, JWT auth with refresh rotation, PDF uploads, 223 pytest tests, Postman collection (244 Newman assertions). Next: Phase 4 (document processing), after your go-ahead.
 - Phase 9 follow-up: a scheduled clean-up of old `login_attempts` and expired/revoked `refresh_tokens` rows (they are only used for recent lockout and session checks).
@@ -87,7 +88,7 @@ A task is marked **Completed** only after verification.
 | 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Completed |
 | 4.3 | Text cleaning: hyphenation, whitespace, ligatures, repeated headers/footers, page numbers | Completed |
 | 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Completed |
-| 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Not Started |
+| 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Completed |
 | 4.6 | API + live run: real page text, chunks view, reprocess, Postman upload → poll → completed | Not Started |
 | 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Not Started |
 | 4.8 | Docs, TASKS, checkpoint, your approval | Not Started |

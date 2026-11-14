@@ -85,6 +85,14 @@ cp .env.example .env               # then put your real MySQL app password in .e
 backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
+**Run the document worker** in a second terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).
+
+```bash
+cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job
+```
+
+Add `--once` to process what's queued and exit.
+
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 
 **Postman / Newman** — with the API running, from the project root (registers and deletes its own test account):

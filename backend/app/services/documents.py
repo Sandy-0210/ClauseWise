@@ -201,6 +201,8 @@ def reprocess(db: Session, user: User, document_id: int) -> dict:
     if d.status != DocumentStatus.FAILED:
         raise AppError(409, "NOT_FAILED", "Only documents whose processing failed can be processed again.")
     d.status, d.error_message = DocumentStatus.UPLOADED, None
+    if d.contract.status == ContractStatus.DRAFT:  # a failed first upload left it as a draft
+        d.contract.status = ContractStatus.PROCESSING
     job = ProcessingJob(document_id=d.id, stage=JobStage.EXTRACTING, status=JobStatus.QUEUED, progress=0)
     db.add(job)
     db.commit()

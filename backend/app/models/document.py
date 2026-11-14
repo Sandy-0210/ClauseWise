@@ -99,7 +99,15 @@ class ProcessingJob(Base):
     status: Mapped[JobStatus] = mapped_column(db_enum(JobStatus), nullable=False, server_default=JobStatus.QUEUED.value)
     progress: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     error_message: Mapped[str | None] = mapped_column(Text)
+    # Created (queued) at first; set again when a worker picks the job up.
     started_at: Mapped[datetime] = mapped_column(UtcDateTime, server_default=CURRENT_TIMESTAMP, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # ---- worker bookkeeping (step 4.5) ----
+    attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")  # tries so far, incl. the current one
+    worker_id: Mapped[str | None] = mapped_column(String(64))  # "hostname:pid" of the worker running it
+    # The worker updates this every few seconds while it works. A running job whose heartbeat is
+    # old belongs to a worker that crashed or hung: it is retried (or failed after the last attempt).
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    run_after: Mapped[datetime | None] = mapped_column(UtcDateTime)  # a retry waits until then (back-off)
 
     document: Mapped[Document] = relationship(back_populates="jobs")

@@ -72,10 +72,19 @@ class Settings(BaseSettings):
     chunk_size: int = Field(default=900, ge=200, le=4000)  # characters per chunk (~150–200 words)
     chunk_overlap: int = Field(default=150, ge=0)  # characters repeated from the previous chunk
 
+    # ---------- worker process (step 4.5) ----------
+    worker_poll_seconds: float = Field(default=2.0, gt=0)  # how often an idle worker looks for new jobs
+    job_heartbeat_seconds: int = Field(default=10, ge=1)  # a busy worker says "still alive" this often
+    job_stale_seconds: int = Field(default=120, ge=10)  # no heartbeat for this long → the worker is gone
+    job_max_attempts: int = Field(default=3, ge=1)  # after this many tries a job fails for good
+    job_retry_backoff_seconds: int = Field(default=30, ge=0)  # a retry waits attempts × this
+
     @model_validator(mode="after")
-    def _overlap_smaller_than_chunk(self) -> "Settings":
+    def _check_combinations(self) -> "Settings":
         if self.chunk_overlap >= self.chunk_size // 2:
             raise ValueError("CHUNK_OVERLAP must be less than half of CHUNK_SIZE")
+        if self.job_heartbeat_seconds * 3 > self.job_stale_seconds:
+            raise ValueError("JOB_STALE_SECONDS must be at least 3 × JOB_HEARTBEAT_SECONDS")
         return self
 
     # Password for the demo account created by scripts/seed.py (development only).

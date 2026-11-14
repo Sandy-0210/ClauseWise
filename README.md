@@ -11,7 +11,8 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 ✅ **Phase 1 — Frontend** completed and approved (2026-11-13), running on mock data.
 ✅ **Phase 2 — MySQL database** completed and approved (2026-11-13): 22 tables, Alembic migrations, demo seed, 46 tests.
 ✅ **Phase 3 — FastAPI backend** completed and approved (2026-11-13): 47 endpoints (auth with JWT, contracts, reminders, risks, dashboard, account, PDF uploads), 223 pytest tests, Postman collection.
-Next: Phase 4 (document processing). See [TASKS.md](TASKS.md).
+✅ **Phase 4 — Document processing** completed and approved (2026-11-14): a separate worker process extracts text per page (pypdf, Tesseract OCR with deskew for scans), cleans it, splits it into ~900-character chunks with page numbers; 48 endpoints, 329 pytest tests, quality report in [docs/processing-quality.md](docs/processing-quality.md).
+Next: Phase 5 (RAG). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -35,6 +36,7 @@ Next: Phase 4 (document processing). See [TASKS.md](TASKS.md).
 | [RAG Workflow](docs/rag-workflow.md) | Chunking, embeddings, retrieval, grounded answers |
 | [Roadmap](docs/roadmap.md) | Phases 0–10 |
 | [Testing](docs/testing-report.md) | Strategy and execution log |
+| [Processing quality](docs/processing-quality.md) | Extraction/OCR accuracy, chunking and timings on the sample contracts |
 | [Deployment](docs/deployment.md) | Production plan |
 
 ## Getting Started
@@ -65,7 +67,7 @@ the Register page. Everyone sees the same sample workspace. The frontend switche
 None of these are included in the production build.
 
 ### Backend (FastAPI + MySQL)
-Requires Python 3.11 and MySQL 8 running locally.
+Requires Python 3.11 and MySQL 8 running locally, and Tesseract for scanned PDFs (`brew install tesseract`).
 
 ```bash
 cd backend
@@ -84,6 +86,14 @@ cp .env.example .env               # then put your real MySQL app password in .e
 ```bash
 backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
+
+**Run the document worker** in a second terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).
+
+```bash
+cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job
+```
+
+Add `--once` to process what's queued and exit.
 
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 

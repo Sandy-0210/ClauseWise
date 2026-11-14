@@ -80,9 +80,11 @@ flowchart TB
 - Remove repeated headers/footers (lines identical on most pages, e.g. "Page 3 of 12", "CONFIDENTIAL").
 
 ### 3.3 Chunking strategy
-- Start with **recursive character splitting** (LangChain `RecursiveCharacterTextSplitter`): tries to split on paragraph → sentence → word boundaries, so chunks stay readable.
-- Chunk size ≈ 900 chars, overlap ≈ 150.
-- Chunks are created per page; metadata stores `page_start` and `page_end`.
+- **Recursive splitting**, written by hand in `backend/app/processing/chunk.py` (step 4.4; no LangChain needed): cut at paragraph → sentence → `; `/`, ` → word boundaries, and only as a last resort inside a word. Abbreviations such as "Rs." and "No." are not sentence ends, and a heading is never left at the end of a chunk.
+- `CHUNK_SIZE=900` characters (a hard maximum), `CHUNK_OVERLAP=150`; the overlap starts at a paragraph, sentence or word start.
+- The cleaned pages are joined into one text, so a sentence that crosses a page break stays whole; every chunk stores `page_start` and `page_end` (e.g. pp. 1–2).
+- `vector_id` = `doc{document_id}-c{index}-{hash}`: the same id in MySQL and ChromaDB. `token_count` is an estimate (words + punctuation).
+- Sample results: 2-page contracts give 3–5 chunks of 580–890 characters.
 - *Enhancement (Phase 6):* clause-aware splitting on numbered headings (`12. TERMINATION`, `Section 4.2`) so one chunk ≈ one clause.
 
 ### 3.4 Chroma record

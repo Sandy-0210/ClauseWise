@@ -5,6 +5,7 @@
 | 0.1 | Phase 0 design | 2026-11-11 |
 | 0.2 | Phase 2 revision: 8 changes found by comparing the design with the finished frontend (see §7) | 2026-11-13 |
 | 0.3 | Details settled while writing the SQLAlchemy models (see §8) — 22 tables | 2026-11-13 |
+| 0.4 | Phase 4: worker bookkeeping in `processing_jobs`, `document_pages.ocr_confidence` (2 migrations, see §3.4–3.5) | 2026-11-14 |
 
 ---
 
@@ -107,6 +108,7 @@ erDiagram
         int page_number
         longtext text
         bool ocr_used
+        float ocr_confidence
         int char_count
     }
     DOCUMENT_CHUNKS {
@@ -128,6 +130,10 @@ erDiagram
         text error_message
         datetime started_at
         datetime finished_at
+        smallint attempts
+        varchar worker_id
+        datetime heartbeat_at
+        datetime run_after
     }
     CLAUSES {
         bigint id PK
@@ -332,11 +338,23 @@ Composite indexes: `(user_id, status)`, `(user_id, expiry_date)`, `(user_id, con
 | is_scanned | TRUE if OCR used on any page |
 
 ### 3.4 `document_pages`, `document_chunks`
-- `document_pages`: UNIQUE `(document_id, page_number)`.
+- `document_pages`: UNIQUE `(document_id, page_number)`. `text` is the **cleaned** text (step 4.3: no repeated header, page numbers or OCR junk). `ocr_confidence` (FLOAT, NULL for typed pages): Tesseract's average word confidence 0–100; below ~85 the page was hard to read (migration `836b7ddbadbc`).
 - `document_chunks`: UNIQUE `(document_id, chunk_index)`; `vector_id` UNIQUE — the same ID as in ChromaDB, links both stores.
 
 ### 3.5 `processing_jobs`
 Tracks pipeline progress. `stage` ENUM matches document status; `progress` 0–100. Allows the UI progress bar and retry.
+
+It is also the **queue** of the worker process (decision D4, migration `f31bee8b6aba`):
+
+| Column | Use |
+|---|---|
+| `attempts` | Tries so far, including the current one; a job fails for good after `JOB_MAX_ATTEMPTS` |
+| `worker_id` | `hostname:pid` of the worker running it; a worker saves results only while the job is still its own |
+| `heartbeat_at` | Updated every few seconds while working; a `running` job with an old heartbeat is recovered |
+| `run_after` | A retry waits until then (back-off) |
+| `started_at` | Set when the job is queued, then again when a worker claims it |
+
+Workers claim jobs with `SELECT … FOR UPDATE SKIP LOCKED` on `status = 'queued'` (the `status` index).
 
 ### 3.6 `clauses`
 `clause_type` ENUM('termination','payment','confidentiality','indemnity','liability','non_compete','non_solicitation','renewal','governing_law','dispute_resolution','intellectual_property','force_majeure','warranty','assignment','security_deposit','maintenance','other'). `importance` ENUM('low','medium','high'). INDEX `(contract_id, clause_type)`.

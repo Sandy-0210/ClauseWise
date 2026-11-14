@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import CURRENT_TIMESTAMP, Base, BigId, LongText, UtcDateTime, id_column
@@ -54,6 +54,9 @@ class DocumentPage(Base):
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     text: Mapped[str] = mapped_column(LongText, nullable=False)
     ocr_used: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
+    # Tesseract's average word confidence (0–100) for OCR'd pages. Low = hard to read: the app can
+    # warn "check this page against the original" (step 4.7: bad scans scored ~64, good ones ~95).
+    ocr_confidence: Mapped[float | None] = mapped_column(Float)
     char_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
     document: Mapped[Document] = relationship(back_populates="pages")
@@ -99,7 +102,15 @@ class ProcessingJob(Base):
     status: Mapped[JobStatus] = mapped_column(db_enum(JobStatus), nullable=False, server_default=JobStatus.QUEUED.value)
     progress: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     error_message: Mapped[str | None] = mapped_column(Text)
+    # Created (queued) at first; set again when a worker picks the job up.
     started_at: Mapped[datetime] = mapped_column(UtcDateTime, server_default=CURRENT_TIMESTAMP, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # ---- worker bookkeeping (step 4.5) ----
+    attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")  # tries so far, incl. the current one
+    worker_id: Mapped[str | None] = mapped_column(String(64))  # "hostname:pid" of the worker running it
+    # The worker updates this every few seconds while it works. A running job whose heartbeat is
+    # old belongs to a worker that crashed or hung: it is retried (or failed after the last attempt).
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    run_after: Mapped[datetime | None] = mapped_column(UtcDateTime)  # a retry waits until then (back-off)
 
     document: Mapped[Document] = relationship(back_populates="jobs")

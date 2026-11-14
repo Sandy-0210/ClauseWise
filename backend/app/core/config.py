@@ -11,7 +11,7 @@ Why a settings class instead of os.getenv() everywhere?
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -60,6 +60,34 @@ class Settings(BaseSettings):
     # GET /documents/{id}/file, after the ownership check. Relative paths are inside backend/.
     upload_dir: str = "storage/uploads"
     max_upload_mb: int = 20
+
+    # ---------- document processing (Phase 4) ----------
+    max_pdf_pages: int = Field(default=300, ge=1)  # checked at upload and again by the worker
+    ocr_lang: str = "eng"  # Tesseract language(s), e.g. "eng+hin" once tesseract-lang is installed (decision D5)
+    ocr_dpi: int = Field(default=300, ge=72, le=600)  # 300 DPI is Tesseract's sweet spot
+    ocr_min_chars: int = Field(default=50, ge=0)  # pages with fewer letters/digits than this are OCR'd
+    ocr_retry_confidence: float = Field(default=85, ge=0, le=100)  # below this average confidence, a page is read again
+    ocr_max_skew_degrees: float = Field(default=5, ge=0, le=15)  # tilted scans are straightened up to this (0 = off)
+    ocr_max_pixels: int = Field(default=40_000_000, ge=1_000_000)  # an A4 page at 300 DPI is ~8.7 million
+    ocr_page_timeout_seconds: int = Field(default=60, ge=1)  # Tesseract is stopped after this per page
+    extract_timeout_seconds: int = Field(default=600, ge=1)  # whole-document deadline, checked between pages
+    chunk_size: int = Field(default=900, ge=200, le=4000)  # characters per chunk (~150–200 words)
+    chunk_overlap: int = Field(default=150, ge=0)  # characters repeated from the previous chunk
+
+    # ---------- worker process (step 4.5) ----------
+    worker_poll_seconds: float = Field(default=2.0, gt=0)  # how often an idle worker looks for new jobs
+    job_heartbeat_seconds: int = Field(default=10, ge=1)  # a busy worker says "still alive" this often
+    job_stale_seconds: int = Field(default=120, ge=10)  # no heartbeat for this long → the worker is gone
+    job_max_attempts: int = Field(default=3, ge=1)  # after this many tries a job fails for good
+    job_retry_backoff_seconds: int = Field(default=30, ge=0)  # a retry waits attempts × this
+
+    @model_validator(mode="after")
+    def _check_combinations(self) -> "Settings":
+        if self.chunk_overlap >= self.chunk_size // 2:
+            raise ValueError("CHUNK_OVERLAP must be less than half of CHUNK_SIZE")
+        if self.job_heartbeat_seconds * 3 > self.job_stale_seconds:
+            raise ValueError("JOB_STALE_SECONDS must be at least 3 × JOB_HEARTBEAT_SECONDS")
+        return self
 
     # Password for the demo account created by scripts/seed.py (development only).
     # If empty, the seed generates one and saves it to backend/.env.

@@ -38,6 +38,12 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14: **Phase 4 approved** — worker process (extract with OCR + deskew → clean → chunk), 48 endpoints, 329 pytest tests, Newman 0 failures with the worker running, quality report. Merged into `main`, tagged `v0.4-processing`. Next: Phase 5 (RAG), after your go-ahead.
+- 2026-11-14 (4.7): quality report in `docs/processing-quality.md` (`python -m scripts.quality_report --write`). Fixed: 100 DPI scans (31% → 2.4% word errors) and 3° tilt ("Rs. 1,50,000" read as "Rs. 4,50,000" → exact). Still hard: very dusty scans and phone photos (confidence ~64–67, some facts wrong) — they are flagged by `ocr_confidence`; **Phase 7: show a "hard to read, check the original" warning on pages below 85**.
+- 2026-11-14 (4.3) known cleaning limits: a header printed on only one page can't be recognised as a header (mixed sample: the scanned annexure has none); a line without a full stop followed by a new sentence is joined ("To: …address" + next paragraph). When unsure, the cleaner splits a paragraph rather than gluing two together.
+- 2026-11-14 (4.2 → solved in 4.5): a page that hangs inside pypdf can't be interrupted from Python, so the worker runs extraction in a child process that is killed at the deadline.
+- 2026-11-14 (4.5): the seeded "Vendor Agreement — PrintHaus" job ("running", no PDF) is now recovered by the worker and fails with "The original PDF is missing…"; the contract becomes a draft. That ends the endless polling noted in Phase 1. Run the worker next to the API: `backend/.venv/bin/python -m app.workers.processor` (from `backend/`).
+- 2026-11-14 (4.1): Tesseract 5.5.4 (eng). OCR on the scanned samples scores ~90% word similarity raw and **99–100% after a 3×3 median filter** (removes the dust specks), so 4.2 should despeckle before OCR.
 - 2026-11-13: **Phase 3 approved** — FastAPI backend: 47 endpoints, JWT auth with refresh rotation, PDF uploads, 223 pytest tests, Postman collection (244 Newman assertions). Next: Phase 4 (document processing), after your go-ahead.
 - Phase 9 follow-up: a scheduled clean-up of old `login_attempts` and expired/revoked `refresh_tokens` rows (they are only used for recent lockout and session checks).
 - 2026-11-13: **Phase 2 approved** — MySQL schema (22 tables), migrations, seed and 46 tests. Next: Phase 3 (FastAPI backend), after your go-ahead.
@@ -77,10 +83,22 @@ A task is marked **Completed** only after verification.
 | 3.7 | Postman collection + Newman run | Completed |
 | 3.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 4 — Document Processing
+| # | Task | Status |
+|---|---|---|
+| 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Completed |
+| 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Completed |
+| 4.3 | Text cleaning: hyphenation, whitespace, ligatures, repeated headers/footers, page numbers | Completed |
+| 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Completed |
+| 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Completed |
+| 4.6 | API + live run: real page text, chunks view, reprocess, Postman upload → poll → completed | Completed |
+| 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Completed |
+| 4.8 | Docs, TASKS, checkpoint, your approval | Completed |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
-| 4 — Document Processing | Not Started |
+| 4 — Document Processing | Completed |
 | 5 — RAG | Not Started |
 | 6 — Advanced AI | Not Started |
 | 7 — Integration | Not Started |
@@ -94,3 +112,5 @@ A task is marked **Completed** only after verification.
 | D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
 | D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |
+| D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
+| D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

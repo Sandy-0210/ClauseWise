@@ -1,0 +1,20 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+This Agreement is made on 10 August 2026 between Pixel Works LLP, 22 MG Road, Bengaluru 560001 ("Pixel Works"), and Northwind Analytics Private Limited, 7 Hill View, Pune 411001 ("Northwind"), each a "Party".
+The Parties wish to discuss a possible joint project for a retail analytics dashboard (the "Purpose") and may share confidential information for that Purpose.
+1. CONFIDENTIAL INFORMATION
+"Confidential Information" means any business, technical or financial information disclosed by one Party to the other, in any form, that is marked confidential or would reasonably be understood to be confidential.
+2. OBLIGATIONS
+The receiving Party shall use the Confidential Information only for the Purpose, shall not disclose it to any third party without prior written consent, and shall protect it with at least the same care it uses for its own confidential information.
+3. EXCLUSIONS
+These obligations do not apply to information that is publicly available, already known to the receiving Party, independently developed, or required to be disclosed by law.
+4. TERM
+This Agreement starts on the date above and continues for two (2) years. The confidentiality obligations survive for three (3) years after this Agreement ends.
+5. RETURN OF INFORMATION
+On written request, the receiving Party shall return or destroy all Confidential Information within fifteen (15) days and confirm this in writing.
+6. REMEDIES
+A breach may cause irreparable harm, so the disclosing Party may seek an injunction in addition to any other remedy. Each Party's total liability under this Agreement is limited to Rs. 10,00,000.
+7. GOVERNING LAW
+This Agreement is governed by the laws of India, and the courts at Mumbai shall have exclusive jurisdiction.
+IN WITNESS WHEREOF the parties have signed this document.
+For Pixel Works LLP: Kavya Rao, Partner Signature: ____________________
+For Northwind Analytics: Daniel D'Souza, Director Signature: ____________________

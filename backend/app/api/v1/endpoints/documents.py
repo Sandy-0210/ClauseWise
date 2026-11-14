@@ -7,6 +7,7 @@ Documents — /api/v1/documents
     GET    /documents/{id}/status        processing progress (the Upload page polls it)   → 200
     GET    /documents/{id}/file          the original PDF, streamed                       → 200
     GET    /documents/{id}/pages/{n}     extracted text of one page                       → 200 / 409 not ready
+    GET    /documents/{id}/chunks        the text passages RAG searches (paginated)       → 200 / 409 not ready
     POST   /documents/{id}/reprocess     retry a failed document                          → 202
     DELETE /documents/{id}                                                                → 204 / 409 only document
 
@@ -23,7 +24,7 @@ from fastapi.responses import FileResponse
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.models.enums import ContractType
-from app.schemas.document import DocumentPage, DocumentRow, DocumentTab, PageText, ProcessingStatus, UploadAccepted
+from app.schemas.document import ChunkPage, DocumentPage, DocumentRow, DocumentTab, PageText, ProcessingStatus, UploadAccepted
 from app.services import documents as service
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
@@ -103,6 +104,19 @@ def get_file(document_id: DocId, user: CurrentUser, db: DbSession) -> FileRespon
 @router.get("/{document_id}/pages/{page_number}", response_model=PageText, summary="Extracted text of one page")
 def get_page(document_id: DocId, page_number: Annotated[int, Path(ge=1)], user: CurrentUser, db: DbSession) -> dict:
     return service.page_text(db, user, document_id, page_number)
+
+
+@router.get("/{document_id}/chunks", response_model=ChunkPage, summary="Text passages (chunks) of a processed document",
+            responses={409: {"description": "TEXT_NOT_READY while processing, PROCESSING_FAILED after a failure"}})
+def get_chunks(
+    document_id: DocId,
+    user: CurrentUser,
+    db: DbSession,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> dict:
+    """What the AI assistant will search (Phase 5): ~900-character passages with the pages they come from."""
+    return service.chunks(db, user, document_id, page=page, page_size=page_size)
 
 
 @router.post("/{document_id}/reprocess", response_model=UploadAccepted, status_code=status.HTTP_202_ACCEPTED,

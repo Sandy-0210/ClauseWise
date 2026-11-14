@@ -39,7 +39,7 @@ flowchart LR
         AUTH[Auth & JWT]
         S[Services - business logic]
         REPO[Repositories - SQLAlchemy]
-        BG[Background Tasks - document pipeline]
+        BG[Worker process - document pipeline]
         AI[AI Module]
     end
 
@@ -73,7 +73,7 @@ sequenceDiagram
     participant API as FastAPI
     participant DB as MySQL
     participant FS as File Storage
-    participant BG as Background Task
+    participant BG as Worker process
     participant V as ChromaDB
     participant L as LLM
 
@@ -229,7 +229,15 @@ Request → Router (HTTP only) → Service (business rules) → Repository (DB q
 **Why layers?** Each layer can be tested alone, and changing one (e.g. swapping Gemini for OpenAI) does not ripple through the app.
 
 ### 5.3 Background processing
-v1 uses **FastAPI `BackgroundTasks`** (runs after the response is sent, in the same process). It is simple and enough for a single-server demo. State is persisted in `processing_jobs` so the UI can poll it. Upgrade path for scale: **Celery/RQ + Redis** worker queue.
+**Decision D4 (2026-11-14): a separate worker process** (`python -m app.workers.processor`), with MySQL's `processing_jobs` table as the queue. This replaced the earlier plan of FastAPI `BackgroundTasks`, which run inside the API process: a slow OCR job or a crash there would slow down or take down the API, and a restart would lose the work.
+
+- **Queue:** the upload inserts a `queued` job in the same transaction as the document. No Redis or Celery needed.
+- **Claiming:** `SELECT … FOR UPDATE SKIP LOCKED`, so several workers can run at once without ever taking the same job.
+- **Isolation:** text extraction runs in a short-lived child process (`app/workers/isolated.py`), which is killed at `EXTRACT_TIMEOUT_SECONDS`. A hostile PDF can hang or crash only that child.
+- **Heartbeat and recovery:** a busy worker updates `heartbeat_at` every `JOB_HEARTBEAT_SECONDS`. A `running` job with an old heartbeat (`JOB_STALE_SECONDS`) is queued again, or failed after `JOB_MAX_ATTEMPTS`.
+- **Failures:** problems with the file fail at once with a message the user can act on. Other errors are retried with a back-off (`run_after`).
+- **Progress:** the job's stage and progress, and the document's status, are saved as the job runs; the UI polls `GET /documents/{id}/status`.
+- **Upgrade path:** if MySQL polling ever becomes the bottleneck, swap in Celery/RQ + Redis behind the same `processing_jobs` table.
 
 ### 5.4 LLM provider abstraction
 ```python
@@ -314,7 +322,7 @@ ClauseWise/
 │   │   │   ├── llm/             base.py, gemini.py, openai.py, ollama.py
 │   │   │   ├── prompts/         summary, clauses, risks, entities, qa, compare
 │   │   │   └── pipeline.py      orchestrates document processing
-│   │   └── workers/             background task entrypoints
+│   │   └── workers/             worker process (processor.py) + isolated extraction
 │   ├── storage/                 uploaded PDFs (git-ignored)
 │   ├── chroma_data/             vector DB files (git-ignored)
 │   └── tests/
@@ -370,7 +378,7 @@ See `docs/deployment.md` for details.
 | 5 | **Unreliable JSON from LLM** | Output may be malformed. | Use provider JSON/structured-output modes + Pydantic validation + one automatic retry with the error message. |
 | 6 | **Long contracts exceed context window** | 80-page MSA ≈ 50k tokens. | Map-reduce summarisation (summarise sections, then combine); clause extraction per section. |
 | 7 | **Data leakage between users** | Vector search ignores SQL permissions. | Every Chroma query includes `where={"user_id": ...}`; tests prove isolation. |
-| 8 | **Slow processing blocks the API** | Embedding + LLM calls take seconds–minutes. | Background tasks + status polling; embedding model loaded once at startup. |
+| 8 | **Slow processing blocks the API** | Embedding + LLM calls take seconds–minutes. | Separate worker process + status polling; embedding model loaded once per worker. |
 | 9 | **LLM cost & rate limits** | Free tiers are limited. | Cache AI results in MySQL; run analyses once per document; Ollama as free local fallback. |
 | 10 | **Date ambiguity** | "01/02/2026" = Jan 2 or Feb 1? "12 months from the Effective Date". | LLM extracts raw text + normalized ISO date + confidence; `dateparser` assists; user can correct values. |
 | 11 | **Keeping MySQL and Chroma in sync** | Deleting a document must remove vectors too. | Single `delete_document` service that deletes from both; chunk IDs stored in MySQL. |

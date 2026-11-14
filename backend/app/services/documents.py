@@ -211,7 +211,8 @@ def page_text(db: Session, user: User, document_id: int, page_number: int) -> di
     if page is None:
         # The page exists in the PDF, but its text hasn't been extracted yet (Phase 4 does that).
         raise AppError(409, "TEXT_NOT_READY", "This page's text isn't ready yet — the document is still being processed.")
-    return {"document_id": d.id, "page_number": page_number, "page_count": d.page_count, "text": page.text, "ocr_used": page.ocr_used}
+    return {"document_id": d.id, "page_number": page_number, "page_count": d.page_count, "text": page.text, "ocr_used": page.ocr_used,
+            "ocr_confidence": page.ocr_confidence}
 
 
 # ---------- reprocess & delete ----------

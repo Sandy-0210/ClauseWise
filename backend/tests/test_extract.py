@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from fpdf import FPDF
+from PIL import Image
 from pypdf import PdfWriter
 
 from app.core.config import get_settings
@@ -157,10 +158,39 @@ def test_ocr_timeout(monkeypatch: pytest.MonkeyPatch):
     def too_slow(*args, **kwargs):
         raise RuntimeError("Tesseract process timeout")  # what pytesseract raises when it kills tesseract
 
-    monkeypatch.setattr(extract.pytesseract, "image_to_string", too_slow)
+    monkeypatch.setattr(extract.pytesseract, "image_to_data", too_slow)
     with pytest.raises(ExtractionError) as err:
         extract_pdf(SAMPLES / "rental-agreement-scanned.pdf", settings(ocr_page_timeout_seconds=5))
     assert err.value.code == "OCR_TIMEOUT" and "5 s" in err.value.message
+
+
+@needs_tesseract
+def test_ocr_confidence_is_reported():
+    result = extract_pdf(SAMPLES / "service-agreement-mixed.pdf")
+    typed, scanned = result.pages
+    assert typed.ocr_confidence is None  # pypdf's text, no OCR
+    assert scanned.ocr_confidence is not None and scanned.ocr_confidence > 85  # a clean sample scan
+
+
+def test_low_confidence_page_is_read_again_and_the_better_reading_wins(monkeypatch: pytest.MonkeyPatch):
+    readings = iter([("Rent is R5. 27,0O0", 60.0), ("Rent is Rs. 27,000", 93.0)])
+    calls = []
+    monkeypatch.setattr(extract, "_tesseract", lambda image, lang, timeout: calls.append(1) or next(readings))
+    assert extract.ocr_image(Image.new("L", (50, 50), 255), "eng", 5, retry_below=85) == ("Rent is Rs. 27,000", 93.0)
+    assert len(calls) == 2
+
+
+def test_confident_page_is_read_once(monkeypatch: pytest.MonkeyPatch):
+    calls = []
+    monkeypatch.setattr(extract, "_tesseract", lambda image, lang, timeout: calls.append(1) or ("Clear text", 95.0))
+    assert extract.ocr_image(Image.new("L", (50, 50), 255), "eng", 5, retry_below=85) == ("Clear text", 95.0)
+    assert len(calls) == 1
+
+
+def test_a_worse_second_reading_is_ignored(monkeypatch: pytest.MonkeyPatch):
+    readings = iter([("First reading", 70.0), ("Second reading", 60.0)])
+    monkeypatch.setattr(extract, "_tesseract", lambda image, lang, timeout: next(readings))
+    assert extract.ocr_image(Image.new("L", (50, 50), 255), "eng", 5)[0] == "First reading"
 
 
 def test_whole_document_deadline(monkeypatch: pytest.MonkeyPatch):
@@ -169,6 +199,38 @@ def test_whole_document_deadline(monkeypatch: pytest.MonkeyPatch):
     with pytest.raises(ExtractionError) as err:
         extract_pdf(SAMPLES / "nda.pdf", settings(extract_timeout_seconds=150))
     assert err.value.code == "EXTRACT_TIMEOUT" and "page 2" in err.value.message
+
+
+def rendered_nda_page() -> Image.Image:
+    pdf = extract.pdfium.PdfDocument(str(SAMPLES / "nda.pdf"))
+    try:
+        return render_page(pdf, 0, dpi=150, max_pixels=40_000_000)
+    finally:
+        pdf.close()
+
+
+@pytest.mark.parametrize("tilt", [3.0, -2.0, 4.5])
+def test_skew_angle_finds_the_tilt(tilt: float):
+    tilted = rendered_nda_page().rotate(tilt, resample=Image.Resampling.BICUBIC, fillcolor=255)
+    assert abs(extract.skew_angle(tilted) + tilt) <= 0.5  # rotating back by -tilt levels it
+
+
+def test_straight_page_is_not_rotated():
+    page = rendered_nda_page()
+    assert extract.deskew(page, limit=5) is page  # same object: nothing done
+    assert extract.deskew(page.rotate(3, fillcolor=255), limit=0) is not None  # limit 0 = deskew off
+
+
+@needs_tesseract
+def test_tilted_scan_keeps_its_amounts(tmp_path: Path):
+    """Step 4.7's finding: at 3° Tesseract read 'Rs. 1,50,000' as 'Rs. 4,50,000'. Deskewing fixes it."""
+    from scripts.make_samples import FIXED_DATE, scan_pages
+
+    pages = [im.rotate(3, resample=Image.Resampling.BICUBIC, fillcolor=255) for im in scan_pages(SAMPLES / "rental-agreement.pdf")]
+    path = tmp_path / "tilted.pdf"
+    pages[0].save(path, "PDF", save_all=True, append_images=pages[1:], resolution=200, creationDate=FIXED_DATE.timetuple())
+    text = re.sub(r"\s+", " ", " ".join(p.text for p in extract_pdf(path).pages))  # an amount may wrap onto the next line
+    assert "Rs. 1,50,000" in text and "Rs. 15,000" in text
 
 
 def test_oversized_page_is_rendered_smaller():

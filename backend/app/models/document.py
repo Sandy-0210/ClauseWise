@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import CURRENT_TIMESTAMP, Base, BigId, LongText, UtcDateTime, id_column
@@ -54,6 +54,9 @@ class DocumentPage(Base):
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     text: Mapped[str] = mapped_column(LongText, nullable=False)
     ocr_used: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
+    # Tesseract's average word confidence (0–100) for OCR'd pages. Low = hard to read: the app can
+    # warn "check this page against the original" (step 4.7: bad scans scored ~64, good ones ~95).
+    ocr_confidence: Mapped[float | None] = mapped_column(Float)
     char_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
     document: Mapped[Document] = relationship(back_populates="pages")

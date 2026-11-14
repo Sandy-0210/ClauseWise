@@ -35,6 +35,7 @@ Next: Phase 4 (document processing). See [TASKS.md](TASKS.md).
 | [RAG Workflow](docs/rag-workflow.md) | Chunking, embeddings, retrieval, grounded answers |
 | [Roadmap](docs/roadmap.md) | Phases 0–10 |
 | [Testing](docs/testing-report.md) | Strategy and execution log |
+| [Processing quality](docs/processing-quality.md) | Extraction/OCR accuracy, chunking and timings on the sample contracts |
 | [Deployment](docs/deployment.md) | Production plan |
 
 ## Getting Started

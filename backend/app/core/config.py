@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     ocr_lang: str = "eng"  # Tesseract language(s), e.g. "eng+hin" once tesseract-lang is installed (decision D5)
     ocr_dpi: int = Field(default=300, ge=72, le=600)  # 300 DPI is Tesseract's sweet spot
     ocr_min_chars: int = Field(default=50, ge=0)  # pages with fewer letters/digits than this are OCR'd
+    ocr_retry_confidence: float = Field(default=85, ge=0, le=100)  # below this average confidence, a page is read again
+    ocr_max_skew_degrees: float = Field(default=5, ge=0, le=15)  # tilted scans are straightened up to this (0 = off)
     ocr_max_pixels: int = Field(default=40_000_000, ge=1_000_000)  # an A4 page at 300 DPI is ~8.7 million
     ocr_page_timeout_seconds: int = Field(default=60, ge=1)  # Tesseract is stopped after this per page
     extract_timeout_seconds: int = Field(default=600, ge=1)  # whole-document deadline, checked between pages

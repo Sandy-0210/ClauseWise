@@ -101,6 +101,8 @@ def test_scanned_upload_reports_ocr(client: TestClient, db: Session, owner: User
     assert get(client, owner, f"/{doc_id}/pages/1").json()["ocr_used"] is False
     page2 = get(client, owner, f"/{doc_id}/pages/2").json()
     assert page2["ocr_used"] is True and "ANNEXURE A" in page2["text"]
+    assert page2["ocr_confidence"] > 85  # a clean scan; typed page 1 has none
+    assert get(client, owner, f"/{doc_id}/pages/1").json()["ocr_confidence"] is None
 
 
 def test_failed_processing_then_try_again(client: TestClient, db: Session, owner: User, upload_dir: Path):

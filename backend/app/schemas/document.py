@@ -64,6 +64,9 @@ class PageText(BaseModel):
     page_count: int
     text: str
     ocr_used: bool
+    ocr_confidence: float | None = Field(
+        description="OCR'd pages only: Tesseract's average word confidence, 0–100. Below ~85 the scan was hard to read: "
+                    "check figures against the original PDF")
 
 
 class ChunkOut(BaseModel):

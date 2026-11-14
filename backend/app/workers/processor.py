@@ -158,7 +158,7 @@ def process_job(db: Session, job_id: int, worker_id: str, settings: Settings, ex
         db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document.id))
         db.add_all(
             DocumentPage(document_id=document.id, page_number=clean.page_number, text=clean.text, ocr_used=raw.ocr_used,
-                         char_count=len(clean.text))
+                         ocr_confidence=raw.ocr_confidence, char_count=len(clean.text))
             for raw, clean in zip(result.pages, pages, strict=True)
         )
         db.add_all(
@@ -174,6 +174,9 @@ def process_job(db: Session, job_id: int, worker_id: str, settings: Settings, ex
         if contract.status in (ContractStatus.PROCESSING, ContractStatus.DRAFT):
             contract.status = status_from_dates(contract.expiry_date)
         db.commit()
+        hard = [p.page_number for p in result.pages if p.ocr_confidence is not None and p.ocr_confidence < settings.ocr_retry_confidence]
+        if hard:
+            logger.warning("Document %d: page(s) %s were hard to read (low OCR confidence)", document.id, hard)
         logger.info("Job %d done: document %d, %d pages (%d OCR), %d chunks in %.1f s", job_id, document.id, result.page_count,
                     result.ocr_page_count, len(chunks), time.monotonic() - started)
     except JobCancelled as exc:

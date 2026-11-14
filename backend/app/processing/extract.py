@@ -6,8 +6,13 @@ How it works, page by page:
 2. If the page has fewer than OCR_MIN_CHARS letters/digits, it is probably a scan (a picture of
    text). Then:
    a. pypdfium2 renders the page to a greyscale image at OCR_DPI,
+   a2. a tilted scan is turned straight (deskew, up to ±OCR_MAX_SKEW_DEGREES). Step 4.7 found that a
+      3° tilt made Tesseract read "Rs. 1,50,000" as "Rs. 4,50,000" with high confidence,
    b. a 3×3 median filter removes dust specks (step 4.1: OCR accuracy ~90% → ~99%),
-   c. Tesseract reads the image (pytesseract runs the `tesseract` program).
+   c. Tesseract reads the image (pytesseract runs the `tesseract` program) and says how sure it
+      is of each word. If the page's average confidence is below OCR_RETRY_CONFIDENCE, the filter
+      is applied a second time and the page read again; the more confident reading wins
+      (step 4.7: a 100 DPI scan went from 31% to 2.4% word errors). Good pages are read once.
    We keep whichever text is longer, so a short typed page (e.g. a signature page) is not lost.
 
 Limits, so one bad file cannot block the worker:
@@ -54,6 +59,7 @@ class PageText:
     text: str
     ocr_used: bool
     seconds: float
+    ocr_confidence: float | None = None  # Tesseract's average word confidence, 0–100 (None: no OCR)
 
     @property
     def char_count(self) -> int:
@@ -137,10 +143,41 @@ def render_page(pdf: pdfium.PdfDocument, index: int, dpi: int, max_pixels: int) 
         page.close()
 
 
-def ocr_image(image: Image.Image, lang: str, timeout: int) -> str:
-    cleaned = image.filter(ImageFilter.MedianFilter(3))  # removes single-dot specks, keeps letters
+def skew_angle(image: Image.Image, limit: float = 5.0, step: float = 0.25) -> float:
+    """
+    How many degrees to rotate the page so its text lines are level (projection profile).
+
+    Turn a small copy of the page through -limit…+limit degrees; for each angle, add up the ink in
+    every pixel row. When the lines are level, rows alternate between "full of ink" (a text line)
+    and "empty" (the gap between lines), so the row sums vary the most. That angle wins.
+    """
+    small = image.copy()
+    small.thumbnail((800, 800))  # ~0.2 s for all angles; plenty of rows to see the lines
+    ink = small.point(lambda p: 255 if p < 160 else 0)  # ink = white, so the corners rotation fills in (black) add nothing
+    best_angle, best_score = 0.0, -1.0
+    for i in range(round(2 * limit / step) + 1):
+        angle = -limit + i * step
+        rows = ink.rotate(angle, resample=Image.Resampling.NEAREST).resize((1, ink.height), Image.Resampling.BOX).tobytes()
+        mean = sum(rows) / len(rows)
+        score = sum((r - mean) ** 2 for r in rows)
+        if score > best_score:
+            best_angle, best_score = angle, score
+    return best_angle
+
+
+def deskew(image: Image.Image, limit: float) -> Image.Image:
+    angle = skew_angle(image, limit) if limit > 0 else 0.0
+    if abs(angle) < 0.3:  # straight enough; rotating would only blur it
+        return image
+    logger.info("Deskewing a scanned page by %.2f°", angle)
+    return image.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=255)
+
+
+def _tesseract(image: Image.Image, lang: str, timeout: int) -> tuple[str, float]:
+    """One Tesseract run → (text, average word confidence). Text is rebuilt from the word boxes:
+    words of a line joined by spaces, lines by a line break, paragraphs by a blank line."""
     try:
-        return pytesseract.image_to_string(cleaned, lang=lang, timeout=timeout)
+        data = pytesseract.image_to_data(image, lang=lang, timeout=timeout, output_type=pytesseract.Output.DICT)
     except pytesseract.TesseractNotFoundError:
         raise ExtractionError(
             "OCR_UNAVAILABLE", "This PDF contains scanned pages, but OCR (Tesseract) is not installed on the server."
@@ -152,6 +189,34 @@ def ocr_image(image: Image.Image, lang: str, timeout: int) -> str:
     except pytesseract.TesseractError as exc:  # e.g. language data missing
         logger.error("Tesseract failed: %s", exc)
         raise ExtractionError("OCR_FAILED", "OCR could not read a scanned page.") from None
+    lines: dict[tuple[int, int, int], list[str]] = {}
+    confidences: list[float] = []
+    for word, conf, block, par, line in zip(data["text"], data["conf"], data["block_num"], data["par_num"], data["line_num"],
+                                            strict=True):
+        if word.strip():
+            lines.setdefault((block, par, line), []).append(word)
+            if float(conf) >= 0:
+                confidences.append(float(conf))
+    out, previous = [], None
+    for key in sorted(lines):
+        if previous is not None and key[:2] != previous[:2]:
+            out.append("")  # a new paragraph
+        out.append(" ".join(lines[key]))
+        previous = key
+    return "\n".join(out), (sum(confidences) / len(confidences) if confidences else 0.0)
+
+
+def ocr_image(image: Image.Image, lang: str, timeout: int, retry_below: float = 85.0) -> tuple[str, float]:
+    """→ (text, confidence). Despeckle and read; a low-confidence page gets a second, stronger clean-up."""
+    cleaned = image.filter(ImageFilter.MedianFilter(3))  # removes single-dot specks, keeps letters
+    text, confidence = _tesseract(cleaned, lang, timeout)
+    if text and confidence < retry_below:
+        stronger = cleaned.filter(ImageFilter.MedianFilter(3))  # twice: rebuilds strokes of low-resolution scans
+        text2, confidence2 = _tesseract(stronger, lang, timeout)
+        logger.info("Low OCR confidence %.0f; second try gave %.0f", confidence, confidence2)
+        if confidence2 > confidence:
+            return text2, confidence2
+    return text, confidence
 
 
 def extract_pdf(path: Path, settings: Settings | None = None) -> ExtractionResult:
@@ -173,11 +238,12 @@ def extract_pdf(path: Path, settings: Settings | None = None) -> ExtractionResul
             if needs_ocr(text, s.ocr_min_chars):
                 if pdf is None:
                     pdf = pdfium.PdfDocument(str(path))
-                image = render_page(pdf, index, s.ocr_dpi, s.ocr_max_pixels)
-                ocr_text = ocr_image(image, s.ocr_lang, s.ocr_page_timeout_seconds)
+                image = deskew(render_page(pdf, index, s.ocr_dpi, s.ocr_max_pixels), s.ocr_max_skew_degrees)
+                ocr_text, confidence = ocr_image(image, s.ocr_lang, s.ocr_page_timeout_seconds, s.ocr_retry_confidence)
                 if meaningful_chars(ocr_text) > meaningful_chars(text):
                     text, ocr_used = ocr_text, True
-            result.pages.append(PageText(index + 1, text, ocr_used, time.monotonic() - page_started))
+            result.pages.append(PageText(index + 1, text, ocr_used, time.monotonic() - page_started,
+                                         round(confidence, 1) if ocr_used else None))
     finally:
         if pdf is not None:
             pdf.close()

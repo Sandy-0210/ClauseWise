@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (4.7): quality report in `docs/processing-quality.md` (`python -m scripts.quality_report --write`). Fixed: 100 DPI scans (31% → 2.4% word errors) and 3° tilt ("Rs. 1,50,000" read as "Rs. 4,50,000" → exact). Still hard: very dusty scans and phone photos (confidence ~64–67, some facts wrong) — they are flagged by `ocr_confidence`; **Phase 7: show a "hard to read, check the original" warning on pages below 85**.
 - 2026-11-14 (4.3) known cleaning limits: a header printed on only one page can't be recognised as a header (mixed sample: the scanned annexure has none); a line without a full stop followed by a new sentence is joined ("To: …address" + next paragraph). When unsure, the cleaner splits a paragraph rather than gluing two together.
 - 2026-11-14 (4.2 → solved in 4.5): a page that hangs inside pypdf can't be interrupted from Python, so the worker runs extraction in a child process that is killed at the deadline.
 - 2026-11-14 (4.5): the seeded "Vendor Agreement — PrintHaus" job ("running", no PDF) is now recovered by the worker and fails with "The original PDF is missing…"; the contract becomes a draft. That ends the endless polling noted in Phase 1. Run the worker next to the API: `backend/.venv/bin/python -m app.workers.processor` (from `backend/`).
@@ -90,7 +91,7 @@ A task is marked **Completed** only after verification.
 | 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Completed |
 | 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Completed |
 | 4.6 | API + live run: real page text, chunks view, reprocess, Postman upload → poll → completed | Completed |
-| 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Not Started |
+| 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Completed |
 | 4.8 | Docs, TASKS, checkpoint, your approval | Not Started |
 
 ## Phases 4–10

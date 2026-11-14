@@ -37,3 +37,8 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def get_session_factory():
+    """For work that outlives the request's own session (e.g. saving a stopped chat answer). Tests override it."""
+    return SessionLocal

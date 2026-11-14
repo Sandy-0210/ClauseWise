@@ -239,6 +239,8 @@ Request → Router (HTTP only) → Service (business rules) → Repository (DB q
 - **Progress:** the job's stage and progress, and the document's status, are saved as the job runs; the UI polls `GET /documents/{id}/status`.
 - **Upgrade path:** if MySQL polling ever becomes the bottleneck, swap in Celery/RQ + Redis behind the same `processing_jobs` table.
 
+**Decision D7 (2026-11-14): ChromaDB runs as its own server** (`chroma run --path storage/chroma --port 8001`). The API reads and deletes vectors, the worker writes them; ChromaDB's embedded mode keeps an in-memory copy of the index per process, and step 5.5 saw the API's copy go stale (`Error finding id`). With one server owning the files, every process sees the same index. Tests and the evaluation use embedded mode with a private temporary folder. So a local run is four processes: MySQL, ChromaDB, the API and the worker (plus Ollama for answers).
+
 ### 5.4 LLM provider abstraction
 ```python
 class LLMProvider(Protocol):

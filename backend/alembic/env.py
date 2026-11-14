@@ -21,7 +21,9 @@ from app.models import Base  # importing the package registers all 22 tables
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers=False: by default fileConfig silences every logger that already exists,
+    # so running migrations (as the tests do first) would hide the app's own log messages.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

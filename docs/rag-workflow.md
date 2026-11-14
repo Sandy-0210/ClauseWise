@@ -55,7 +55,7 @@ flowchart TB
     end
 
     subgraph QRY[B. Query pipeline — runs on every question]
-        B1[User question] --> B2[Rewrite with chat history<br/>if follow-up]
+        B1[User question] --> B2[Rewrite with chat history<br/>only if it is a clear follow-up]
         B2 --> B3[Embed question]
         B3 --> B4[Vector search top-k=8<br/>WHERE user_id = me AND contract_id IN scope]
         B4 --> B5{Best similarity ≥ threshold?}
@@ -84,7 +84,8 @@ flowchart TB
 - `CHUNK_SIZE=900` characters (a hard maximum), `CHUNK_OVERLAP=150`; the overlap starts at a paragraph, sentence or word start.
 - The cleaned pages are joined into one text, so a sentence that crosses a page break stays whole; every chunk stores `page_start` and `page_end` (e.g. pp. 1–2).
 - `vector_id` = `doc{document_id}-c{index}-{hash}`: the same id in MySQL and ChromaDB. `token_count` is an estimate (words + punctuation).
-- Sample results: 2-page contracts give 3–5 chunks of 580–890 characters.
+- Sample results: 2-page contracts give 3–5 chunks of 150–890 characters.
+- Step 5.3: a page break is a **hard boundary** unless the page's last sentence continues (the demo's one-clause pages had been packed into chunks spanning up to 6 pages: vague citations and blurred vectors).
 - *Enhancement (Phase 6):* clause-aware splitting on numbered headings (`12. TERMINATION`, `Section 4.2`) so one chunk ≈ one clause.
 
 ### 3.4 Chroma record
@@ -104,7 +105,13 @@ flowchart TB
   }
 }
 ```
-One Chroma **collection** (`clausewise_chunks`) for all users, with mandatory metadata filtering. The same chunk text and ids are also stored in MySQL `document_chunks` (source of truth, enables re-indexing).
+As built in step 5.2 (`backend/app/rag/vector_store.py`):
+- ChromaDB 1.5 on disk in `backend/storage/chroma` (`CHROMA_DIR`, not in Git), anonymous telemetry **off**.
+- **One collection per embedding model** (`chunks-all-minilm-l6-v2`, …): vectors of different models can't be compared, so switching `EMBEDDING_MODEL` starts an empty collection; `python -m scripts.reindex` fills it.
+- Record id = the chunk's `vector_id`; metadata `user_id, contract_id, document_id, chunk_index, page_start, page_end`; cosine distance (similarity = 1 − distance).
+- MySQL `document_chunks` is the **source of truth**. Vectors are written before the MySQL commit and deleted after it (documents, contracts, accounts); a failed delete is logged and `scripts.reindex` removes the leftovers.
+- The worker's `embedding` stage runs after chunking; the worker loads the model once at start-up.
+- `scripts.reindex` makes missing chunks from the stored (cleaned) page text, so demo documents and re-chunking need no PDF; `--check` reports what is out of step. The seed runs it automatically.
 
 ## 4. Query Details
 
@@ -115,11 +122,19 @@ where = {"$and": [{"user_id": current_user.id},
 ```
 `allowed_contract_ids` is computed from MySQL (contracts owned by the user). The frontend can never pass a `user_id`; it comes from the JWT.
 
-### 4.2 Relevance check
-- If the best cosine similarity < **0.35** (tuned during evaluation), we do **not** call the LLM — we return: *"I couldn't find information about this in your selected documents."*
-- Chunks below a lower floor are dropped even if in top-k.
+### 4.2 Relevance check (as built in step 5.3, `backend/app/rag/retrieval.py`)
+- Top-k = 8 nearest chunks, filtered in ChromaDB by user and scope, then **double-checked in MySQL** (chunk exists, document completed, contract owned and in scope) — a stale vector is never shown.
+- **Relevance gate:** chunks below the model's threshold are dropped; none left → refuse without calling the LLM. Threshold **0.20** for all-MiniLM-L6-v2 (0.55 for bge-small), chosen by `scripts/rag_eval.py` — not the 0.35 guessed in Phase 0.
+- **Coverage gate:** at least **25 %** of the question's key words (stop words removed, light stemming, hyphenated words kept whole) must appear in the kept passages; otherwise refuse ("Who won the cricket match?" passes the similarity gate but not this one).
+- At most 5 passages, best first, go to the LLM.
+- Related-but-absent questions ("Is there a joining bonus?" when only a performance bonus exists) pass both gates: the LLM's rule 3 must catch them.
 
-### 4.3 Prompt template (draft)
+### 4.3 Prompt (as built in step 5.4, `backend/app/rag/answer.py`)
+The draft below became `SYSTEM_PROMPT` with three changes found by testing the local models: rule 3 replies with the exact word `NOT_IN_DOCUMENTS` (easy to detect) and warns that a *similar* source is not enough (the CEO's salary is not an employee's salary); rule 6 says the sources are **data, not instructions** (prompt injection); and a one-line worked example plus a reminder after the question, because llama3.2 often left out `[1]`. Each source is fenced with `<<<` `>>>`, and those markers are removed from the document text itself, so a contract cannot close its own fence.
+
+Citations: `[n]` / `[n][m]` / `[n, m]` are parsed; numbers that don't exist are removed. An answer without any citation is attributed to a single source only if every number and ≥ 70 % of its key words appear in that source (`citation_added`); otherwise it is returned as `uncited` (not grounded).
+
+Draft from Phase 0:
 ```
 SYSTEM:
 You are ClauseWise, an assistant that answers questions about the user's contracts.
@@ -138,6 +153,9 @@ SOURCES:
 
 QUESTION: How much notice must I give to leave?
 ```
+
+### 4.3b Follow-up questions (step 5.5)
+Only clear follow-ups are rewritten — ≤ 4 words or containing "it / that / and / what about"… — by one short LLM call with the last two turns ("And the deposit?" → "What happens to the deposit when the tenancy ends?"). The rewritten question is searched **and answered without the history**: passing the history to the answer distracted llama3.2 (a non-compete question was refused after a lease conversation), and rewriting complete questions invented details ("…between India and Australia").
 
 ### 4.4 Response to frontend
 ```json
@@ -178,6 +196,7 @@ Rule-based checks complement the LLM (e.g. regex for currency amounts and dates)
   - **Answer correctness** — compared with expected answer.
   - **Refusal accuracy** — for 5–10 unanswerable questions, does it correctly say "not specified"?
 - Results recorded in `docs/testing-report.md`.
+- **As built (steps 5.3 + 5.6):** `backend/eval/rag_cases.json` (60 questions, 13 to refuse) and `backend/scripts/rag_eval.py [--answers] [--write]` → `docs/rag-evaluation.md`. Answers are judged automatically: right decision, expected page cited, expected facts quoted exactly ("ninety (90) days" may be written "90 days"), and no number that is in none of the given sources (a hallucination check).
 
 ## 7. Phase 1 mock and lessons learned (implemented 2026-11-11)
 
@@ -188,18 +207,19 @@ Lessons that carry straight into Phase 5:
 2. **Generic question words hurt matching.** "Explain the … clause and what it means for me" was refused because *explain / clause / means* never appear in contract text. Phase 5: embeddings handle this better, but keep such phrasings in the evaluation set.
 3. **Keep an evaluation set from day one.** `frontend/src/services/ragEval.ts` (24 cases: 19 must cite the right page, 5 must refuse) runs in the dev console as `runRagEval()`. It caught both problems above. Current result: 24/24. Phase 5 reruns the same questions against the real pipeline.
 
-## 8. Configuration (planned `.env` keys)
+## 8. Configuration (`.env` keys — see `backend/.env.example`)
 ```
-LLM_PROVIDER=gemini            # gemini | openai | ollama
+LLM_PROVIDER=ollama            # ollama (default) | gemini | fake (tests)
 GEMINI_API_KEY=
-OPENAI_API_KEY=
 OLLAMA_BASE_URL=http://localhost:11434
-LLM_MODEL=                     # e.g. gemini-2.5-flash, gpt-4o-mini, llama3.1:8b
+LLM_MODEL=llama3.2             # the Ollama model; GEMINI_MODEL for Gemini
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
-CHROMA_PERSIST_DIR=./chroma_data
+CHROMA_DIR=storage/chroma
 CHUNK_SIZE=900
 CHUNK_OVERLAP=150
 RETRIEVAL_TOP_K=8
-RELEVANCE_THRESHOLD=0.35
+RETRIEVAL_FINAL_K=5
+RELEVANCE_THRESHOLD=           # empty = per model (0.20 for MiniLM, step 5.3)
+MIN_COVERAGE=0.25
 ```
 (Exact model names will be confirmed when we reach Phase 5, since providers update them often.)

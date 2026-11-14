@@ -6,6 +6,7 @@
 | 0.2 | Phase 3 in progress — implemented endpoints marked ✅ with real examples | 2026-11-13 |
 | 0.3 | Phase 3 complete — 47 endpoints ✅; rows without ✅ are planned for Phases 5–6 | 2026-11-13 |
 | 0.4 | Phase 4: `GET /documents/{id}/chunks` (48 endpoints), `page_count` + `chunk_count` in the status, page text filled in by the worker | 2026-11-14 |
+| 0.5 | Phase 5: the 8 chat endpoints (56 endpoints) | 2026-11-14 |
 
 ---
 
@@ -209,19 +210,19 @@ _Not built in Phase 3: a contract's clauses already come with `GET /contracts/{i
 | DELETE | `/reminders/{id}` | ✅ Soft delete (status `dismissed`) → `204` |
 | ~~GET~~ | ~~`/reminders/upcoming`~~ | Replaced by `upcoming_deadlines` in `GET /dashboard` |
 
-### 2.10 Chat (RAG) — `/chat`
-_Planned for Phase 5 (needs the RAG pipeline)._
+### 2.10 Chat (RAG) — `/chat` ✅ (Phase 5)
+Answers come only from the chat's contracts (scope `all` = every contract you own, `selected` = the listed ones), with `[n]` citations. If nothing relevant is found the answer says so (`grounded: false`) instead of guessing. Needs the vector index server and the LLM (Ollama by default).
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/chat/sessions` | List my sessions |
-| POST | `/chat/sessions` | `{title?, scope, contract_ids[]}` |
-| GET | `/chat/sessions/{id}` | Session + messages + sources |
-| PATCH | `/chat/sessions/{id}` | Rename / change scope |
-| DELETE | `/chat/sessions/{id}` | Delete |
-| POST | `/chat/sessions/{id}/messages` | `{content}` → `{user_message, assistant_message{content, sources[], grounded}}` |
-| POST | `/chat/sessions/{id}/messages/stream` | Same, streamed via Server-Sent Events: events `retrieved {source_count}` → many `token {text}` → `done {message}`. Closing the connection (Stop) saves the partial answer with `stopped: true`, keeping only sources whose `[n]` marker made it into the text |
-| POST | `/chat/sessions/{id}/messages/{msg_id}/feedback` | `{feedback: up\|down\|null}` — answer quality signal for RAG evaluation |
+| GET | `/chat/sessions` | ✅ My chats, most recent first: `[{id, title, scope, contract_ids[], message_count, created_at, updated_at}]` |
+| POST | `/chat/sessions` | ✅ `{title?, scope: all\|selected, contract_ids[]}` → `201` session. `selected` needs 1–50 of **your** contracts (404 `CONTRACT_NOT_FOUND`); `all` must have none (422). Title defaults to "New chat", then to the first question |
+| GET | `/chat/sessions/{id}` | ✅ Session + `messages[{id, role, content, sources[], grounded, stopped, feedback, latency_ms, created_at}]`; a source is `{index, contract_id, contract_title, document_id, file_name, page_number, snippet, score}` — copied when the answer was given, so it survives deleting the contract (`contract_id`/`document_id` become null) |
+| PATCH | `/chat/sessions/{id}` | ✅ Rename and/or change scope / contracts |
+| DELETE | `/chat/sessions/{id}` | ✅ `204` (messages and sources go with it) |
+| POST | `/chat/sessions/{id}/messages` | ✅ `{content}` (1–2,000 chars) → `201 {user_message, assistant_message, standalone_question}`. A short follow-up ("And the deposit?") is first rewritten into a full question, which is what gets searched (`standalone_question`). `503` `LLM_UNAVAILABLE` / `LLM_MODEL_MISSING` / `LLM_NOT_CONFIGURED` / `LLM_BUSY` / `VECTOR_STORE_UNAVAILABLE`, `504` `LLM_TIMEOUT` — nothing is saved, ask again |
+| POST | `/chat/sessions/{id}/messages/stream` | ✅ Same, as Server-Sent Events: `retrieved {source_count, standalone_question}` → many `token {text}` → `done {user_message, assistant_message}`, or `error {code, message}`. **Stop = close the connection:** the partial answer is saved with `stopped: true`, keeping only sources whose `[n]` made it into the text |
+| POST | `/chat/sessions/{id}/messages/{msg_id}/feedback` | ✅ `{feedback: up\|down\|null}` on an assistant message (409 `NOT_AN_ANSWER` on a question) |
 
 ### 2.11 Dashboard ✅
 | Method | Path | Response |
@@ -260,4 +261,4 @@ Content-Type: application/json
 Then poll `GET /documents/16/status` (`job_status: "queued"` until the Phase 4 processor picks it up).
 
 ## 4. Status
-Phase 4 (2026-11-14): 48 endpoints, 320 pytest tests; the Postman collection has 64 requests (≈ 310 assertions) and now uploads, polls until the worker has finished, and checks page text and chunks. Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Chat (Phase 5), reports and per-clause endpoints (Phase 6) are still plans.
+Phase 5 (2026-11-14): **56 endpoints** (+8 chat), 438 pytest tests, Postman 77 requests incl. the AI assistant (≈ 375 assertions). Phase 4 (2026-11-14): 48 endpoints, 329 pytest tests; the Postman collection has 64 requests (≈ 310 assertions) and now uploads, polls until the worker has finished, and checks page text and chunks. Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Reports, per-clause endpoints and semantic search (Phase 6) are still plans.

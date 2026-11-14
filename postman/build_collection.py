@@ -58,7 +58,10 @@ def text_part(key, value):
 COLLECTION_TESTS = """
 // Runs after EVERY request in the collection (in addition to the request's own tests).
 pm.test("[every request] has an X-Request-ID header", () => pm.response.to.have.header("X-Request-ID"));
-pm.test("[every request] answered in under 2 seconds", () => pm.expect(pm.response.responseTime).to.be.below(2000));
+// Questions to the AI assistant wait for the local LLM (seconds; up to ~20 s while the model first loads).
+const askingTheLlm = pm.request.url.getPath().includes("/chat/sessions/") && pm.request.url.getPath().includes("/messages");
+const limit = askingTheLlm && !pm.request.url.getPath().includes("/feedback") ? 60000 : 2000;
+pm.test(`[every request] answered in under ${limit / 1000} seconds`, () => pm.expect(pm.response.responseTime).to.be.below(limit));
 if (pm.response.code >= 400) {
     pm.test("[every error] uses the standard error shape", () => {
         const e = pm.response.json().error;
@@ -416,7 +419,113 @@ pm.test("Queued again", () => pm.expect(pm.response.json().status).to.eql("uploa
     req("Delete the only document → 409", "DELETE", "/documents/{{documentId}}", tests=error("ONLY_DOCUMENT", 409)),
 ])
 
-insights = folder("6. Risks & dashboard", "Read-only overview endpoints. A new account has no AI analysis yet, so risk lists are empty.", [
+SSE_PARSE = """
+// The answer arrives as Server-Sent Events: blocks of "event: …" + "data: {json}", separated by a blank line.
+const events = pm.response.text().trim().split("\\n\\n").map(block => {
+    const lines = Object.fromEntries(block.split("\\n").map(l => [l.slice(0, l.indexOf(": ")), l.slice(l.indexOf(": ") + 2)]));
+    return { event: lines.event, data: JSON.parse(lines.data) };
+});
+"""
+
+assistant = folder("6. AI Assistant", "Ask questions about the uploaded rental agreement. Needs the vector index (ChromaDB server) and Ollama running.", [
+    req("Start a chat about the uploaded contract", "POST", "/chat/sessions",
+        body={"scope": "selected", "contract_ids": ["{{uploadedContractId}}"]}, tests=f"""
+{status(201)}
+const c = pm.response.json();
+pm.test("A new, empty chat scoped to that contract", () => {{
+    pm.expect(c.title).to.eql("New chat");
+    pm.expect(c.scope).to.eql("selected");
+    pm.expect(c.contract_ids).to.eql([pm.environment.get("uploadedContractId")]);
+    pm.expect(c.messages).to.eql([]);
+}});
+pm.environment.set("chatId", c.id);
+"""),
+    req("A 'selected' chat without contracts → 422", "POST", "/chat/sessions", body={"scope": "selected", "contract_ids": []},
+        tests=error("VALIDATION_ERROR", 422)),
+    req("Ask: notice period", "POST", "/chat/sessions/{{chatId}}/messages", body={"content": "How much notice must I give to end the tenancy?"},
+        desc="The whole answer at once. The first question after start-up can take ~20 s while the models load.", tests=f"""
+{status(201)}
+const r = pm.response.json(), a = r.assistant_message;
+pm.test("A grounded answer with the notice period", () => {{
+    pm.expect(a.grounded).to.eql(true);
+    pm.expect(a.content).to.match(/two \\(2\\) months|2 months/);
+}});
+pm.test("It cites page 2 of the rental agreement", () => {{
+    pm.expect(a.sources.length).to.be.above(0);
+    pm.expect(a.sources.map(s => s.page_number)).to.include(2);
+    pm.expect(a.content).to.include(`[${{a.sources[0].index}}]`);
+}});
+pm.environment.set("answerId", a.id);
+pm.environment.set("questionId", r.user_message.id);
+"""),
+    req("Ask a follow-up: 'And the deposit?'", "POST", "/chat/sessions/{{chatId}}/messages", body={"content": "And the deposit?"}, tests=f"""
+{status(201)}
+const r = pm.response.json();
+pm.test("Rewritten into a full question before searching", () => {{
+    pm.expect(r.standalone_question).to.not.eql("And the deposit?");
+    pm.expect(r.standalone_question.toLowerCase()).to.include("deposit");
+}});
+pm.test("Answered from the contract, with a citation", () => {{
+    pm.expect(r.assistant_message.grounded).to.eql(true);
+    pm.expect(r.assistant_message.sources.length).to.be.above(0);
+}});
+"""),
+    req("Ask something the contract doesn't cover", "POST", "/chat/sessions/{{chatId}}/messages",
+        body={"content": "Who won the cricket match yesterday?"}, tests=f"""
+{status(201)}
+const a = pm.response.json().assistant_message;
+pm.test("Says it isn't in the documents instead of guessing", () => {{
+    pm.expect(a.grounded).to.eql(false);
+    pm.expect(a.sources).to.eql([]);
+    pm.expect(a.content).to.include("couldn't find");
+}});
+"""),
+    req("Ask with a streamed answer (Server-Sent Events)", "POST", "/chat/sessions/{{chatId}}/messages/stream",
+        body={"content": "What do I have to pay for painting when I move out?"}, tests=f"""
+{status(200)}
+{SSE_PARSE}
+pm.test("text/event-stream", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/event-stream"));
+pm.test("retrieved → tokens → done", () => {{
+    pm.expect(events[0].event).to.eql("retrieved");
+    pm.expect(events.filter(e => e.event === "token").length).to.be.above(1);
+    pm.expect(events[events.length - 1].event).to.eql("done");
+}});
+pm.test("The tokens make up the saved answer, which cites the painting charge", () => {{
+    const done = events[events.length - 1].data.assistant_message;
+    pm.expect(done.content).to.include("15,000");
+    pm.expect(done.sources.length).to.be.above(0);
+}});
+"""),
+    req("Thumbs up on the first answer", "POST", "/chat/sessions/{{chatId}}/messages/{{answerId}}/feedback", body={"feedback": "up"},
+        tests=f"""
+{status(200)}
+pm.test("Saved", () => pm.expect(pm.response.json().feedback).to.eql("up"));
+"""),
+    req("Feedback on a question → 409", "POST", "/chat/sessions/{{chatId}}/messages/{{questionId}}/feedback", body={"feedback": "down"},
+        tests=error("NOT_AN_ANSWER", 409)),
+    req("The chat with its history", "GET", "/chat/sessions/{{chatId}}", tests=f"""
+{status(200)}
+const c = pm.response.json();
+pm.test("4 questions and 4 answers, titled after the first question", () => {{
+    pm.expect(c.message_count).to.eql(8);
+    pm.expect(c.title).to.eql("How much notice must I give to end the tenancy?");
+    pm.expect(c.messages.map(m => m.role)).to.eql(["user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant"]);
+}});
+pm.test("Each citation keeps its passage", () => pm.expect(c.messages[1].sources[0].snippet).to.be.a("string").and.not.empty);
+"""),
+    req("Rename the chat", "PATCH", "/chat/sessions/{{chatId}}", body={"title": "My lease questions"}, tests=f"""
+{status(200)}
+pm.test("Renamed", () => pm.expect(pm.response.json().title).to.eql("My lease questions"));
+"""),
+    req("List my chats", "GET", "/chat/sessions", tests=f"""
+{status(200)}
+pm.test("Our chat is listed", () => pm.expect(pm.response.json().map(c => c.id)).to.include(pm.environment.get("chatId")));
+"""),
+    req("Delete the chat", "DELETE", "/chat/sessions/{{chatId}}", tests=status(204)),
+    req("Deleted chat → 404", "GET", "/chat/sessions/{{chatId}}", tests=error("CHAT_NOT_FOUND", 404)),
+])
+
+insights = folder("7. Risks & dashboard", "Read-only overview endpoints. A new account has no AI analysis yet, so risk lists are empty.", [
     req("Portfolio risks", "GET", "/risks?page=1&page_size=20", tests=f"""
 {status(200)}
 pm.test("A page of risks (empty until Phase 6 analyses contracts)", () => {{
@@ -437,7 +546,7 @@ pm.test("Expiry timeline covers 12 months", () => pm.expect(d.expiry_timeline).t
 """),
 ])
 
-account = folder("7. My account", "Profile, preferences, signed-in devices and data export.", [
+account = folder("8. My account", "Profile, preferences, signed-in devices and data export.", [
     req("Update profile", "PATCH", "/users/me", body={"organization": "Postman QA"}, tests=f"""
 {status(200)}
 pm.test("Organisation changed", () => pm.expect(pm.response.json().organization).to.eql("Postman QA"));
@@ -488,7 +597,7 @@ pm.test("Contains my contracts, never the password hash", () => {{
 """),
 ])
 
-cleanup = folder("8. Security checks & clean-up", "Refresh-token reuse detection, then delete the throw-away account.", [
+cleanup = folder("9. Security checks & clean-up", "Refresh-token reuse detection, then delete the throw-away account.", [
     req("Refresh (remember the old token)", "POST", "/auth/refresh", public=True, body={"refresh_token": "{{refreshToken}}"},
         tests=f"""
 {status(200)}
@@ -521,7 +630,7 @@ collection = {
         "description": (
             "Every ClauseWise endpoint, in the order a real user would use them. Run the whole collection top to bottom: "
             "it registers a throw-away account, signs in (the token is saved automatically), exercises contracts, "
-            "reminders, uploads, risks, dashboard and account endpoints, then deletes the account again — so it never "
+            "reminders, uploads, the AI assistant, risks, dashboard and account endpoints, then deletes the account again — so it never "
             "changes the demo data.\n\nCommand line: `npx newman run postman/ClauseWise.postman_collection.json "
             "-e postman/ClauseWise.local.postman_environment.json --working-dir postman` — with the API AND the worker running."
         ),
@@ -529,7 +638,7 @@ collection = {
     },
     "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{accessToken}}", "type": "string"}]},
     "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": js(COLLECTION_TESTS)}}],
-    "item": [health, auth, contracts, reminders, documents, insights, account, cleanup],
+    "item": [health, auth, contracts, reminders, documents, assistant, insights, account, cleanup],
 }
 
 environment = {

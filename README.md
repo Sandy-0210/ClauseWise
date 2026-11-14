@@ -12,7 +12,8 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 ✅ **Phase 2 — MySQL database** completed and approved (2026-11-13): 22 tables, Alembic migrations, demo seed, 46 tests.
 ✅ **Phase 3 — FastAPI backend** completed and approved (2026-11-13): 47 endpoints (auth with JWT, contracts, reminders, risks, dashboard, account, PDF uploads), 223 pytest tests, Postman collection.
 ✅ **Phase 4 — Document processing** completed and approved (2026-11-14): a separate worker process extracts text per page (pypdf, Tesseract OCR with deskew for scans), cleans it, splits it into ~900-character chunks with page numbers; 48 endpoints, 329 pytest tests, quality report in [docs/processing-quality.md](docs/processing-quality.md).
-Next: Phase 5 (RAG). See [TASKS.md](TASKS.md).
+✅ **Phase 5 — RAG** completed and approved (2026-11-14): an AI assistant that answers from your own contracts with page citations — Sentence Transformers + ChromaDB retrieval, a local LLM through Ollama (llama3), streaming answers with Stop, follow-up questions; 59/60 evaluation questions fully correct ([docs/rag-evaluation.md](docs/rag-evaluation.md)); 56 endpoints, 438 pytest tests.
+Next: Phase 6 (advanced AI). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -76,7 +77,7 @@ python3.11 -m venv .venv
 cp .env.example .env               # then put your real MySQL app password in .env
 .venv/bin/python -m scripts.check_db
 .venv/bin/alembic upgrade head     # create / update all tables
-.venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over)
+.venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over); also builds its search index
 .venv/bin/ruff check .             # lint
 .venv/bin/pytest                   # database + API tests (use clausewise_test, leave no data behind)
 ```
@@ -87,13 +88,21 @@ cp .env.example .env               # then put your real MySQL app password in .e
 backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-**Run the document worker** in a second terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).
+**Run the vector index (ChromaDB server)** in its own terminal — the API, the worker and the scripts all use it (decision D7):
+
+```bash
+cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
+```
+
+**The AI assistant** uses a local model through [Ollama](https://ollama.com) (decision D1): install it, then `ollama pull llama3` once; it runs in the background. (Or set `LLM_PROVIDER=gemini` and your own `GEMINI_API_KEY` in `.env`.)
+
+**Run the document worker** in another terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).
 
 ```bash
 cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job
 ```
 
-Add `--once` to process what's queued and exit.
+Add `--once` to process what's queued and exit. The worker also turns each chunk into a vector for the AI assistant (stored in `backend/storage/chroma`, not in Git). To rebuild that index from MySQL at any time: `.venv/bin/python -m scripts.reindex` (`--check` only reports).
 
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 

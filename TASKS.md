@@ -38,6 +38,13 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14: **Phase 5 approved** — retrieval (MiniLM + ChromaDB server, user-filtered, two gates), answers with citations from a local llama3, chat API with streaming/Stop/follow-ups/feedback; evaluation 59/60 fully correct; 56 endpoints, 438 pytest tests, Newman 0 failures with the whole stack. Merged into `main`, tagged `v0.5-rag`. Next: Phase 6 (advanced AI), after your go-ahead.
+- 2026-11-14 (5.6): answer evaluation — llama3 59/60 fully correct (all 25 expected facts exact, 13/13 refusals, 0 unsupported numbers), llama3.2 54/60. The one llama3 miss cites the rent-increase passage for "renew automatically?" (answer right, page wrong). Gemini was not evaluated (no key).
+- 2026-11-14 (5.5): a local run now needs MySQL + ChromaDB server + API + worker (+ Ollama). The first question after start-up takes ~4–20 s (models load); later ones 1–4 s, streamed first token ~1 s.
+- 2026-11-14 (5.4): small local models often forget the `[n]` marker (2 of 7 answers on the first try). Fixed with a worked example + a reminder after the question, and a strict fallback: an uncited answer is attributed to one source only if **every number** and ≥ 70% of its key words are in it (flagged `citation_added`). Gemini support is written and unit-tested against a fake server, but has not been run against Google (no key).
+- 2026-11-14 (5.3): retrieval finds the right page in the top 3 for 100% of 47 answerable questions; the retrieval gates refuse 10 of 13 unanswerable ones. The 3 left (joining bonus, non-compete in the NDA, CEO's salary) are *related* to real clauses — the LLM must refuse them (measured in 5.6). Chunks no longer cross a page break unless a sentence continues (demo chunks spanned up to 6 pages).
+- 2026-11-14 (5.2): the demo documents give only 25 chunks for 14 contracts, and much of their text is shared boilerplate; first searches find the right contract type but often the wrong passage ("notice period" → renewal text). Step 5.3 measures this; the evaluation should lean on the real-looking sample contracts too.
+- 2026-11-14 (5.1): our chunks reach **246 real tokens** (our estimate said 186) against all-MiniLM-L6-v2's limit of 256 — numbers like "1,50,000" split into many tokens. Longer chunks would lose their end silently; the embedder now logs it. bge-small-en-v1.5 reads 512. Scores differ per model (an off-topic question: 0.11 MiniLM, 0.35 bge), so the relevance threshold must be tuned per model in 5.3. "What is the CEO's salary?" scores high against an employee's salary clause with both models: similarity alone cannot refuse it.
 - 2026-11-14: **Phase 4 approved** — worker process (extract with OCR + deskew → clean → chunk), 48 endpoints, 329 pytest tests, Newman 0 failures with the worker running, quality report. Merged into `main`, tagged `v0.4-processing`. Next: Phase 5 (RAG), after your go-ahead.
 - 2026-11-14 (4.7): quality report in `docs/processing-quality.md` (`python -m scripts.quality_report --write`). Fixed: 100 DPI scans (31% → 2.4% word errors) and 3° tilt ("Rs. 1,50,000" read as "Rs. 4,50,000" → exact). Still hard: very dusty scans and phone photos (confidence ~64–67, some facts wrong) — they are flagged by `ocr_confidence`; **Phase 7: show a "hard to read, check the original" warning on pages below 85**.
 - 2026-11-14 (4.3) known cleaning limits: a header printed on only one page can't be recognised as a header (mixed sample: the scanned annexure has none); a line without a full stop followed by a new sentence is joined ("To: …address" + next paragraph). When unsure, the cleaner splits a paragraph rather than gluing two together.
@@ -95,11 +102,22 @@ A task is marked **Completed** only after verification.
 | 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Completed |
 | 4.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 5 — RAG
+| # | Task | Status |
+|---|---|---|
+| 5.1 | Tools + embeddings: install Sentence Transformers (PyTorch) and ChromaDB, download all-MiniLM-L6-v2 and bge-small-en-v1.5; `app/rag/embeddings.py` (model loaded once); similarity sanity check | Completed |
+| 5.2 | Vector store + indexing: ChromaDB on disk (`storage/chroma`, not in Git), `embedding` stage in the worker, vectors deleted with documents/contracts/accounts, re-index script (MySQL is the source of truth), demo documents indexed | Completed |
+| 5.3 | Retrieval + evaluation set: mandatory user/scope filter, top-k, relevance threshold + coverage check; ~40 questions (the frontend's 24 + new ones on the samples, incl. unanswerable); hit-rate@k and MRR; pick the embedding model and threshold from the data; isolation test | Completed |
+| 5.4 | LLM layer: one interface for Ollama (default), Gemini (optional, your key in `.env`) and a fake for tests; prompt with numbered sources; citations `[n]` → document + page; "not in your documents" path; timeouts; prompt-injection test | Completed |
+| 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Completed |
+| 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Completed |
+| 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Completed |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
 | 4 — Document Processing | Completed |
-| 5 — RAG | Not Started |
+| 5 — RAG | Completed |
 | 6 — Advanced AI | Not Started |
 | 7 — Integration | Not Started |
 | 8 — Testing | Not Started |
@@ -109,8 +127,10 @@ A task is marked **Completed** only after verification.
 ## Open Decisions (for you)
 | # | Decision | Default if you don't choose |
 |---|---|---|
-| D1 | Primary LLM provider | Gemini (free tier), Ollama as local fallback |
+| D1 | Primary LLM provider | **Decided 2026-11-14: Ollama by default** (local: free, offline, contracts never leave the machine), **Gemini optional** via `LLM_PROVIDER=gemini` + your own key in `.env`. **Model: llama3 (8B)** — 59/60 fully correct in the answer evaluation (5.6) vs 54/60 for llama3.2 (3B, about twice as fast) |
 | D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |
 | D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
+| D6 | Embeddings | **Decided 2026-11-14: Sentence Transformers, all-MiniLM-L6-v2**, relevance threshold 0.20, coverage 0.25 — chosen by the retrieval evaluation (5.3, `docs/rag-evaluation.md`): best ranking and the widest safe threshold range; bge-small-en-v1.5 only works at exactly 0.55 |
+| D7 | Vector index process | **Decided 2026-11-14: ChromaDB as its own server** (`chroma run … --port 8001`, `CHROMA_MODE=server`); embedded mode only for single-process tests/evaluation. Found in 5.5: the API's embedded copy went stale while the worker wrote |
 | D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

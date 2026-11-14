@@ -68,7 +68,7 @@ def test_upload_is_processed_end_to_end(client: TestClient, db: Session, owner: 
 
     after = get(client, owner, f"/{doc_id}/status").json()
     assert after == {"document_id": doc_id, "contract_id": body["contract_id"], "status": "completed", "job_status": "completed",
-                     "stage": "chunking", "progress": 100, "error_message": None, "page_count": 2, "chunk_count": 5}
+                     "stage": "embedding", "progress": 100, "error_message": None, "page_count": 2, "chunk_count": 5}
     page = get(client, owner, f"/{doc_id}/pages/2").json()
     assert page["text"].startswith("deducted from the security deposit.\n8. INSPECTION") and page["ocr_used"] is False
     row = get(client, owner, f"/{doc_id}").json()
@@ -127,7 +127,7 @@ def test_failed_processing_then_try_again(client: TestClient, db: Session, owner
     assert db.get(Contract, body["contract_id"]).status == "processing"
     run_worker_until_idle(db)
     done = get(client, owner, f"/{doc_id}/status").json()
-    assert (done["status"], done["error_message"], done["chunk_count"]) == ("completed", None, 3)
+    assert (done["status"], done["error_message"], done["chunk_count"]) == ("completed", None, 4)
     assert db.get(Contract, body["contract_id"]).status == "active"
 
 

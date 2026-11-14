@@ -6,8 +6,9 @@ about 900 characters (≈ 150–200 words, one or two clauses) is small enough t
 big enough to keep a clause's meaning.
 
 How it works:
-1. The cleaned pages (step 4.3) are joined into one text. A page whose last sentence carries
-   on (`continues`) is joined to the next with a space, otherwise with a line break. We remember
+1. Pages are chunked one by one, except that a page whose last sentence carries on
+   (`continues`, step 4.3) is joined to the next with a space, so that sentence stays whole.
+   (Step 5.3 made page breaks hard boundaries: before, short pages were packed together.) We remember
    which page every character came from, so each chunk knows its pages (page_start–page_end):
    that is what lets an answer cite "p. 4".
 2. Recursive splitting: text longer than CHUNK_SIZE is cut at paragraph breaks; a paragraph
@@ -165,27 +166,34 @@ def _pack(text: str, pieces: list[tuple[int, int]], size: int, overlap: int) -> 
     return chunks
 
 
+def page_groups(pages: list[CleanPage]) -> list[list[CleanPage]]:
+    """Pages that must be chunked together: a page whose last sentence continues joins the next one.
+    Everywhere else a page break is a hard boundary (step 5.3: packing short pages together made
+    chunks span up to 6 pages, so citations said "pp. 1–6" and one vector mixed several clauses)."""
+    groups: list[list[CleanPage]] = []
+    for page in pages:
+        if not page.text:
+            continue
+        if groups and groups[-1][-1].continues:
+            groups[-1].append(page)
+        else:
+            groups.append([page])
+    return groups
+
+
 def chunk_document(document_id: int, pages: list[CleanPage], settings: Settings | None = None) -> list[Chunk]:
     """Cleaned pages → chunks in reading order. A document without any text gives []."""
     s = settings or get_settings()
-    doc = join_pages(pages)
-    if not doc.text.strip():
-        return []
-    spans = _pack(doc.text, _split(doc.text, 0, len(doc.text), s.chunk_size), s.chunk_size, s.chunk_overlap)
-    chunks = []
-    for start, end in spans:
-        content = doc.text[start:end].strip()
-        if not content:
+    chunks: list[Chunk] = []
+    for group in page_groups(pages):
+        doc = join_pages(group)
+        if not doc.text.strip():
             continue
-        index = len(chunks)
-        chunks.append(
-            Chunk(
-                chunk_index=index,
-                content=content,
-                page_start=doc.page_at(start),
-                page_end=doc.page_at(end - 1),
-                token_count=estimate_tokens(content),
-                vector_id=make_vector_id(document_id, index, content),
-            )
-        )
+        for start, end in _pack(doc.text, _split(doc.text, 0, len(doc.text), s.chunk_size), s.chunk_size, s.chunk_overlap):
+            content = doc.text[start:end].strip()
+            if not content:
+                continue
+            index = len(chunks)
+            chunks.append(Chunk(chunk_index=index, content=content, page_start=doc.page_at(start), page_end=doc.page_at(end - 1),
+                                token_count=estimate_tokens(content), vector_id=make_vector_id(document_id, index, content)))
     return chunks

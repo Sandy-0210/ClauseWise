@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db, make_engine
+from app.db.session import get_db, get_session_factory, make_engine
 from app.main import create_app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -68,5 +68,21 @@ def client(db: Session) -> Iterator[TestClient]:
     """
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db
+    # work outside the request (a stopped chat answer) also stays inside the test's transaction
+    app.dependency_overrides[get_session_factory] = lambda: (lambda: Session(bind=db.get_bind(), join_transaction_mode="create_savepoint"))
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def vector_store_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Every test gets its own empty ChromaDB folder: the real storage/chroma index is never touched."""
+    from app.core.config import get_settings
+    from app.rag import vector_store
+
+    folder = tmp_path / "chroma"
+    monkeypatch.setattr(get_settings(), "chroma_mode", "embedded")  # one process: no server needed
+    monkeypatch.setattr(get_settings(), "chroma_dir", str(folder))
+    vector_store._store.cache_clear()
+    yield folder
+    vector_store._store.cache_clear()

@@ -367,6 +367,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Seed the ClauseWise demo workspace.")
     parser.add_argument("--reset", action="store_true", help="delete the demo user's data first")
     parser.add_argument("--test", action="store_true", help="use clausewise_test instead of clausewise")
+    parser.add_argument("--no-index", action="store_true", help="skip building chunks and vectors (scripts.reindex) afterwards")
     args = parser.parse_args()
 
     from app.db.session import make_engine  # imported here so --help works without a database
@@ -398,6 +399,12 @@ def main() -> int:
     print(f"✓ Seeded {target} with the demo workspace for {email} (dates shifted by {shift} days)")
     for table, n in counts.items():
         print(f"  {table:<22} {n}")
+
+    if not args.no_index:  # the demo documents have page text; give them chunks and vectors for the assistant
+        from scripts.reindex import describe, reindex
+
+        with Session(engine) as db:
+            print("  " + describe(reindex(db), check=False))
     return 0
 
 

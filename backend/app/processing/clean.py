@@ -196,9 +196,13 @@ def clean_pages(raw_pages: list[str], first_page_number: int = 1) -> list[CleanP
     pages = [normalize_chars(text).split("\n") for text in raw_pages]
     repeated = find_repeated_lines(pages)
     cleaned = [to_paragraphs(drop_junk(strip_edges(lines, repeated))) for lines in pages]
-    result = [CleanPage(first_page_number + i, "\n".join(paragraphs)) for i, paragraphs in enumerate(cleaned)]
-    for i in range(len(result) - 1):
-        last, following = cleaned[i], cleaned[i + 1]
-        if last and following and not ends_sentence(last[-1]) and not starts_new_paragraph(following[0]):
-            result[i].continues = True
-    return result
+    return mark_continuations([CleanPage(first_page_number + i, "\n".join(paragraphs)) for i, paragraphs in enumerate(cleaned)])
+
+
+def mark_continuations(pages: list[CleanPage]) -> list[CleanPage]:
+    """Set `continues` where a page's last sentence carries on onto the next page. Works on cleaned text,
+    so pages stored in MySQL can be chunked again later (scripts.reindex) without the PDF."""
+    for page, following in zip(pages, pages[1:], strict=False):
+        last, first = page.text.split("\n")[-1], following.text.split("\n")[0]
+        page.continues = bool(last and first and not ends_sentence(last) and not starts_new_paragraph(first))
+    return pages

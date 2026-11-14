@@ -15,6 +15,7 @@ from app.core import storage
 from app.core.errors import AppError
 from app.models import Contract, Document, DocumentChunk, DocumentPage, ProcessingJob, User
 from app.models.enums import ContractStatus, ContractType, DocumentStatus, JobStage, JobStatus
+from app.rag import vector_store
 from app.services.activity import log_activity
 
 NOT_FOUND = AppError(404, "DOCUMENT_NOT_FOUND", "Document not found.")
@@ -237,7 +238,7 @@ def delete_document(db: Session, user: User, document_id: int) -> None:
     d = get_owned(db, user, document_id)
     contract = d.contract
     siblings = db.scalar(select(func.count()).select_from(Document).where(Document.contract_id == contract.id))
-    files = [d.stored_filename]
+    files, document_id = [d.stored_filename], d.id
     if siblings <= 1:
         if d.status != DocumentStatus.FAILED:
             raise AppError(409, "ONLY_DOCUMENT", "This is the contract's only document. Delete the contract instead.",
@@ -246,7 +247,13 @@ def delete_document(db: Session, user: User, document_id: int) -> None:
     else:
         db.delete(d)
     db.commit()
-    storage.delete_files(files)  # files go only after the database change is saved
+    storage.delete_files(files)  # files and vectors go only after the database change is saved
+    vector_store.delete_documents_quietly([document_id])
+
+
+def document_ids_of(db: Session, *, user_id: int, contract_ids: list[int]) -> list[int]:
+    """Document ids of some of a user's contracts — collected before a cascade delete, for their vectors."""
+    return list(db.scalars(select(Document.id).join(Contract).where(Contract.user_id == user_id, Contract.id.in_(contract_ids))))
 
 
 def stored_files_of(db: Session, *, user_id: int, contract_ids: list[int] | None = None) -> list[str]:

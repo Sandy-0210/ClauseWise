@@ -190,6 +190,7 @@ def score_risks(truth: dict, result: AnalysisResult) -> tuple[Score, Score]:
 
 
 DEMO_FACTS = Score()  # filled by evaluate_demo
+DEMO_RISKS = Score()  # demo risks found on the right clause (that list was seen before the checklist was written)
 LLM = None  # set by --llm: the analysis may then ask the LLM where its rules don't decide
 
 
@@ -233,19 +234,30 @@ def evaluate_demo() -> tuple[Score, Score, Score, list[str]]:
 
     found, typed, paged, notes = Score(), Score(), Score(), []
     DEMO_FACTS.__init__()
+    DEMO_RISKS.__init__()
     for contract in json.loads(DEMO.read_text())["contracts"]:
         analysis = contract["analysis"]
         documents = [d for d in analysis["documents"] if d["status"] == "completed" and d["pages"]]
         if not documents or not analysis["clauses"]:
             continue
         pages = mark_continuations([CleanPage(p["pageNumber"], p["text"]) for p in documents[0]["pages"]])
-        result = analyze(pages, contract["contractType"], llm=LLM)
+        result = analyze(pages, contract["contractType"], llm=LLM, ai_risks_too=LLM is not None)
         truth = {"clauses": [{"title": c["title"], "types": [c["clauseType"]], "page": c["pageNumber"]} for c in analysis["clauses"]]}
         f, t, pg = score_clauses(truth, result)
         f.wrong, f.mistakes = 0, []  # the demo lists only key clauses: extra ones aren't wrong
         for total, part in ((found, f), (typed, t), (paged, pg)):
             total.add(part)
         facts, _ = demo_facts(contract, result, "\n".join(p.text for p in pages))
+        clause_title = {c["id"]: c["title"] for c in analysis["clauses"]}
+        flagged = {norm_title(r.clause_title) for r in result.risks}
+        for risk in analysis["risks"]:
+            DEMO_RISKS.total += 1
+            if norm_title(clause_title.get(risk["clauseId"])) in flagged:
+                DEMO_RISKS.found += 1
+            else:
+                notes.append(f"| demo: {contract['title'][:40]} | risk | missed | {risk['title']} ({risk['severity']}) |")
+        DEMO_RISKS.wrong += sum(norm_title(r.clause_title) not in {norm_title(clause_title.get(x["clauseId"])) for x in analysis["risks"]}
+                                for r in result.risks)
         DEMO_FACTS.add(facts)
         notes += [f"| demo: {contract['title'][:40]} | fact | missed | {m} |" for m in facts.misses]
         notes += [f"| demo: {contract['title'][:40]} | clause | missed | {m} |" for m in f.misses]
@@ -259,7 +271,7 @@ def evaluate() -> tuple[dict[str, Score], list[str]]:
     notes = []
     for truth in json.loads(TRUTH.read_text())["samples"]:
         pages = clean_pages([p.text for p in extract_pdf(SAMPLES / f"{truth['name']}.pdf").pages])
-        result = analyze(pages, truth["contract_type"], llm=LLM)
+        result = analyze(pages, truth["contract_type"], llm=LLM, ai_risks_too=LLM is not None)
         scores = dict(zip(("clauses", "clause type", "clause page"), score_clauses(truth, result), strict=True))
         scores |= {"facts": score_facts(truth, result), "contract fields": score_contract(truth, result),
                    "payments": score_payments(truth, result)}
@@ -296,7 +308,10 @@ def report(totals: dict[str, Score], notes: list[str], demo: tuple[Score, Score,
                   f"| clauses | {d_found.found}/{d_found.total} | {pct(d_found.recall)} |",
                   f"| clause type | {d_typed.found}/{d_typed.total} | {pct(d_typed.recall)} |",
                   f"| clause page | {d_paged.found}/{d_paged.total} | {pct(d_paged.recall)} |",
-                  f"| facts (parties, dates, notice, law) | {DEMO_FACTS.found}/{DEMO_FACTS.total} | {pct(DEMO_FACTS.recall)} |", "",
+                  f"| facts (parties, dates, notice, law) | {DEMO_FACTS.found}/{DEMO_FACTS.total} | {pct(DEMO_FACTS.recall)} |",
+                  f"| risks on the right clause (list seen while writing the checklist) | {DEMO_RISKS.found}/{DEMO_RISKS.total} "
+                  f"| {pct(DEMO_RISKS.recall)} |",
+                  f"| risks flagged that the demo data doesn't list | {DEMO_RISKS.wrong} | — |", "",
                   "History (step 6.2, honest about tuning): the FIRST run on these contracts — before any rule was changed "
                   "for them — found 67/67 clauses on the right page with 91% of the types right (rules only), 94% with "
                   "llama3 deciding the unmatched headings. Then two general rules were added (ownership / work product / "
@@ -306,7 +321,16 @@ def report(totals: dict[str, Score], notes: list[str], demo: tuple[Score, Score,
                   "Facts (step 6.3): only facts that are actually written in the document are scored — the Phase 1 demo data "
                   "invented most end dates and some laws that its pages never mention (counting those gave 42/80). On the facts "
                   "that are written, the FIRST run found 42/56 (75%); every miss was a start date written as \"made on …\". "
-                  "One general rule was then added (no separate start date → the date the contract was made), giving 56/56.", ""]
+                  "One general rule was then added (no separate start date → the date the contract was made), giving 56/56.", "",
+                  "Risks (step 6.4): NOT held out — the demo risk list was read before the checklist was written. Rules only: "
+                  "5/17 at first; rules + llama3 suggestions 10/17; after general wording rules (\"shall not exceed the fees paid "
+                  "in … months\", any form of \"process … outside India\", price increases, floating rates, non-solicitation) "
+                  "rules alone 13/17. The rest are judgement calls (vague deposit deductions, a very broad NDA definition) or "
+                  "depend on whose side you are on (IP that passes to the client only after payment). The checks also flag terms "
+                  "the demo lists leave out (lock-ins, auto-renewals, 2%-a-month late interest, data processed abroad, one-sided "
+                  "indemnities); each was read and is a real term of that contract. AI-suggested risks are off by default "
+                  "(ANALYSIS_AI_RISKS): they mostly repeated the checklist and rated an employee's standard work-product clause "
+                  "as high.", ""]
         notes = notes + d_notes
     lines += ["## Missed or wrong", "", "| Sample | What | | Detail |", "|---|---|---|---|", *(notes or ["| — | — | — | nothing |"])]
     return "\n".join(lines)

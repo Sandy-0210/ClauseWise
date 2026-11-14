@@ -38,6 +38,7 @@ UNIT = r"(day|week|month|year)s?"
 WORD_RE = "|".join(sorted(WORDS, key=len, reverse=True))
 DURATION = re.compile(rf"\b(?:([a-z-]+)\s+\((\d+)\)|(\d+)|({WORD_RE}))\s+(?:calendar\s+)?{UNIT}\b", re.I)
 DAYS_PER = {"day": 1, "week": 7, "month": 30, "year": 365}
+NUMBER_IN = re.compile(r"\d[\d,.]*\d|\d")  # any number as written, for "is this number in the source?" checks
 
 
 def parse_amount(text: str) -> Decimal | None:

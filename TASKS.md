@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (6.4): risks 7/7 required on the samples with 0 false alarms on 14 fair clauses; demo contracts 13/17 (that list was seen first, so not held out). AI-suggested risks are off by default (`ANALYSIS_AI_RISKS`) — they mostly repeated the checklist and misjudged standard terms. Risk perspective is the weaker party; a client-side or landlord-side view would need a setting (later).
 - 2026-11-14 (6.3): facts 26/26, contract fields 18/18, payments 4/4 (precision 100%) on the samples; held-out demo facts that are written in their text 42/56 → 56/56 after the "made on" rule. The demo data's own entities include values its pages never mention (Phase 1 mock) — they aren't scored.
 - 2026-11-14 (6.2): clauses 35/35 on the samples (type and page 100%); held-out check on the 14 demo contracts (other style, unnumbered headings): 67/67 found and paged, types 91% → 94% with the LLM fallback → 99% after two general rules. Saving clauses to the database comes with the worker stage in 6.5.
 - 2026-11-14 (6.1): analysis ground truth for the 4 samples — 35 clauses, 26 facts, 18 contract fields, 4 payments, 7 required risks and 14 fair clauses that must not be flagged (`backend/eval/analysis_truth.json`). Baseline: 0% everywhere (the analysis is still a stub); `docs/analysis-evaluation.md` tracks progress.
@@ -122,7 +123,7 @@ A task is marked **Completed** only after verification.
 | 6.1 | Ground truth + evaluation first: annotate the 4 sample contracts (clauses and types, dates, amounts, notice periods, payments, expected risks); `scripts/analysis_eval.py` with precision / recall | Completed |
 | 6.2 | Clauses: split at numbered headings (unheaded text in blocks), classify from the heading by rules, LLM only for what the rules can't place → `clauses` | Completed |
 | 6.3 | Facts by rules: parties, effective / expiry dates, notice periods, amounts in Indian format (Rs. 1,50,000), deposit, governing law, jurisdiction, payment schedule → `extracted_entities`, `payment_obligations`, contract fields | Completed |
-| 6.4 | Risks: a checklist of known red flags per contract type (lock-in, fixed exit charges, long non-compete, auto-renewal with notice, low liability cap, per-day late fees, training bond…), severity, recommendation; extra AI-suggested risks marked as such; risk score / level | Not Started |
+| 6.4 | Risks: a checklist of known red flags per contract type (lock-in, fixed exit charges, long non-compete, auto-renewal with notice, low liability cap, per-day late fees, training bond…), severity, recommendation; extra AI-suggested risks marked as such; risk score / level | Completed |
 | 6.5 | Plain English: LLM summary and clause explanations built on the extracted facts, every number checked against the source; worker `analyzing` stage; automatic reminders (expiry, renewal-notice deadline, payments) | Not Started |
 | 6.6 | APIs: clauses (list / get / edit / explain again), compare two contracts, semantic search across contracts, reports as JSON snapshots (contract and portfolio) | Not Started |
 | 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Not Started |

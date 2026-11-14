@@ -137,6 +137,17 @@ AUTO_NO = re.compile(r"no automatic renewal|not (?:be )?renew(?:ed)? automatical
                      r"by mutual (?:written )?consent", re.I)
 
 
+NOTICE_BEFORE = re.compile(r"notice[^.]{0,60}?(?:at least|not less than|minimum of)?\s*((?:[a-z-]+\s+\(\d+\)|\d+)\s+"
+                           r"(?:day|week|month)s?)\s+(?:before|prior)", re.I)
+
+
+def notice_days_in(text: str) -> int | None:
+    """The notice period written in one clause: "sixty (60) days' written notice" or "notice … at least 14 days before"."""
+    m = NOTICE.search(text) or NOTICE_BEFORE.search(text)
+    span = parse_duration(m.group(1)) if m else None
+    return to_days(*span) if span else None
+
+
 def _first_date_after(pattern: re.Pattern, text: str) -> tuple[date, str] | None:
     for m in pattern.finditer(text):
         tail = text[m.end():m.end() + 30]
@@ -210,6 +221,7 @@ def extract(pages: list[CleanPage], clauses: list[ClauseResult]) -> tuple[list[F
         contract.auto_renewal = False
     elif AUTO_YES.search(renewal_text):
         contract.auto_renewal = True
+        contract.renewal_notice_days = notice_days_in(renewal_text)  # the notice to STOP the renewal (for its reminder)
 
     return facts, contract, extract_payments(clauses)
 
@@ -259,11 +271,16 @@ def extract_payments(clauses: list[ClauseResult]) -> list[PaymentResult]:
                 # the words right before the amount say what it is ("monthly instalments of", "a late fee of")
                 frequency = _frequency(before[-45:], after[:25])
                 words = re.findall(r"[a-z][a-z-]+", before.lower())[-4:]
-                filler = {"is", "of", "the", "a", "an", "shall", "pay", "be"}
+                filler = {"is", "of", "the", "a", "an", "shall", "pay", "be", "in", "payable", "by", "at", "for", "to", "and", "with"}
                 description = " ".join(w for w in words if w not in filler) or clause.title.lower()
                 due = DUE.search(sentence[m.end():])
                 payment = PaymentResult(description=description[:120] or clause.title.lower(), amount=parse_amount(m.group(0)),
                                         frequency=frequency, page=clause.page_start, due_rule=due.group(1).strip() if due else None)
-                if not any(p.amount == payment.amount and p.frequency == payment.frequency for p in out):
+                same = next((p for p in out if p.amount == payment.amount and p.frequency == payment.frequency), None)
+                if same is None:
                     out.append(payment)
+                elif same.due_rule is None and payment.due_rule:
+                    # the same payment, mentioned again with its due date (FEES "monthly instalments of Rs. 20,000",
+                    # then Annexure A "due on the 1st of each month") — found in 6.5: the reminder had no date
+                    same.due_rule = payment.due_rule
     return out

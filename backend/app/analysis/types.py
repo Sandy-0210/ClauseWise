@@ -75,6 +75,7 @@ class ContractFacts:
     notice_period_days: int | None = None
     contract_value: Decimal | None = None
     governing_law: str | None = None
+    renewal_notice_days: int | None = None  # notice needed to stop an automatic renewal (not a contracts column: for reminders)
 
 
 @dataclass

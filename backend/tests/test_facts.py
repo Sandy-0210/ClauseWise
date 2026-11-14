@@ -116,6 +116,8 @@ def test_service_sample():
     assert (contract.auto_renewal, contract.notice_period_days, contract.contract_value) == (True, 60, 240000)
     assert (contract.effective_date, contract.expiry_date) == (date(2026, 11, 1), date(2027, 10, 31))
     assert {(int(p.amount), p.frequency) for p in payments} == {(240000, PaymentFrequency.YEARLY), (20000, PaymentFrequency.MONTHLY)}
+    monthly = next(p for p in payments if p.amount == 20000)
+    assert "1st of each month" in monthly.due_rule  # taken from Annexure A, where the same payment is mentioned again
 
 
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract is not installed")

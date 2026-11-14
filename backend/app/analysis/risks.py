@@ -22,7 +22,7 @@ import re
 from collections.abc import Callable
 from decimal import Decimal
 
-from app.analysis.facts import MONEY, NOTICE, NUMBER_IN, parse_amount, parse_duration, sentences, to_days
+from app.analysis.facts import MONEY, NUMBER_IN, notice_days_in, parse_amount, parse_duration, sentences, to_days
 from app.analysis.types import ClauseResult, ContractFacts, RiskResult
 from app.models.enums import ClauseType, ContractType, RiskCategory, RiskLevel
 
@@ -148,11 +148,7 @@ def auto_renewal(clause: ClauseResult, facts: ContractFacts) -> RiskResult | Non
 
     if AUTO_NO.search(clause.text) or not AUTO_YES.search(clause.text):
         return None
-    # The notice to STOP the renewal, from this clause — not the contract's general (termination) notice period.
-    notice = NOTICE.search(clause.text) or re.search(r"notice[^.]{0,60}?(?:at least|not less than|minimum of)?\s*"
-                                                      r"((?:[a-z-]+\s+\(\d+\)|\d+)\s+(?:day|week|month)s?)\s+(?:before|prior)",
-                                                      clause.text, re.I)
-    days = to_days(*span) if notice and (span := parse_duration(notice.group(1))) else None
+    days = notice_days_in(clause.text)  # the notice to STOP the renewal, from this clause — not the contract's termination notice
     severity = RiskLevel.MEDIUM if days is None or days >= 30 else RiskLevel.LOW
     increase = re.search(r"(\d+(?:\.\d+)?)\s*%", clause.text)
     if increase:

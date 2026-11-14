@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     # Contract analysis (Phase 6). AI-suggested risks are off by default: in step 6.4 they mostly repeated the checklist
     # and rated standard terms (an employee's work belonging to the employer) as high risk.
     analysis_ai_risks: bool = False
+    analysis_llm: bool = True  # summaries and clause explanations by the LLM (else a template summary, no explanations)
 
     # ChromaDB runs as its own small server (decision D7): the API, the worker and the scripts all write
     # and read the index, and the embedded mode is not safe across processes (step 5.5 found

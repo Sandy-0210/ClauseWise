@@ -104,7 +104,7 @@ cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
 cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job
 ```
 
-Add `--once` to process what's queued and exit. The worker also turns each chunk into a vector for the AI assistant (stored in `backend/storage/chroma`, not in Git). To rebuild that index from MySQL at any time: `.venv/bin/python -m scripts.reindex` (`--check` only reports).
+Add `--once` to process what's queued and exit. After reading a document the worker analyses the contract — clauses, dates, payments, risks, a plain-English summary and automatic reminders (about 30–60 s with llama3). It also turns each chunk into a vector for the AI assistant (stored in `backend/storage/chroma`, not in Git). To rebuild that index from MySQL at any time: `.venv/bin/python -m scripts.reindex` (`--check` only reports).
 
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 

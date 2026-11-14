@@ -86,3 +86,11 @@ def vector_store_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
     vector_store._store.cache_clear()
     yield folder
     vector_store._store.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call Ollama or Gemini: the worker's analysis gets the scripted fake LLM."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "fake")

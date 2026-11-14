@@ -6,6 +6,8 @@ Step 5.4 — the LLM layer: one small interface, several providers (decision D1)
     for piece in llm.stream(system, messages): ...     the answer as it is written (chat, step 5.5)
 
 `messages` are [{"role": "user" | "assistant", "content": "..."}], oldest first.
+`json_schema` (generate only, step 6.2): the reply must be JSON matching this schema — Ollama and Gemini
+enforce it while generating, so the reply always parses and enum fields only hold allowed values.
 
 - Ollama (default): a local model server (http://localhost:11434). Free, works offline, and the
   contract text never leaves the machine. Models are pulled once: `ollama pull llama3.2`.
@@ -40,7 +42,7 @@ class LLMError(Exception):
 class LLM(Protocol):
     name: str
 
-    def generate(self, system: str, messages: list[dict]) -> str: ...
+    def generate(self, system: str, messages: list[dict], json_schema: dict | None = None) -> str: ...
 
     def stream(self, system: str, messages: list[dict]) -> Iterator[str]: ...
 
@@ -65,11 +67,15 @@ class OllamaLLM:
         self.model, self.settings = settings.llm_model, settings
         self.client = client or httpx.Client(base_url=settings.ollama_base_url, timeout=settings.llm_timeout_seconds)
 
-    def _body(self, system: str, messages: list[dict], stream: bool) -> dict:
+    def _body(self, system: str, messages: list[dict], stream: bool, json_schema: dict | None = None) -> dict:
         s = self.settings
-        return {"model": self.model, "stream": stream, "keep_alive": "30m",  # stay loaded: the first load takes seconds
+        body = {"model": self.model, "stream": stream, "keep_alive": "30m",  # stay loaded: the first load takes seconds
                 "messages": [{"role": "system", "content": system}, *messages],
-                "options": {"temperature": s.llm_temperature, "num_predict": s.llm_max_tokens, "num_ctx": s.llm_context_tokens}}
+                "options": {"temperature": 0 if json_schema else s.llm_temperature, "num_predict": s.llm_max_tokens,
+                            "num_ctx": s.llm_context_tokens}}
+        if json_schema:
+            body["format"] = json_schema
+        return body
 
     def _check(self, response: httpx.Response) -> None:
         if response.status_code == 404:
@@ -78,9 +84,9 @@ class OllamaLLM:
             logger.error("Ollama answered %s: %s", response.status_code, response.text[:300])
             raise LLMError("LLM_ERROR", "The AI model could not answer. Try again.")
 
-    def generate(self, system: str, messages: list[dict]) -> str:
+    def generate(self, system: str, messages: list[dict], json_schema: dict | None = None) -> str:
         try:
-            response = self.client.post("/api/chat", json=self._body(system, messages, stream=False))
+            response = self.client.post("/api/chat", json=self._body(system, messages, stream=False, json_schema=json_schema))
         except httpx.TimeoutException:
             raise _timeout(self.settings.llm_timeout_seconds) from None
         except httpx.TransportError as exc:
@@ -124,12 +130,15 @@ class GeminiLLM:
         self.client = client or httpx.Client(base_url=self.BASE_URL, timeout=settings.llm_timeout_seconds,
                                              headers={"x-goog-api-key": settings.gemini_api_key.get_secret_value()})
 
-    def _body(self, system: str, messages: list[dict]) -> dict:
+    def _body(self, system: str, messages: list[dict], json_schema: dict | None = None) -> dict:
         s = self.settings
+        config = {"temperature": 0 if json_schema else s.llm_temperature, "maxOutputTokens": s.llm_max_tokens}
+        if json_schema:
+            config |= {"responseMimeType": "application/json", "responseSchema": json_schema}
         return {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
                              for m in messages],
-                "generationConfig": {"temperature": s.llm_temperature, "maxOutputTokens": s.llm_max_tokens}}
+                "generationConfig": config}
 
     def _check(self, response: httpx.Response) -> None:
         if response.status_code in (401, 403):
@@ -145,9 +154,9 @@ class GeminiLLM:
         candidates = data.get("candidates") or [{}]
         return "".join(p.get("text", "") for p in candidates[0].get("content", {}).get("parts", []))
 
-    def generate(self, system: str, messages: list[dict]) -> str:
+    def generate(self, system: str, messages: list[dict], json_schema: dict | None = None) -> str:
         try:
-            response = self.client.post(f"/models/{self.model}:generateContent", json=self._body(system, messages))
+            response = self.client.post(f"/models/{self.model}:generateContent", json=self._body(system, messages, json_schema))
         except httpx.TimeoutException:
             raise _timeout(self.settings.llm_timeout_seconds) from None
         except httpx.TransportError as exc:
@@ -182,8 +191,8 @@ class FakeLLM:
         self.name = "fake"
         self.answers, self.error, self.calls = list(answers or ["The notice period is two (2) months [1]."]), error, []
 
-    def generate(self, system: str, messages: list[dict]) -> str:
-        self.calls.append({"system": system, "messages": messages})
+    def generate(self, system: str, messages: list[dict], json_schema: dict | None = None) -> str:
+        self.calls.append({"system": system, "messages": messages, "json_schema": json_schema})
         if self.error:
             raise self.error
         return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]

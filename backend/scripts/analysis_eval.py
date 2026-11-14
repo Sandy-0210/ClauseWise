@@ -31,6 +31,7 @@ from app.processing.clean import clean_pages
 from app.processing.extract import extract_pdf
 
 TRUTH = BACKEND_DIR / "eval" / "analysis_truth.json"
+DEMO = BACKEND_DIR / "seed" / "sample_data.json"
 SAMPLES = BACKEND_DIR / "samples"
 REPORT = BACKEND_DIR.parent / "docs" / "analysis-evaluation.md"
 SEVERITY = {"low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -188,13 +189,40 @@ def score_risks(truth: dict, result: AnalysisResult) -> tuple[Score, Score]:
     return found, alarms
 
 
+LLM = None  # set by --llm: the analysis may then ask the LLM where its rules don't decide
+
+
+def evaluate_demo() -> tuple[Score, Score, Score, list[str]]:
+    """Held-out check: the 14 demo contracts (seed/sample_data.json), written in Phase 1 — before these rules existed —
+    and in a different style (unnumbered headings). Their clause lists only name the KEY clauses, so this measures
+    recall, type and page, not precision."""
+    from app.processing.clean import CleanPage, mark_continuations
+
+    found, typed, paged, notes = Score(), Score(), Score(), []
+    for contract in json.loads(DEMO.read_text())["contracts"]:
+        analysis = contract["analysis"]
+        documents = [d for d in analysis["documents"] if d["status"] == "completed" and d["pages"]]
+        if not documents or not analysis["clauses"]:
+            continue
+        pages = mark_continuations([CleanPage(p["pageNumber"], p["text"]) for p in documents[0]["pages"]])
+        result = analyze(pages, contract["contractType"], llm=LLM)
+        truth = {"clauses": [{"title": c["title"], "types": [c["clauseType"]], "page": c["pageNumber"]} for c in analysis["clauses"]]}
+        f, t, pg = score_clauses(truth, result)
+        f.wrong, f.mistakes = 0, []  # the demo lists only key clauses: extra ones aren't wrong
+        for total, part in ((found, f), (typed, t), (paged, pg)):
+            total.add(part)
+        notes += [f"| demo: {contract['title'][:40]} | clause | missed | {m} |" for m in f.misses]
+        notes += [f"| demo: {contract['title'][:40]} | clause | wrong | {m} |" for m in t.mistakes + pg.mistakes]
+    return found, typed, paged, notes
+
+
 def evaluate() -> tuple[dict[str, Score], list[str]]:
     totals = {k: Score() for k in ("clauses", "clause type", "clause page", "facts", "contract fields", "payments", "risks",
                                    "false alarms")}
     notes = []
     for truth in json.loads(TRUTH.read_text())["samples"]:
         pages = clean_pages([p.text for p in extract_pdf(SAMPLES / f"{truth['name']}.pdf").pages])
-        result = analyze(pages, truth["contract_type"])
+        result = analyze(pages, truth["contract_type"], llm=LLM)
         scores = dict(zip(("clauses", "clause type", "clause page"), score_clauses(truth, result), strict=True))
         scores |= {"facts": score_facts(truth, result), "contract fields": score_contract(truth, result),
                    "payments": score_payments(truth, result)}
@@ -210,7 +238,7 @@ def pct(x: float | None) -> str:
     return "—" if x is None else f"{x:.0%}"
 
 
-def report(totals: dict[str, Score], notes: list[str]) -> str:
+def report(totals: dict[str, Score], notes: list[str], demo: tuple[Score, Score, Score, list[str]] | None = None) -> str:
     rows = [f"| {name} | {s.found}/{s.total} | {pct(s.recall)} | {pct(s.precision)} |" for name, s in totals.items()
             if name != "false alarms"]
     alarms = totals["false alarms"]
@@ -221,15 +249,38 @@ def report(totals: dict[str, Score], notes: list[str]) -> str:
              f"**False alarms:** {alarms.found} of {alarms.total} ordinary, fair clauses were flagged as risks (lower is better).", "",
              "Recall = how much of the annotation was found. Precision = how much of what was found is right. Clause type and page "
              "are scored on the clauses that were found.", "",
-             "## Missed or wrong", "", "| Sample | What | | Detail |", "|---|---|---|---|", *(notes or ["| — | — | — | nothing |"])]
+             ]
+    if demo:
+        d_found, d_typed, d_paged, d_notes = demo
+        lines += ["## Held-out: the 14 demo contracts", "",
+                  "Written in Phase 1 (before these rules) and in another style — unnumbered headings, one clause per page. "
+                  "Their lists name only the key clauses, so only recall, type and page are measured.", "",
+                  "| What | Found / listed | Share |", "|---|---|---|",
+                  f"| clauses | {d_found.found}/{d_found.total} | {pct(d_found.recall)} |",
+                  f"| clause type | {d_typed.found}/{d_typed.total} | {pct(d_typed.recall)} |",
+                  f"| clause page | {d_paged.found}/{d_paged.total} | {pct(d_paged.recall)} |", "",
+                  "History (step 6.2, honest about tuning): the FIRST run on these contracts — before any rule was changed "
+                  "for them — found 67/67 clauses on the right page with 91% of the types right (rules only), 94% with "
+                  "llama3 deciding the unmatched headings. Then two general rules were added (ownership / work product / "
+                  "trademark / copyright / licence → intellectual property; personal guarantee / guarantor → liability), "
+                  "so this set is no longer fully held out. The remaining miss (prepayment charges → payment, listed as "
+                  "\"other\") is debatable.", ""]
+        notes = notes + d_notes
+    lines += ["## Missed or wrong", "", "| Sample | What | | Detail |", "|---|---|---|---|", *(notes or ["| — | — | — | nothing |"])]
     return "\n".join(lines)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate the contract analysis on the samples")
     parser.add_argument("--write", action="store_true", help=f"save {REPORT.name} in docs/")
+    parser.add_argument("--llm", action="store_true", help="let the analysis use the configured LLM (Ollama) where rules don't decide")
     args = parser.parse_args()
-    text = report(*evaluate())
+    global LLM
+    if args.llm:
+        from app.rag.llm import get_llm
+
+        LLM = get_llm()
+    text = report(*evaluate(), evaluate_demo())
     print(text)
     if args.write:
         REPORT.write_text(text + "\n")

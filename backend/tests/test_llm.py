@@ -153,3 +153,24 @@ def test_fake_llm_records_prompts_and_streams():
     assert fake.generate("s", [{"role": "user", "content": "q"}]) == "First [1]."
     assert "".join(fake.stream("s", [])) == "Second [2]."
     assert len(fake.calls) == 2 and fake.calls[0]["system"] == "s"
+
+
+def test_json_schema_is_sent_to_both_providers():
+    schema = {"type": "object", "properties": {"clause_type": {"type": "string", "enum": ["payment", "other"]}}}
+    seen = {}
+
+    def ollama_handler(request):
+        seen["ollama"] = json.loads(request.content)
+        return httpx.Response(200, json={"message": {"content": '{"clause_type": "payment"}'}})
+
+    def gemini_handler(request):
+        seen["gemini"] = json.loads(request.content)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": '{"clause_type": "payment"}'}]}}]})
+
+    assert ollama(ollama_handler).generate(SYSTEM, MESSAGES, json_schema=schema) == '{"clause_type": "payment"}'
+    assert seen["ollama"]["format"] == schema and seen["ollama"]["options"]["temperature"] == 0  # repeatable
+    gemini(gemini_handler).generate(SYSTEM, MESSAGES, json_schema=schema)
+    config = seen["gemini"]["generationConfig"]
+    assert config["responseSchema"] == schema and config["responseMimeType"] == "application/json" and config["temperature"] == 0
+    ollama(ollama_handler).generate(SYSTEM, MESSAGES)
+    assert "format" not in seen["ollama"]  # normal answers are free text

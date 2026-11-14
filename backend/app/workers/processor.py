@@ -10,17 +10,16 @@ What it does, in a loop:
 2. Claim the oldest queued job with SELECT … FOR UPDATE SKIP LOCKED. The row lock means two
    workers can never take the same job, and SKIP LOCKED means the second worker simply takes
    the next job instead of waiting. The claim is committed at once, so the lock is short.
-3. Process it: extract (in a child process, see isolated.py) → clean → chunk → save the pages and
-   chunks, all in one transaction. The document's status and the job's stage/progress are updated
-   on the way, which is what the Upload page's progress bar polls.
+3. Process it: extract (in a child process, see isolated.py) → clean → chunk → embed the chunks
+   into ChromaDB (step 5.2) → save the pages and chunks, all in one transaction. The document's
+   status and the job's stage/progress are updated on the way: the Upload page's progress bar.
 4. On failure:
    - a problem with the file itself (damaged, password, no text, OCR missing…) fails at once with a
      message the user can act on;
    - anything else (database hiccup, crashed child) is retried after a back-off, up to
      JOB_MAX_ATTEMPTS; then it fails with a general message. Details go to the log only.
 
-Embedding (Phase 5) and AI analysis (Phase 6) will become further stages. Until then a document is
-"completed" once its pages and chunks are saved.
+Stages: extracting → chunking → embedding → completed. AI analysis (Phase 6) will be one more stage.
 """
 
 from __future__ import annotations
@@ -43,9 +42,11 @@ from app.core import storage
 from app.core.config import Settings, get_settings
 from app.models import DocumentChunk, DocumentPage, ProcessingJob
 from app.models.enums import ContractStatus, DocumentStatus, JobStage, JobStatus
-from app.processing.chunk import chunk_document
+from app.processing.chunk import Chunk, chunk_document
 from app.processing.clean import clean_pages
 from app.processing.extract import ExtractionError
+from app.rag.embeddings import get_embedder
+from app.rag.vector_store import ChunkVector, get_store
 from app.services.contracts import status_from_dates
 from app.workers.isolated import JobCancelled, extract_isolated
 
@@ -152,6 +153,13 @@ def process_job(db: Session, job_id: int, worker_id: str, settings: Settings, ex
         if not chunks:
             raise ExtractionError("NO_TEXT", "No readable text was found in this PDF. If it is a photo or scan, try a clearer copy.")
 
+        job = _lock_if_ours(db, job_id, worker_id)
+        job.stage, job.progress, job.heartbeat_at = JobStage.EMBEDDING, 85, utc_now()
+        job.document.status = DocumentStatus.EMBEDDING
+        document_id, contract_id, user_id = job.document_id, job.document.contract_id, job.document.contract.user_id
+        db.commit()
+        embed_and_index(document_id, contract_id, user_id, chunks)  # before the MySQL commit, see vector_store.py
+
         job = _lock_if_ours(db, job_id, worker_id)  # saving: everything below is one transaction
         document = job.document
         db.execute(delete(DocumentPage).where(DocumentPage.document_id == document.id))  # a reprocess replaces old results
@@ -190,6 +198,16 @@ def process_job(db: Session, job_id: int, worker_id: str, settings: Settings, ex
         db.rollback()
         logger.exception("Job %d hit an unexpected error", job_id)
         _finish_with_error(db, job_id, worker_id, settings, None, retry=True)
+
+
+def embed_and_index(document_id: int, contract_id: int, user_id: int, chunks: list[Chunk]) -> None:
+    """Step 5.2: chunk texts → vectors (Sentence Transformers) → ChromaDB, replacing the document's old vectors."""
+    vectors = get_embedder().embed_documents([c.content for c in chunks])
+    get_store().replace_document(document_id, [
+        ChunkVector(vector_id=c.vector_id, embedding=v, content=c.content, user_id=user_id, contract_id=contract_id,
+                    document_id=document_id, chunk_index=c.chunk_index, page_start=c.page_start, page_end=c.page_end)
+        for c, v in zip(chunks, vectors, strict=True)
+    ])
 
 
 # ---------- 4. failures ----------
@@ -285,6 +303,9 @@ def main() -> None:
 
     signal.signal(signal.SIGINT, ask_to_stop)
     signal.signal(signal.SIGTERM, ask_to_stop)
+    started = time.monotonic()
+    embedder = get_embedder()  # load the embedding model now, so the first upload doesn't wait for it
+    logger.info("Embedding model %s ready in %.1f s", embedder.model_name, time.monotonic() - started)
     run_worker(once=args.once, stop=stop)
 
 

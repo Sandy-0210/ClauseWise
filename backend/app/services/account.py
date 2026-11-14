@@ -20,6 +20,7 @@ from app.models import (
     User,
     UserSettings,
 )
+from app.rag import vector_store
 from app.schemas.account import AccountDeletion, PasswordChange, ProfileUpdate, SettingsPatch
 from app.services.auth import device_label
 from app.services.documents import stored_files_of
@@ -157,10 +158,11 @@ def delete_account(db: Session, user: User, data: AccountDeletion) -> None:
         raise _field_error(422, "VALIDATION_ERROR", "confirm_email", "That doesn't match your account email.")
     if not verify_password(data.password, user.password_hash):
         raise _field_error(400, "WRONG_PASSWORD", "password", "Your password is incorrect.")
-    email = user.email
-    files = stored_files_of(db, user_id=user.id)
+    email, user_id = user.email, user.id  # read now: after the delete the object can't be refreshed
+    files = stored_files_of(db, user_id=user_id)
     # ON DELETE CASCADE removes contracts, documents, reminders, chats, reports, tokens…
-    db.execute(delete(User).where(User.id == user.id))
+    db.execute(delete(User).where(User.id == user_id))
     db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
     db.commit()
     delete_files(files)  # the uploaded PDFs too, after the database change is saved
+    vector_store.delete_user_quietly(user_id)  # and every vector of this user

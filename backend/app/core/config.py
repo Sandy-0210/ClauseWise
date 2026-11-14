@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     # all-MiniLM-L6-v2 or BAAI/bge-small-en-v1.5 — step 5.3's evaluation decides the default.
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_device: str = "cpu"  # "cpu" gives the same numbers on every run; "mps" (Apple GPU) is faster but not exactly repeatable
+    chroma_dir: str = "storage/chroma"  # the vector index (rebuildable from MySQL); relative paths are inside backend/
 
     # ---------- worker process (step 4.5) ----------
     worker_poll_seconds: float = Field(default=2.0, gt=0)  # how often an idle worker looks for new jobs

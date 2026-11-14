@@ -135,7 +135,7 @@ def test_typed_pdf_is_processed_and_saved(db: Session, owner: User):
     job = queue_document(db, owner, SAMPLES / "rental-agreement.pdf")
     job = run_one(db)
     document = job.document
-    assert (job.status, job.stage, job.progress, job.error_message) == (JobStatus.COMPLETED, JobStage.CHUNKING, 100, None)
+    assert (job.status, job.stage, job.progress, job.error_message) == (JobStatus.COMPLETED, JobStage.EMBEDDING, 100, None)
     assert job.finished_at is not None
     assert (document.status, document.page_count, document.is_scanned) == (DocumentStatus.COMPLETED, 2, False)
     assert document.processed_at is not None and document.contract.status == ContractStatus.ACTIVE

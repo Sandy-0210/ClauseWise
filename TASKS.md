@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (5.2): the demo documents give only 25 chunks for 14 contracts, and much of their text is shared boilerplate; first searches find the right contract type but often the wrong passage ("notice period" → renewal text). Step 5.3 measures this; the evaluation should lean on the real-looking sample contracts too.
 - 2026-11-14 (5.1): our chunks reach **246 real tokens** (our estimate said 186) against all-MiniLM-L6-v2's limit of 256 — numbers like "1,50,000" split into many tokens. Longer chunks would lose their end silently; the embedder now logs it. bge-small-en-v1.5 reads 512. Scores differ per model (an off-topic question: 0.11 MiniLM, 0.35 bge), so the relevance threshold must be tuned per model in 5.3. "What is the CEO's salary?" scores high against an employee's salary clause with both models: similarity alone cannot refuse it.
 - 2026-11-14: **Phase 4 approved** — worker process (extract with OCR + deskew → clean → chunk), 48 endpoints, 329 pytest tests, Newman 0 failures with the worker running, quality report. Merged into `main`, tagged `v0.4-processing`. Next: Phase 5 (RAG), after your go-ahead.
 - 2026-11-14 (4.7): quality report in `docs/processing-quality.md` (`python -m scripts.quality_report --write`). Fixed: 100 DPI scans (31% → 2.4% word errors) and 3° tilt ("Rs. 1,50,000" read as "Rs. 4,50,000" → exact). Still hard: very dusty scans and phone photos (confidence ~64–67, some facts wrong) — they are flagged by `ocr_confidence`; **Phase 7: show a "hard to read, check the original" warning on pages below 85**.
@@ -100,7 +101,7 @@ A task is marked **Completed** only after verification.
 | # | Task | Status |
 |---|---|---|
 | 5.1 | Tools + embeddings: install Sentence Transformers (PyTorch) and ChromaDB, download all-MiniLM-L6-v2 and bge-small-en-v1.5; `app/rag/embeddings.py` (model loaded once); similarity sanity check | Completed |
-| 5.2 | Vector store + indexing: ChromaDB on disk (`storage/chroma`, not in Git), `embedding` stage in the worker, vectors deleted with documents/contracts/accounts, re-index script (MySQL is the source of truth), demo documents indexed | Not Started |
+| 5.2 | Vector store + indexing: ChromaDB on disk (`storage/chroma`, not in Git), `embedding` stage in the worker, vectors deleted with documents/contracts/accounts, re-index script (MySQL is the source of truth), demo documents indexed | Completed |
 | 5.3 | Retrieval + evaluation set: mandatory user/scope filter, top-k, relevance threshold + coverage check; ~40 questions (the frontend's 24 + new ones on the samples, incl. unanswerable); hit-rate@k and MRR; pick the embedding model and threshold from the data; isolation test | Not Started |
 | 5.4 | LLM layer: one interface for Ollama (default), Gemini (optional, your key in `.env`) and a fake for tests; prompt with numbered sources; citations `[n]` → document + page; "not in your documents" path; timeouts; prompt-injection test | Not Started |
 | 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Not Started |

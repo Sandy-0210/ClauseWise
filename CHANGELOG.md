@@ -6,6 +6,7 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 ### Phase 5 — RAG (in progress)
 #### Added
 - Step 5.1: sentence-transformers 6.3.0, torch 2.15.0, chromadb 1.5.9. `app/rag/embeddings.py`: model loaded once per process, offline-first, normalised vectors, bge query instruction, real token counts with a warning for passages over the model's limit. Settings `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`.
+- Step 5.2: `app/rag/vector_store.py` — ChromaDB on disk (`CHROMA_DIR`, telemetry off), one collection per embedding model, user/contract-filtered search, delete by document or user. Worker stage `embedding` (after chunking; model loaded at start-up). Vectors removed when documents, contracts or accounts are deleted. `scripts/reindex.py` (chunks from stored pages, vectors, leftovers, `--rechunk`, `--check`, `--test`); `scripts.seed` runs it (`--no-index` to skip). `clean.mark_continuations()`.
 #### Fixed
 - Alembic's logging setup no longer silences the app's loggers when migrations run in the same process (tests).
 

@@ -17,8 +17,9 @@ from app.core.errors import AppError
 from app.core.storage import delete_files
 from app.models import Contract, Document, ExtractedEntity, User
 from app.models.enums import CONTRACT_TYPE_LABELS, ContractStatus, EntityType, ReminderStatus
+from app.rag import vector_store
 from app.schemas.contract import ContractCreate, ContractUpdate, SortField, StatusTab
-from app.services.documents import stored_files_of
+from app.services.documents import document_ids_of, stored_files_of
 
 EXPIRING_WITHIN_DAYS = 30
 NOT_FOUND = AppError(404, "CONTRACT_NOT_FOUND", "Contract not found.")
@@ -228,9 +229,11 @@ def delete_contracts(db: Session, user: User, ids: list[int]) -> int:
     The database doesn't know about files on disk, so their names are collected first and the files
     are deleted after the commit (if the commit failed, the files must still be there)."""
     files = stored_files_of(db, user_id=user.id, contract_ids=ids)
+    document_ids = document_ids_of(db, user_id=user.id, contract_ids=ids)
     result = db.execute(delete(Contract).where(Contract.id.in_(ids), Contract.user_id == user.id))
     db.commit()
     delete_files(files)
+    vector_store.delete_documents_quietly(document_ids)
     return result.rowcount
 
 

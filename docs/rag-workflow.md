@@ -104,7 +104,13 @@ flowchart TB
   }
 }
 ```
-One Chroma **collection** (`clausewise_chunks`) for all users, with mandatory metadata filtering. The same chunk text and ids are also stored in MySQL `document_chunks` (source of truth, enables re-indexing).
+As built in step 5.2 (`backend/app/rag/vector_store.py`):
+- ChromaDB 1.5 on disk in `backend/storage/chroma` (`CHROMA_DIR`, not in Git), anonymous telemetry **off**.
+- **One collection per embedding model** (`chunks-all-minilm-l6-v2`, …): vectors of different models can't be compared, so switching `EMBEDDING_MODEL` starts an empty collection; `python -m scripts.reindex` fills it.
+- Record id = the chunk's `vector_id`; metadata `user_id, contract_id, document_id, chunk_index, page_start, page_end`; cosine distance (similarity = 1 − distance).
+- MySQL `document_chunks` is the **source of truth**. Vectors are written before the MySQL commit and deleted after it (documents, contracts, accounts); a failed delete is logged and `scripts.reindex` removes the leftovers.
+- The worker's `embedding` stage runs after chunking; the worker loads the model once at start-up.
+- `scripts.reindex` makes missing chunks from the stored (cleaned) page text, so demo documents and re-chunking need no PDF; `--check` reports what is out of step. The seed runs it automatically.
 
 ## 4. Query Details
 

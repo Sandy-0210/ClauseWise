@@ -76,7 +76,7 @@ python3.11 -m venv .venv
 cp .env.example .env               # then put your real MySQL app password in .env
 .venv/bin/python -m scripts.check_db
 .venv/bin/alembic upgrade head     # create / update all tables
-.venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over)
+.venv/bin/python -m scripts.seed   # demo workspace (add --reset to start over); also builds its search index
 .venv/bin/ruff check .             # lint
 .venv/bin/pytest                   # database + API tests (use clausewise_test, leave no data behind)
 ```
@@ -93,7 +93,7 @@ backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job
 ```
 
-Add `--once` to process what's queued and exit.
+Add `--once` to process what's queued and exit. The worker also turns each chunk into a vector for the AI assistant (stored in `backend/storage/chroma`, not in Git). To rebuild that index from MySQL at any time: `.venv/bin/python -m scripts.reindex` (`--check` only reports).
 
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 

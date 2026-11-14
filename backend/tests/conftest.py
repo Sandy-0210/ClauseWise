@@ -70,3 +70,16 @@ def client(db: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def vector_store_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Every test gets its own empty ChromaDB folder: the real storage/chroma index is never touched."""
+    from app.core.config import get_settings
+    from app.rag import vector_store
+
+    folder = tmp_path / "chroma"
+    monkeypatch.setattr(get_settings(), "chroma_dir", str(folder))
+    vector_store._store.cache_clear()
+    yield folder
+    vector_store._store.cache_clear()

@@ -68,7 +68,7 @@ def test_upload_is_processed_end_to_end(client: TestClient, db: Session, owner: 
 
     after = get(client, owner, f"/{doc_id}/status").json()
     assert after == {"document_id": doc_id, "contract_id": body["contract_id"], "status": "completed", "job_status": "completed",
-                     "stage": "chunking", "progress": 100, "error_message": None, "page_count": 2, "chunk_count": 5}
+                     "stage": "embedding", "progress": 100, "error_message": None, "page_count": 2, "chunk_count": 5}
     page = get(client, owner, f"/{doc_id}/pages/2").json()
     assert page["text"].startswith("deducted from the security deposit.\n8. INSPECTION") and page["ocr_used"] is False
     row = get(client, owner, f"/{doc_id}").json()

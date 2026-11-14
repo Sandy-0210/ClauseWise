@@ -3,7 +3,7 @@
 | Version | Status | Last updated |
 |---|---|---|
 | 0.1 | Phase 0 draft — awaiting approval | 2026-11-11 |
-| 0.2 | Status column: Phases 1–3 completed and approved, Phase 4 awaiting approval | 2026-11-14 |
+| 0.2 | Status column: Phases 1–4 completed and approved | 2026-11-14 |
 
 Each phase ends with: **tests run → docs updated → TASKS.md updated → Git checkpoint → your approval.** We never start the next phase without your "approved".
 
@@ -21,7 +21,7 @@ Explain objective → commands → files → explain code → implement → run 
 | **1** | Frontend | Vite+React+TS+Tailwind app, design system, 12 pages + 404, light/dark theme, mock data, mock AI chat | Every page works with mock data; responsive; `npm run build` and lint pass; you approve each page | 8–12 sessions | ✅ Approved 2026-11-13 |
 | **2** | MySQL database | SQLAlchemy models, Alembic migrations, seed script, ER diagram updated | Migrations run on a clean DB; CRUD tests pass | 2–3 sessions | ✅ Approved 2026-11-13 |
 | **3** | FastAPI backend | Auth/JWT, contracts, documents upload, clauses, risks, reminders, chat history, dashboard endpoints | Pytest suite passes; Postman collection runs green | 5–7 sessions | ✅ Approved 2026-11-13 |
-| **4** | Document processing | PDF extraction with page numbers, OCR fallback, cleaning, chunking, status tracking | Sample text + scanned PDFs processed correctly | 2–3 sessions | **Done 2026-11-14** (awaiting approval): typed 0% / scanned 1.1% word errors, all 56 key facts exact; see `docs/processing-quality.md` |
+| **4** | Document processing | PDF extraction with page numbers, OCR fallback, cleaning, chunking, status tracking | Sample text + scanned PDFs processed correctly | 2–3 sessions | ✅ Approved 2026-11-14 (typed 0% / scanned 1.1% word errors, all 56 key facts exact; `docs/processing-quality.md`) |
 | **5** | RAG | Embeddings, ChromaDB, retrieval with user filter, grounded answers with page citations, "insufficient evidence" path | RAG eval baseline recorded; isolation test passes | 3–4 sessions | Not started |
 | **6** | Advanced AI | Summary, clause classification, risks, payments, dates, renewal, comparison, semantic search | Structured outputs validated; results look right on sample contracts | 4–5 sessions | Not started |
 | **7** | Integration | Frontend uses real API; real auth, uploads, chat, dashboard; loading & error states | Full user journey works end-to-end | 3–4 sessions | Not started |

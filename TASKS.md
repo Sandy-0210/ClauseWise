@@ -113,6 +113,18 @@ A task is marked **Completed** only after verification.
 | 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Completed |
 | 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 6 — Advanced AI (plan, awaiting approval)
+| # | Task | Status |
+|---|---|---|
+| 6.1 | Ground truth + evaluation first: annotate the 4 sample contracts (clauses and types, dates, amounts, notice periods, payments, expected risks); `scripts/analysis_eval.py` with precision / recall | Not Started |
+| 6.2 | Clauses: split at numbered headings (unheaded text in blocks), classify from the heading by rules, LLM only for what the rules can't place → `clauses` | Not Started |
+| 6.3 | Facts by rules: parties, effective / expiry dates, notice periods, amounts in Indian format (Rs. 1,50,000), deposit, governing law, jurisdiction, payment schedule → `extracted_entities`, `payment_obligations`, contract fields | Not Started |
+| 6.4 | Risks: a checklist of known red flags per contract type (lock-in, fixed exit charges, long non-compete, auto-renewal with notice, low liability cap, per-day late fees, training bond…), severity, recommendation; extra AI-suggested risks marked as such; risk score / level | Not Started |
+| 6.5 | Plain English: LLM summary and clause explanations built on the extracted facts, every number checked against the source; worker `analyzing` stage; automatic reminders (expiry, renewal-notice deadline, payments) | Not Started |
+| 6.6 | APIs: clauses (list / get / edit / explain again), compare two contracts, semantic search across contracts, reports as JSON snapshots (contract and portfolio) | Not Started |
+| 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Not Started |
+| 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Not Started |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
@@ -133,4 +145,6 @@ A task is marked **Completed** only after verification.
 | D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
 | D6 | Embeddings | **Decided 2026-11-14: Sentence Transformers, all-MiniLM-L6-v2**, relevance threshold 0.20, coverage 0.25 — chosen by the retrieval evaluation (5.3, `docs/rag-evaluation.md`): best ranking and the widest safe threshold range; bge-small-en-v1.5 only works at exactly 0.55 |
 | D7 | Vector index process | **Decided 2026-11-14: ChromaDB as its own server** (`chroma run … --port 8001`, `CHROMA_MODE=server`); embedded mode only for single-process tests/evaluation. Found in 5.5: the API's embedded copy went stale while the worker wrote |
+| D8 | Contract analysis | **Decided 2026-11-14: rules + LLM hybrid** — rules for clause splitting, headed-clause types, dates / amounts / notice periods and a red-flag checklist; the LLM for plain-English summaries and explanations and for AI-suggested extra risks, with every number checked against the clause. A llama3 test classified the painting fee as "termination" and rated a harmless clause "critical" (5–10 s per clause) |
+| D9 | Reports | **Decided 2026-11-14: JSON snapshots** (contract and portfolio) rendered by the frontend; PDF via the browser's print, as in Phase 1 — no server-side PDF library |
 | D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

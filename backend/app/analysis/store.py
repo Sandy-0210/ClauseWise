@@ -53,7 +53,8 @@ def save_analysis(db: Session, document: Document, result: AnalysisResult) -> di
     db.execute(delete(Clause).where(Clause.document_id == document.id))
     db.execute(delete(ExtractedEntity).where(ExtractedEntity.document_id == document.id))
     clause_rows = {c.title: Clause(contract_id=contract.id, document_id=document.id, clause_type=c.clause_type, title=c.title.title()[:255],
-                                   original_text=c.text, plain_english=c.plain_english, page_number=c.page_start,
+                                   original_text=c.text, plain_english=c.plain_english,
+                                   plain_english_source="ai" if c.plain_english else None, page_number=c.page_start,
                                    confidence=round(c.confidence, 2), importance=c.importance) for c in result.clauses}
     db.add_all(clause_rows.values())
     db.add_all(ExtractedEntity(contract_id=contract.id, document_id=document.id, entity_type=f.entity_type, label=f.label[:120],

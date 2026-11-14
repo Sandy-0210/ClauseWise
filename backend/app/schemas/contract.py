@@ -110,6 +110,7 @@ class ClauseOut(_Orm):
     title: str
     original_text: str
     plain_english: str | None
+    plain_english_source: str | None = Field(default=None, description="ai = written by the AI (check it against the text); user = edited")
     page_number: int
     importance: Importance
     confidence: Decimal | None

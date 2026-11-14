@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (6.6): 66 endpoints. Correction to 6.5: AI explanations were NOT marked as AI-written until 6.6 added `clauses.plain_english_source` (migration `b8ca5249048d`).
 - 2026-11-14 (6.5): the worker now analyses every upload (~30–60 s with llama3): clauses, facts, payments, risks, summary, up to 8 clause explanations, reminders. LLM text is used only if every number in it is in the contract or its facts; otherwise (or without a model) a template summary. Clause explanations can still be subtly wrong in meaning (e.g. a liability cap described as a time limit) — they're stored as AI-written; review them in 6.7.
 - 2026-11-14 (6.4): risks 7/7 required on the samples with 0 false alarms on 14 fair clauses; demo contracts 13/17 (that list was seen first, so not held out). AI-suggested risks are off by default (`ANALYSIS_AI_RISKS`) — they mostly repeated the checklist and misjudged standard terms. Risk perspective is the weaker party; a client-side or landlord-side view would need a setting (later).
 - 2026-11-14 (6.3): facts 26/26, contract fields 18/18, payments 4/4 (precision 100%) on the samples; held-out demo facts that are written in their text 42/56 → 56/56 after the "made on" rule. The demo data's own entities include values its pages never mention (Phase 1 mock) — they aren't scored.
@@ -126,7 +127,7 @@ A task is marked **Completed** only after verification.
 | 6.3 | Facts by rules: parties, effective / expiry dates, notice periods, amounts in Indian format (Rs. 1,50,000), deposit, governing law, jurisdiction, payment schedule → `extracted_entities`, `payment_obligations`, contract fields | Completed |
 | 6.4 | Risks: a checklist of known red flags per contract type (lock-in, fixed exit charges, long non-compete, auto-renewal with notice, low liability cap, per-day late fees, training bond…), severity, recommendation; extra AI-suggested risks marked as such; risk score / level | Completed |
 | 6.5 | Plain English: LLM summary and clause explanations built on the extracted facts, every number checked against the source; worker `analyzing` stage; automatic reminders (expiry, renewal-notice deadline, payments) | Completed |
-| 6.6 | APIs: clauses (list / get / edit / explain again), compare two contracts, semantic search across contracts, reports as JSON snapshots (contract and portfolio) | Not Started |
+| 6.6 | APIs: clauses (list / get / edit / explain again), compare two contracts, semantic search across contracts, reports as JSON snapshots (contract and portfolio) | Completed |
 | 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Not Started |
 | 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Not Started |
 

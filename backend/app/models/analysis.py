@@ -42,6 +42,9 @@ class Clause(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     original_text: Mapped[str] = mapped_column(Text, nullable=False)  # exact wording from the PDF
     plain_english: Mapped[str | None] = mapped_column(Text)  # AI explanation
+    # Who wrote plain_english: "ai" (the analysis, or "explain again") or "user" (edited). Step 6.6: the meaning of an AI
+    # explanation can't be checked automatically, so the app labels it.
+    plain_english_source: Mapped[str | None] = mapped_column(String(10))
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     confidence: Mapped[Decimal | None] = mapped_column(Score)
     importance: Mapped[Importance] = mapped_column(db_enum(Importance), nullable=False, server_default=Importance.MEDIUM.value)

@@ -176,11 +176,19 @@ def llm_summary(llm, result: AnalysisResult, contract_type: ContractType | None,
     return summary, bullets
 
 
-def explain(llm, clause: ClauseResult) -> str | None:
+def explain(llm, clause: ClauseResult, *, raise_llm_errors: bool = False) -> str | None:
+    """`raise_llm_errors`: on request ("explain again") the user must hear that the model is down; in the worker it isn't fatal."""
+    from app.rag.llm import LLMError
+
     try:
         reply = json.loads(llm.generate(EXPLAIN_PROMPT, [{"role": "user", "content": f"{clause.title}\n{clause.text[:2000]}"}],
                                         json_schema=EXPLAIN_SCHEMA))
         text = re.sub(r"\s+", " ", reply["plain_english"]).strip()
+    except LLMError:
+        if raise_llm_errors:
+            raise
+        logger.warning("Could not explain clause %r: the LLM is unavailable", clause.title)
+        return None
     except Exception as exc:
         logger.warning("Could not explain clause %r: %s", clause.title, exc)
         return None

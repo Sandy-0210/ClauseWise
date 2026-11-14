@@ -7,6 +7,7 @@
 | 0.3 | Phase 3 complete — 47 endpoints ✅; rows without ✅ are planned for Phases 5–6 | 2026-11-13 |
 | 0.4 | Phase 4: `GET /documents/{id}/chunks` (48 endpoints), `page_count` + `chunk_count` in the status, page text filled in by the worker | 2026-11-14 |
 | 0.5 | Phase 5: the 8 chat endpoints (56 endpoints) | 2026-11-14 |
+| 0.6 | Phase 6: clauses, compare, semantic search, reports (66 endpoints) | 2026-11-14 |
 
 ---
 
@@ -139,8 +140,8 @@ Access tokens carry `sid` (the sign-in's `refresh_tokens.id`) so the API knows "
 | POST | `/contracts/bulk` | ✅ `{ids[1–100], action: archive\|restore\|delete}` → `{action, affected}`; ids you don't own are skipped |
 | POST | `/contracts/{id}/reanalyze` | Re-run AI analysis |
 | GET | `/contracts/{id}/timeline` | Key dates and events |
-| POST | `/contracts/compare` | `{contract_a_id, contract_b_id}` → comparison table |
-| GET | `/contracts/search/semantic` | `?q=contracts with auto renewal` — NL search |
+| POST | `/contracts/compare` | ✅ `{contract_a_id, contract_b_id}` (two of yours, different; 422 `SAME_CONTRACT`) → `{contract_a, contract_b, rows[{aspect, a, b, same}], differences[]}`: type, counterparty, dates, auto-renewal, notice, value, law, risk, payments, the clause types each has, the risks found — facts only, no AI |
+| GET | `/contracts/search/semantic` | ✅ `?q=contracts with auto renewal&limit=10` (q 2–300 chars) → `{query, results[{contract_id, contract_title, contract_type, document_id, page_number, snippet, score, matches}]}`: your contracts whose text matches the MEANING, one row each with its best passage (the sentence that matches best); a passage must pass the relevance threshold AND contain some of the query's words |
 
 Example — list (`GET /api/v1/contracts?status=expiring_soon&sort_by=expiry_date&order=asc`):
 ```json
@@ -170,15 +171,15 @@ Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in
 
 Storage: `backend/storage/uploads/` (`UPLOAD_DIR`, ignored by Git), random `uuid4.pdf` names, mode `600`, written to a hidden temporary name and renamed only after all checks pass. Deleting a contract, many contracts or an account also deletes their files (after the database commit).
 
-### 2.6 Clauses — `/contracts/{id}/clauses`
-_Not built in Phase 3: a contract's clauses already come with `GET /contracts/{id}`. These separate endpoints arrive with clause editing and re-explaining in Phase 6._
+### 2.6 Clauses ✅ (Phase 6)
+Filled by the worker's analysis after every upload. `plain_english_source`: `ai` (written by the AI — its numbers are checked against the clause, its meaning isn't, so the app labels it) or `user`.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/contracts/{id}/clauses` | List (filter `clause_type`) |
-| GET | `/clauses/{clause_id}` | One clause |
-| PATCH | `/clauses/{clause_id}` | Edit type/title/plain-English text |
-| POST | `/clauses/{clause_id}/explain` | Re-generate a simpler explanation |
+| GET | `/contracts/{id}/clauses` | ✅ `?clause_type=` → `[{id, clause_type, title, original_text, plain_english, plain_english_source, page_number, importance, confidence}]` in page order |
+| GET | `/clauses/{clause_id}` | ✅ One clause (404 `CLAUSE_NOT_FOUND` for someone else's) |
+| PATCH | `/clauses/{clause_id}` | ✅ `{clause_type?, title?, plain_english?}` — your own explanation is marked `user` |
+| POST | `/clauses/{clause_id}/explain` | ✅ The AI explains it again → `ai`; 422 `EXPLANATION_FAILED` if its text states a number the clause doesn't contain (the old text stays); 503/504 if the model is unavailable |
 
 ### 2.7 Extracted entities & payments
 | Method | Path | Description |
@@ -229,16 +230,15 @@ Answers come only from the chat's contracts (scope `all` = every contract you ow
 |---|---|---|
 | GET | `/dashboard` | One response with everything the page shows: `stats {total_contracts, active_contracts, expiring_in_30_days, high_risk_contracts, open_risks, portfolio_value}`, `risk_distribution[4]`, `contracts_by_type[]`, `expiry_timeline[12 months, YYYY-MM]`, `upcoming_deadlines[]` (pending, ≤ 30 days incl. overdue), `needs_attention[5]`, `recent_activity[10]`. (The Phase 0 plan split this into `/stats`, `/charts`, `/activity`; the page always needs all of it, so it is one request.) |
 
-### 2.12 Reports — `/reports`
-_Planned for Phase 6._
+### 2.12 Reports — `/reports` ✅ (Phase 6, decision D9)
+A report is a JSON **snapshot** in the frontend's report layout (the same keys as the demo reports); later changes to the contract don't change it. PDFs come from the browser's print, not the server.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/reports` | `{contract_id, report_type}` → generate |
-| GET | `/reports` | List generated reports |
-| GET | `/reports/{id}` | Report JSON |
-| GET | `/reports/{id}/download` | PDF download, rendered on the server (e.g. WeasyPrint) from the stored JSON snapshot. Phase 1 uses the browser's print-to-PDF with print CSS |
-| DELETE | `/reports/{id}` | Delete |
+| POST | `/reports` | ✅ `{kind: contract, contract_id}` or `{kind: portfolio}` → `201 {id, kind, title, contract_id, generated_at, content}`. Contract content: `contract, executiveSummary, detailedSummary, keyTerms, clauses (with plainEnglishSource), risks (not dismissed), payments, dates, notLegalAdvice`; portfolio content: `totals, byType, riskDistribution, riskiest, expiring, upcoming` (the dashboard's numbers) |
+| GET | `/reports` | ✅ My reports, newest first (without content) |
+| GET | `/reports/{id}` | ✅ One report with its content (404 `REPORT_NOT_FOUND`) |
+| DELETE | `/reports/{id}` | ✅ `204` |
 
 ## 3. Example: upload a contract
 
@@ -261,4 +261,4 @@ Content-Type: application/json
 Then poll `GET /documents/16/status` (`job_status: "queued"` until the Phase 4 processor picks it up).
 
 ## 4. Status
-Phase 5 (2026-11-14): **56 endpoints** (+8 chat), 438 pytest tests, Postman 77 requests incl. the AI assistant (≈ 375 assertions). Phase 4 (2026-11-14): 48 endpoints, 329 pytest tests; the Postman collection has 64 requests (≈ 310 assertions) and now uploads, polls until the worker has finished, and checks page text and chunks. Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Reports, per-clause endpoints and semantic search (Phase 6) are still plans.
+Phase 5 (2026-11-14): **56 endpoints** (+8 chat), 438 pytest tests, Postman 77 requests incl. the AI assistant (≈ 375 assertions). Phase 4 (2026-11-14): 48 endpoints, 329 pytest tests; the Postman collection has 64 requests (≈ 310 assertions) and now uploads, polls until the worker has finished, and checks page text and chunks. Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Phase 6 (2026-11-14): 66 endpoints with clauses, compare, semantic search and reports.

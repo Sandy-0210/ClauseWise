@@ -13,6 +13,11 @@ pypdfium2==5.15.2          # renders a PDF page to an image for OCR (self-contai
 pytesseract==0.3.13        # calls the Tesseract OCR program (install it with: brew install tesseract)
 pillow==13.0.0             # images: OCR input, scanned sample PDFs
 
+# RAG (Phase 5)
+sentence-transformers==6.3.0  # turns text into embedding vectors (models download from Hugging Face once, then cached)
+torch==2.15.0              # the maths library Sentence Transformers runs on (CPU; ~700 MB)
+chromadb==1.5.9            # vector database on disk: stores chunk vectors, finds the nearest ones
+
 # Database
 SQLAlchemy==2.1.8          # ORM: tables as Python classes, safe parameterised queries
 alembic==1.20.1            # versioned schema migrations

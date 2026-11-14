@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     chunk_size: int = Field(default=900, ge=200, le=4000)  # characters per chunk (~150–200 words)
     chunk_overlap: int = Field(default=150, ge=0)  # characters repeated from the previous chunk
 
+    # ---------- RAG (Phase 5) ----------
+    # all-MiniLM-L6-v2 or BAAI/bge-small-en-v1.5 — step 5.3's evaluation decides the default.
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_device: str = "cpu"  # "cpu" gives the same numbers on every run; "mps" (Apple GPU) is faster but not exactly repeatable
+
     # ---------- worker process (step 4.5) ----------
     worker_poll_seconds: float = Field(default=2.0, gt=0)  # how often an idle worker looks for new jobs
     job_heartbeat_seconds: int = Field(default=10, ge=1)  # a busy worker says "still alive" this often

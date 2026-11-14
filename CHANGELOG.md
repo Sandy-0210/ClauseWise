@@ -3,6 +3,12 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 5 — RAG (in progress)
+#### Added
+- Step 5.1: sentence-transformers 6.3.0, torch 2.15.0, chromadb 1.5.9. `app/rag/embeddings.py`: model loaded once per process, offline-first, normalised vectors, bge query instruction, real token counts with a warning for passages over the model's limit. Settings `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`.
+#### Fixed
+- Alembic's logging setup no longer silences the app's loggers when migrations run in the same process (tests).
+
 ### Phase 4 — Document processing (completed 2026-11-14)
 #### Added
 - Step 4.1: pypdfium2 5.15.2, pytesseract 0.3.13, Pillow 13.0.0, fpdf2 2.9.0; Tesseract 5.5.4 (`brew install tesseract`, English). `scripts/make_samples.py` writes 5 fictional sample contracts to `backend/samples/` (typed rental, NDA, job offer; a scanned rental agreement; a typed service agreement with a scanned annexure) plus `samples/ground-truth/*.txt`, byte-identical on every run.

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core import storage
 from app.core.errors import AppError
-from app.models import Contract, Document, DocumentPage, ProcessingJob, User
+from app.models import Contract, Document, DocumentChunk, DocumentPage, ProcessingJob, User
 from app.models.enums import ContractStatus, ContractType, DocumentStatus, JobStage, JobStatus
 from app.services.activity import log_activity
 
@@ -169,9 +169,30 @@ def processing_status(db: Session, user: User, document_id: int) -> dict:
     d = get_owned(db, user, document_id)
     job = db.scalar(select(ProcessingJob).where(ProcessingJob.document_id == d.id).order_by(ProcessingJob.id.desc()).limit(1))
     done = d.status == DocumentStatus.COMPLETED
+    chunk_count = db.scalar(select(func.count()).select_from(DocumentChunk).where(DocumentChunk.document_id == d.id))
     return {"document_id": d.id, "contract_id": d.contract_id, "status": d.status, "job_status": job.status if job else None,
             "stage": job.stage if job else None, "progress": 100 if done else (job.progress if job else 0),
-            "error_message": d.error_message or (job.error_message if job else None)}
+            "error_message": d.error_message or (job.error_message if job else None), "page_count": d.page_count,
+            "chunk_count": chunk_count}
+
+
+def chunks(db: Session, user: User, document_id: int, *, page: int, page_size: int) -> dict:
+    """The passages RAG searches, in reading order. Only for documents whose processing finished."""
+    d = get_owned(db, user, document_id)
+    if d.status == DocumentStatus.FAILED:
+        raise AppError(409, "PROCESSING_FAILED", "This document's processing failed, so it has no text passages. Try again.")
+    if d.status != DocumentStatus.COMPLETED:
+        raise AppError(409, "TEXT_NOT_READY", "The text isn't ready yet — the document is still being processed.")
+    total = db.scalar(select(func.count()).select_from(DocumentChunk).where(DocumentChunk.document_id == d.id))
+    total_pages = max(1, -(-total // page_size))
+    page = min(page, total_pages)
+    rows = db.scalars(
+        select(DocumentChunk).where(DocumentChunk.document_id == d.id).order_by(DocumentChunk.chunk_index)
+        .offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    items = [{"chunk_index": c.chunk_index, "page_start": c.page_start, "page_end": c.page_end, "content": c.content,
+              "char_count": len(c.content), "token_count": c.token_count} for c in rows]
+    return {"document_id": d.id, "items": items, "total": total, "page": page, "page_size": page_size, "total_pages": total_pages}
 
 
 def file_path(db: Session, user: User, document_id: int):

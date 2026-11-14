@@ -5,6 +5,7 @@
 | 0.1 | Phase 0 plan — implemented in Phases 3–7 | 2026-11-11 |
 | 0.2 | Phase 3 in progress — implemented endpoints marked ✅ with real examples | 2026-11-13 |
 | 0.3 | Phase 3 complete — 47 endpoints ✅; rows without ✅ are planned for Phases 5–6 | 2026-11-13 |
+| 0.4 | Phase 4: `GET /documents/{id}/chunks` (48 endpoints), `page_count` + `chunk_count` in the status, page text filled in by the worker | 2026-11-14 |
 
 ---
 
@@ -159,9 +160,10 @@ Notes: money is a decimal **string** (`"1080000.00"`) so no precision is lost in
 | POST | `/documents/upload` | multipart: `file` (required), `contract_id?` (new version of one of your non-archived contracts), `title?`, `contract_type?`, `counterparty?` → **`202 {document_id, contract_id, job_id, status, new_contract}`**. Without `contract_id` a contract is created (title from the file name, type guessed from it, status `processing`). Checks on the server: content starts with `%PDF-` (400 `NOT_A_PDF`), opens (400 `PDF_DAMAGED`), not encrypted (400 `PDF_PASSWORD_PROTECTED`), not empty / has pages, ≤ `MAX_PDF_PAGES` pages (400 `PDF_TOO_MANY_PAGES`, default 300), ≤ `MAX_UPLOAD_MB` (413 `FILE_TOO_LARGE`, refused from `Content-Length` before reading), not a file you already uploaded (409 `DUPLICATE_FILE` with where it is; per user) |
 | GET | `/documents` | Tabs `status=all\|completed\|processing\|failed` + `status_counts`; `contract_id`, `search` (file name or contract title); `sort_by=uploaded_at\|name\|size\|pages`; pages. Rows include contract title and `is_only_document` |
 | GET | `/documents/{id}` | One row |
-| GET | `/documents/{id}/status` | `{document_id, contract_id, status, job_status, stage, progress, error_message}` — polled by the Upload page |
+| GET | `/documents/{id}/status` | `{document_id, contract_id, status, job_status, stage, progress, error_message, page_count, chunk_count}` — polled by the Upload page. Status goes `uploaded → extracting → chunking → completed` (or `failed` with a message the user can act on). The worker process must be running |
 | GET | `/documents/{id}/file` | The PDF, streamed: `Content-Disposition: inline; filename*=UTF-8''…`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. 404 `FILE_NOT_AVAILABLE` for seeded demo documents (no real PDF) |
-| GET | `/documents/{id}/pages/{n}` | `{page_number, page_count, text, ocr_used}` · 404 beyond the last page · 409 `TEXT_NOT_READY` until Phase 4 has extracted it |
+| GET | `/documents/{id}/pages/{n}` | `{page_number, page_count, text, ocr_used}`: the cleaned text (no repeated header or page number; `ocr_used` for scanned pages) · 404 beyond the last page · 409 `TEXT_NOT_READY` until the worker has processed it |
+| GET | `/documents/{id}/chunks` | ✅ `?page=&page_size=` (≤ 100) → `{document_id, items[{chunk_index, page_start, page_end, content, char_count, token_count}], total, page, page_size, total_pages}`: the ≤ 900-character passages RAG searches, in reading order · 409 `TEXT_NOT_READY` while processing, `PROCESSING_FAILED` after a failure |
 | POST | `/documents/{id}/reprocess` | Failed documents only (409 `NOT_FAILED` otherwise) → `202` with a new job |
 | DELETE | `/documents/{id}` | `204` and the file is removed · 409 `ONLY_DOCUMENT` for a contract's only document (delete the contract) — except a failed first upload, whose empty draft contract is deleted with it |
 
@@ -258,4 +260,4 @@ Content-Type: application/json
 Then poll `GET /documents/16/status` (`job_status: "queued"` until the Phase 4 processor picks it up).
 
 ## 4. Status
-Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Chat (Phase 5), reports and per-clause endpoints (Phase 6) are still plans.
+Phase 4 (2026-11-14): 48 endpoints, 320 pytest tests; the Postman collection has 64 requests (≈ 310 assertions) and now uploads, polls until the worker has finished, and checks page text and chunks. Phase 3 complete (2026-11-13): the 47 endpoints marked ✅ are implemented and covered by **223 pytest tests** and the **Postman collection** in `postman/` (56 requests, 244 assertions, run with Newman — see `postman/README.md`). The always-current reference is the generated Swagger UI at `/docs`. Chat (Phase 5), reports and per-clause endpoints (Phase 6) are still plans.

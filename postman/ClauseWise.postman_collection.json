@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ClauseWise API",
-    "description": "Every ClauseWise endpoint, in the order a real user would use them. Run the whole collection top to bottom: it registers a throw-away account, signs in (the token is saved automatically), exercises contracts, reminders, uploads, risks, dashboard and account endpoints, then deletes the account again — so it never changes the demo data.\n\nCommand line: `npx newman run postman/ClauseWise.postman_collection.json -e postman/ClauseWise.local.postman_environment.json --working-dir postman`",
+    "description": "Every ClauseWise endpoint, in the order a real user would use them. Run the whole collection top to bottom: it registers a throw-away account, signs in (the token is saved automatically), exercises contracts, reminders, uploads, risks, dashboard and account endpoints, then deletes the account again — so it never changes the demo data.\n\nCommand line: `npx newman run postman/ClauseWise.postman_collection.json -e postman/ClauseWise.local.postman_environment.json --working-dir postman` — with the API AND the worker running.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -874,7 +874,7 @@
     },
     {
       "name": "5. Documents",
-      "description": "Upload real PDF files (multipart/form-data) from postman/fixtures/.",
+      "description": "Upload real PDF files (multipart/form-data) from postman/fixtures/, then follow processing by the worker.",
       "item": [
         {
           "name": "Upload PDF (new contract)",
@@ -1035,9 +1035,10 @@
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                   "const s = pm.response.json();",
-                  "pm.test(\"Queued, waiting for Phase 4's processor\", () => {",
-                  "    pm.expect(s.job_status).to.eql(\"queued\");",
+                  "pm.test(\"Queued, running or already done (the worker may be quick)\", () => {",
+                  "    pm.expect(s.job_status).to.be.oneOf([\"queued\", \"running\", \"completed\"]);",
                   "    pm.expect(s.progress).to.be.within(0, 100);",
+                  "    pm.expect(s).to.include.keys(\"page_count\", \"chunk_count\");",
                   "});"
                 ]
               }
@@ -1101,15 +1102,40 @@
           }
         },
         {
-          "name": "Page text before processing → 409",
+          "name": "Wait until the upload is processed",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait half a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollCount\")) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Error code is TEXT_NOT_READY\", () => pm.expect(pm.response.json().error.code).to.eql(\"TEXT_NOT_READY\"));"
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "const tries = (pm.environment.get(\"pollCount\") || 0) + 1;",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && tries < 40) {",
+                  "    pm.environment.set(\"pollCount\", tries);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
+                  "} else {",
+                  "    pm.environment.unset(\"pollCount\");",
+                  "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
+                  "",
+                  "    pm.test(\"Completed: 2 pages, 5 chunks\", () => {",
+                  "        pm.expect(s.status).to.eql(\"completed\");",
+                  "        pm.expect(s.progress).to.eql(100);",
+                  "        pm.expect(s.page_count).to.eql(2);",
+                  "        pm.expect(s.chunk_count).to.eql(5);",
+                  "    });",
+                  "}"
                 ]
               }
             }
@@ -1117,7 +1143,65 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/documents/{{documentId}}/pages/1"
+            "url": "{{baseUrl}}/documents/{{documentId}}/status",
+            "description": "Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+          }
+        },
+        {
+          "name": "Page text after processing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"Clean text: the sentence from page 1 continues, no repeated header\", () => {",
+                  "    pm.expect(p.text.startsWith(\"deducted from the security deposit.\")).to.eql(true);",
+                  "    pm.expect(p.text).to.not.include(\"SAMPLE (FICTIONAL)\");",
+                  "    pm.expect(p.text).to.not.include(\"Page 2 of 2\");",
+                  "});",
+                  "pm.test(\"Typed page: no OCR needed\", () => pm.expect(p.ocr_used).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{documentId}}/pages/2"
+          }
+        },
+        {
+          "name": "Chunks (what the AI assistant will search)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "pm.test(\"5 chunks of at most 900 characters, in order\", () => {",
+                  "    pm.expect(c.total).to.eql(5);",
+                  "    pm.expect(c.items.map(x => x.chunk_index)).to.eql([0, 1, 2, 3, 4]);",
+                  "    c.items.forEach(x => pm.expect(x.char_count).to.be.at.most(900));",
+                  "});",
+                  "pm.test(\"The sentence across the page break is one chunk, pages 1–2\", () => {",
+                  "    const across = c.items.find(x => x.content.includes(\"remaining lock-in months shall be deducted from the security deposit\"));",
+                  "    pm.expect(across.page_start).to.eql(1);",
+                  "    pm.expect(across.page_end).to.eql(2);",
+                  "});",
+                  "pm.test(\"No internal ids exposed\", () => pm.expect(c.items[0]).to.not.have.property(\"vector_id\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{documentId}}/chunks?page=1&page_size=20"
           }
         },
         {
@@ -1138,6 +1222,181 @@
             "method": "POST",
             "header": [],
             "url": "{{baseUrl}}/documents/{{documentId}}/reprocess"
+          }
+        },
+        {
+          "name": "Upload a PDF with only blank pages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.environment.set(\"blankDocumentId\", pm.response.json().document_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/documents/upload",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "fixtures/blank-pages.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Wait until the blank PDF fails",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait half a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollCount\")) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "const tries = (pm.environment.get(\"pollCount\") || 0) + 1;",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && tries < 40) {",
+                  "    pm.environment.set(\"pollCount\", tries);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
+                  "} else {",
+                  "    pm.environment.unset(\"pollCount\");",
+                  "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
+                  "",
+                  "    pm.test(\"Failed, with a message the user can act on\", () => {",
+                  "        pm.expect(s.status).to.eql(\"failed\");",
+                  "        pm.expect(s.error_message).to.be.a(\"string\").and.not.empty;",
+                  "        pm.expect(s.chunk_count).to.eql(0);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{blankDocumentId}}/status",
+            "description": "Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+          }
+        },
+        {
+          "name": "Chunks of a failed document → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error code is PROCESSING_FAILED\", () => pm.expect(pm.response.json().error.code).to.eql(\"PROCESSING_FAILED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{blankDocumentId}}/chunks"
+          }
+        },
+        {
+          "name": "Try again (reprocess the failed document)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"Queued again\", () => pm.expect(pm.response.json().status).to.eql(\"uploaded\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{blankDocumentId}}/reprocess"
+          }
+        },
+        {
+          "name": "Wait until the retry fails again",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait half a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollCount\")) { setTimeout(() => {}, 500); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "const tries = (pm.environment.get(\"pollCount\") || 0) + 1;",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && tries < 40) {",
+                  "    pm.environment.set(\"pollCount\", tries);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
+                  "} else {",
+                  "    pm.environment.unset(\"pollCount\");",
+                  "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
+                  "",
+                  "    pm.test(\"Still no text, so it fails again\", () => pm.expect(s.status).to.eql(\"failed\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{blankDocumentId}}/status",
+            "description": "Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+          }
+        },
+        {
+          "name": "Delete the failed upload (its draft contract goes too)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{blankDocumentId}}"
           }
         },
         {

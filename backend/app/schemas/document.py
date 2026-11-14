@@ -54,6 +54,8 @@ class ProcessingStatus(BaseModel):
     stage: JobStage | None
     progress: int = Field(ge=0, le=100)
     error_message: str | None
+    page_count: int
+    chunk_count: int = Field(description="Searchable text passages saved so far (0 until processing finishes)")
 
 
 class PageText(BaseModel):
@@ -62,3 +64,23 @@ class PageText(BaseModel):
     page_count: int
     text: str
     ocr_used: bool
+
+
+class ChunkOut(BaseModel):
+    """One passage of the document as RAG will search it (step 4.4)."""
+
+    chunk_index: int
+    page_start: int
+    page_end: int = Field(description="Equals page_start unless the passage crosses a page break")
+    content: str
+    char_count: int
+    token_count: int = Field(description="Estimate: words + punctuation marks")
+
+
+class ChunkPage(BaseModel):
+    document_id: int
+    items: list[ChunkOut]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

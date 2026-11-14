@@ -11,7 +11,7 @@ Why a settings class instead of os.getenv() everywhere?
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     ocr_max_pixels: int = Field(default=40_000_000, ge=1_000_000)  # an A4 page at 300 DPI is ~8.7 million
     ocr_page_timeout_seconds: int = Field(default=60, ge=1)  # Tesseract is stopped after this per page
     extract_timeout_seconds: int = Field(default=600, ge=1)  # whole-document deadline, checked between pages
+    chunk_size: int = Field(default=900, ge=200, le=4000)  # characters per chunk (~150–200 words)
+    chunk_overlap: int = Field(default=150, ge=0)  # characters repeated from the previous chunk
+
+    @model_validator(mode="after")
+    def _overlap_smaller_than_chunk(self) -> "Settings":
+        if self.chunk_overlap >= self.chunk_size // 2:
+            raise ValueError("CHUNK_OVERLAP must be less than half of CHUNK_SIZE")
+        return self
 
     # Password for the demo account created by scripts/seed.py (development only).
     # If empty, the seed generates one and saves it to backend/.env.

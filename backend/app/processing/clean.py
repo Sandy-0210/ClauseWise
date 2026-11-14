@@ -136,7 +136,7 @@ def drop_junk(lines: list[str]) -> list[str]:
 # ---------- 5. lines → paragraphs ----------
 
 
-def _is_heading(line: str) -> bool:
+def is_heading(line: str) -> bool:
     letters = [ch for ch in line if ch.isalpha()]
     return len(line) <= 80 and len(letters) >= 3 and sum(ch.isupper() for ch in letters) / len(letters) > 0.8
 
@@ -151,7 +151,7 @@ def ends_sentence(line: str) -> bool:
 
 
 def starts_new_paragraph(line: str) -> bool:
-    return bool(LIST_OR_HEADING.match(line) or LABEL.match(line)) or _is_heading(line)
+    return bool(LIST_OR_HEADING.match(line) or LABEL.match(line)) or is_heading(line)
 
 
 def join_hyphenated(first: str, second: str) -> str | None:
@@ -178,7 +178,7 @@ def to_paragraphs(lines: list[str]) -> list[str]:
         hyphenated = join_hyphenated(current, line)
         if hyphenated is not None:
             current = hyphenated
-        elif ends_sentence(current) or _is_heading(current) or starts_new_paragraph(line):
+        elif ends_sentence(current) or is_heading(current) or starts_new_paragraph(line):
             paragraphs.append(current)
             current = line
         else:

@@ -86,7 +86,7 @@ A task is marked **Completed** only after verification.
 | 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Completed |
 | 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Completed |
 | 4.3 | Text cleaning: hyphenation, whitespace, ligatures, repeated headers/footers, page numbers | Completed |
-| 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Not Started |
+| 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Completed |
 | 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Not Started |
 | 4.6 | API + live run: real page text, chunks view, reprocess, Postman upload → poll → completed | Not Started |
 | 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Not Started |

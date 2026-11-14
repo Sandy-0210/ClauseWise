@@ -12,8 +12,8 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 ✅ **Phase 2 — MySQL database** completed and approved (2026-11-13): 22 tables, Alembic migrations, demo seed, 46 tests.
 ✅ **Phase 3 — FastAPI backend** completed and approved (2026-11-13): 47 endpoints (auth with JWT, contracts, reminders, risks, dashboard, account, PDF uploads), 223 pytest tests, Postman collection.
 ✅ **Phase 4 — Document processing** completed and approved (2026-11-14): a separate worker process extracts text per page (pypdf, Tesseract OCR with deskew for scans), cleans it, splits it into ~900-character chunks with page numbers; 48 endpoints, 329 pytest tests, quality report in [docs/processing-quality.md](docs/processing-quality.md).
-🟡 **Phase 5 — RAG** done, awaiting approval (2026-11-14): an AI assistant that answers from your own contracts with page citations — Sentence Transformers + ChromaDB retrieval, a local LLM through Ollama (llama3), streaming answers with Stop, follow-up questions; 59/60 evaluation questions fully correct ([docs/rag-evaluation.md](docs/rag-evaluation.md)); 56 endpoints, 438 pytest tests.
-Next: Phase 6 (advanced AI), after your approval. See [TASKS.md](TASKS.md).
+✅ **Phase 5 — RAG** completed and approved (2026-11-14): an AI assistant that answers from your own contracts with page citations — Sentence Transformers + ChromaDB retrieval, a local LLM through Ollama (llama3), streaming answers with Stop, follow-up questions; 59/60 evaluation questions fully correct ([docs/rag-evaluation.md](docs/rag-evaluation.md)); 56 endpoints, 438 pytest tests.
+Next: Phase 6 (advanced AI). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 

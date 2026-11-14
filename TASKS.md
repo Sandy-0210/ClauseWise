@@ -38,7 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
-- 2026-11-14: **Phase 5 ready for approval** — retrieval (MiniLM + ChromaDB server, user-filtered, two gates), answers with citations from a local llama3, chat API with streaming/Stop/follow-ups/feedback; evaluation 59/60 fully correct; 56 endpoints, 438 pytest tests, Newman 0 failures with the whole stack. After approval: merge into `main`, tag `v0.5-rag`.
+- 2026-11-14: **Phase 5 approved** — retrieval (MiniLM + ChromaDB server, user-filtered, two gates), answers with citations from a local llama3, chat API with streaming/Stop/follow-ups/feedback; evaluation 59/60 fully correct; 56 endpoints, 438 pytest tests, Newman 0 failures with the whole stack. Merged into `main`, tagged `v0.5-rag`. Next: Phase 6 (advanced AI), after your go-ahead.
 - 2026-11-14 (5.6): answer evaluation — llama3 59/60 fully correct (all 25 expected facts exact, 13/13 refusals, 0 unsupported numbers), llama3.2 54/60. The one llama3 miss cites the rent-increase passage for "renew automatically?" (answer right, page wrong). Gemini was not evaluated (no key).
 - 2026-11-14 (5.5): a local run now needs MySQL + ChromaDB server + API + worker (+ Ollama). The first question after start-up takes ~4–20 s (models load); later ones 1–4 s, streamed first token ~1 s.
 - 2026-11-14 (5.4): small local models often forget the `[n]` marker (2 of 7 answers on the first try). Fixed with a worked example + a reminder after the question, and a strict fallback: an uncited answer is attributed to one source only if **every number** and ≥ 70% of its key words are in it (flagged `citation_added`). Gemini support is written and unit-tested against a fake server, but has not been run against Google (no key).
@@ -102,7 +102,7 @@ A task is marked **Completed** only after verification.
 | 4.7 | Quality check on the samples: extraction/OCR accuracy and timings | Completed |
 | 4.8 | Docs, TASKS, checkpoint, your approval | Completed |
 
-## Phase 5 — RAG (done 2026-11-14, awaiting your approval)
+## Phase 5 — RAG
 | # | Task | Status |
 |---|---|---|
 | 5.1 | Tools + embeddings: install Sentence Transformers (PyTorch) and ChromaDB, download all-MiniLM-L6-v2 and bge-small-en-v1.5; `app/rag/embeddings.py` (model loaded once); similarity sanity check | Completed |
@@ -111,13 +111,13 @@ A task is marked **Completed** only after verification.
 | 5.4 | LLM layer: one interface for Ollama (default), Gemini (optional, your key in `.env`) and a fake for tests; prompt with numbered sources; citations `[n]` → document + page; "not in your documents" path; timeouts; prompt-injection test | Completed |
 | 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Completed |
 | 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Completed |
-| 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Testing |
+| 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Completed |
 
 ## Phases 4–10
 | Phase | Status |
 |---|---|
 | 4 — Document Processing | Completed |
-| 5 — RAG | Testing (awaiting approval) |
+| 5 — RAG | Completed |
 | 6 — Advanced AI | Not Started |
 | 7 — Integration | Not Started |
 | 8 — Testing | Not Started |

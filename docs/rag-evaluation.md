@@ -30,3 +30,30 @@ The questions it still answers but should refuse — a joining bonus, a non-comp
 | samples | Is there a non-compete clause in the NDA? | refuse | answered (Nda p. 1, Nda p. 2) | 0.63 | 0.50 | — |
 | samples | Is there a joining bonus? | refuse | answered (Employment Offer pp. 1–2, Employment Offer p. 1) | 0.59 | 1.00 | — |
 
+## 2. Answers (step 5.6)
+
+Every question through the full pipeline (retrieval with the chosen gates → prompt → LLM → citations), as the chat answers it. **Correct** = the right decision (answer citing the expected page / answer / refuse) **and** every expected fact quoted exactly (e.g. "Rs. 1,50,000", "two (2) months") **and** no unsupported number (a number that is in none of the sources the model was given).
+
+| LLM | Correct | Right page cited | Facts exact | Refused right | Uncited | Citation added | Unsupported numbers | Median / slowest |
+|---|---|---|---|---|---|---|---|---|
+| llama3.2 | **54/60** | 41/43 | 22/25 | 13/13 | 0 | 3 | 0 | 1.3 s / 4.9 s |
+| llama3 | **59/60** | 42/43 | 25/25 | 13/13 | 0 | 4 | 0 | 3.0 s / 9.1 s |
+
+**Decision (D1, 2026-11-14): llama3 (8B) is the default LLM.** It got 59/60 fully correct with every expected fact exact; llama3.2 (3B) is about twice as fast but left out details (a 15-day deadline, the 90-day notice after probation) and refused two answerable questions. For contracts a missing deadline costs more than two seconds. Set `LLM_MODEL=llama3.2` for speed. Neither model stated a number that wasn't in its sources, and both refused all 13 unanswerable questions (incl. the joining bonus, the CEO's salary and a non-compete in the NDA, which retrieval alone let through).
+
+### llama3.2: not fully correct
+
+| Corpus | Question | Expected | Verdict | Missing facts | Unsupported | Answer |
+|---|---|---|---|---|---|---|
+| demo | When does this lease end? | any | not_found | — | — | I couldn't find this in your selected documents. Try rephrasing the question, or check that the right contracts are selected. |
+| demo | Where is my data stored? | p. 7 | not_found | — | — | I couldn't find this in your selected documents. Try rephrasing the question, or check that the right contracts are selected. |
+| samples | Does the agreement renew automatically? | p. 2 | wrong page | — | — | The agreement does not renew automatically [4]. |
+| samples | Must I return the information if they ask? | p. 1 | right page | fifteen (15) days | — | You must return the information if they ask [1]. |
+| samples | How much notice do I need to give to resign? | p. 1 | right page | ninety (90) days | — | During probation, either party may end the employment with fifteen (15) days' notice [3]. |
+| samples | Does the maintenance agreement renew automatically? | p. 1 | right page | sixty (60) days | — | Yes, the agreement renews automatically for one (1) year at a time [1]. |
+
+### llama3: not fully correct
+
+| Corpus | Question | Expected | Verdict | Missing facts | Unsupported | Answer |
+|---|---|---|---|---|---|---|
+| samples | Does the agreement renew automatically? | p. 2 | wrong page | — | — | The agreement does not renew automatically. [4] |

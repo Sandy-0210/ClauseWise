@@ -1,9 +1,10 @@
 """
-Step 5.3 — retrieval evaluation on eval/rag_cases.json.
+Steps 5.3 + 5.6 — retrieval and answer evaluation on eval/rag_cases.json.
 
     .venv/bin/python -m scripts.rag_eval                      both embedding models
     .venv/bin/python -m scripts.rag_eval --model BAAI/bge-small-en-v1.5
     .venv/bin/python -m scripts.rag_eval --write              also save docs/rag-evaluation.md
+    .venv/bin/python -m scripts.rag_eval --answers --write    + every question answered by llama3.2 and llama3 (Ollama)
 
 Everything happens inside ONE transaction on clausewise_test that is rolled back at the end, with a
 temporary ChromaDB folder: the demo seed there is chunked and indexed, the sample contracts are added
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import tempfile
 import time
@@ -35,6 +37,7 @@ from app.models.enums import ContractStatus, DocumentStatus
 from app.processing.clean import clean_pages
 from app.processing.extract import extract_pdf
 from app.rag import vector_store
+from app.rag.answer import CITATION, NUMBER, Answer, answer
 from app.rag.retrieval import Retrieval, decide, retrieve
 from scripts.reindex import reindex
 
@@ -44,6 +47,8 @@ SAMPLES = BACKEND_DIR / "samples"
 SAMPLE_NAMES = ["rental-agreement", "nda", "employment-offer", "service-agreement-mixed"]
 DEMO_EMAIL = "priya.sharma@example.com"
 MODELS = ["sentence-transformers/all-MiniLM-L6-v2", "BAAI/bge-small-en-v1.5"]
+LLMS = ["llama3.2", "llama3"]
+NEGATION = re.compile(r"\b(no|not|does not|doesn't|isn't|there is no|without|neither)\b", re.I)
 THRESHOLDS = [round(0.05 * i, 3) for i in range(0, 19)] + [0.275, 0.325, 0.375, 0.425, 0.475, 0.525, 0.575, 0.625]
 COVERAGES = [0.0, 0.25, 0.34, 0.5, 0.6, 0.67, 0.75, 1.0]
 
@@ -189,16 +194,130 @@ def report(models: list[ModelResult], samples: dict[str, int]) -> str:
     return "\n".join(lines)
 
 
+# ---------- step 5.6: answers ----------
+
+
+@dataclass
+class AnswerResult:
+    case: dict
+    answer: Answer
+    ok: bool
+    verdict: str  # right page | wrong page | refused | said it isn't there | answered | not_found | uncited | no_documents
+    missing_facts: list[str]
+    unsupported: list[str]  # numbers in the answer that are in none of the sources it was given
+    seconds: float
+
+    @property
+    def correct(self) -> bool:
+        return self.ok and not self.missing_facts and not self.unsupported
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("’", "'").replace("‘", "'")).strip().lower()
+
+
+def fact_found(fact: str, text: str) -> bool:
+    """Exact, but "ninety (90) days" may also be written "90 days" — that is still the exact figure."""
+    t = _norm(text)
+    if _norm(fact) in t:
+        return True
+    m = re.fullmatch(r"([a-z-]+) \((\d+)\) (.+)", _norm(fact))
+    return bool(m) and (f"{m.group(2)} {m.group(3)}" in t or f"({m.group(2)}) {m.group(3)}" in t)
+
+
+def unsupported_numbers(text: str, given: str) -> list[str]:
+    """Numbers in the answer that are in none of the sources it was given ([1]-style citation markers don't count)."""
+    return [n for n in dict.fromkeys(NUMBER.findall(CITATION.sub(" ", text))) if n not in given]
+
+
+def judge_answer(case: dict, a: Answer, target: int | None) -> tuple[bool, str]:
+    expect = case["expect"]
+    if expect == "refuse":
+        if a.status in ("not_found", "no_documents"):
+            return True, "refused"
+        if a.status == "answered" and NEGATION.search(a.text):
+            return True, "said it isn't there"
+        return False, "answered"
+    if a.status != "answered":
+        return False, a.status
+    if expect == "any":
+        return True, "answered"
+    right = any(on_page(src, target, expect["page"]) for _, src in a.sources)
+    return right, "right page" if right else "wrong page"
+
+
+def evaluate_answers(db: Session, llm_model: str, users: dict[str, int], samples: dict[str, int], cases: list[dict]) -> list[AnswerResult]:
+    get_settings().llm_model = llm_model
+    out = []
+    for case in cases:
+        scope = None if case["scope"] == "all" else [samples.get(x, x) if isinstance(x, str) else x for x in case["scope"]]
+        started = time.perf_counter()
+        a = answer(db, users[case["corpus"]], case["q"], scope)
+        seconds = time.perf_counter() - started
+        target = scope[0] if scope and len(scope) == 1 else None
+        ok, verdict = judge_answer(case, a, target)
+        given = " ".join(src.content for src in (a.retrieval.sources if a.retrieval else []))
+        unsupported = unsupported_numbers(a.text, given) if a.status == "answered" else []
+        missing = [f for f in case.get("facts", []) if a.status == "answered" and not fact_found(f, a.text)]
+        if case["expect"] not in ("refuse",) and a.status != "answered":
+            missing = list(case.get("facts", []))
+        out.append(AnswerResult(case, a, ok, verdict, missing, unsupported, seconds))
+        print(f"  {llm_model:9} {'OK ' if out[-1].correct else 'XX '} {seconds:5.1f}s {verdict:20} {case['q'][:60]}", flush=True)
+    return out
+
+
+def answers_report(runs: dict[str, list[AnswerResult]]) -> str:
+    lines = ["## 2. Answers (step 5.6)", "",
+             "Every question through the full pipeline (retrieval with the chosen gates → prompt → LLM → citations), as the chat "
+             "answers it. **Correct** = the right decision (answer citing the expected page / answer / refuse) **and** every "
+             "expected fact quoted exactly (e.g. \"Rs. 1,50,000\", \"two (2) months\") **and** no unsupported number "
+             "(a number that is in none of the sources the model was given).", "",
+             "| LLM | Correct | Right page cited | Facts exact | Refused right | Uncited | Citation added | Unsupported numbers "
+             "| Median / slowest |", "|---|---|---|---|---|---|---|---|---|"]
+    for model, results in runs.items():
+        n = len(results)
+        pages = [r for r in results if isinstance(r.case["expect"], dict)]
+        facts = [r for r in results if r.case.get("facts")]
+        refuse = [r for r in results if r.case["expect"] == "refuse"]
+        times = sorted(r.seconds for r in results)
+        lines.append(
+            f"| {model} | **{sum(r.correct for r in results)}/{n}** | {sum(r.ok for r in pages)}/{len(pages)} "
+            f"| {sum(not r.missing_facts for r in facts)}/{len(facts)} | {sum(r.ok for r in refuse)}/{len(refuse)} "
+            f"| {sum(r.answer.status == 'uncited' for r in results)} | {sum(r.answer.citation_added for r in results)} "
+            f"| {sum(bool(r.unsupported) for r in results)} | {statistics.median(times):.1f} s / {times[-1]:.1f} s |")
+    lines += ["", "**Decision (D1, 2026-11-14): llama3 (8B) is the default LLM.** It got 59/60 fully correct with every expected fact "
+              "exact; llama3.2 (3B) is about twice as fast but left out details (a 15-day deadline, the 90-day notice after "
+              "probation) and refused two answerable questions. For contracts a missing deadline costs more than two seconds. "
+              "Set `LLM_MODEL=llama3.2` for speed. Neither model stated a number that wasn't in its sources, and both refused all "
+              "13 unanswerable questions (incl. the joining bonus, the CEO's salary and a non-compete in the NDA, which retrieval "
+              "alone let through).", ""]
+    for model, results in runs.items():
+        lines += [f"### {model}: not fully correct", "",
+                  "| Corpus | Question | Expected | Verdict | Missing facts | Unsupported | Answer |",
+                  "|---|---|---|---|---|---|---|"]
+        for r in results:
+            if r.correct:
+                continue
+            exp = r.case["expect"]
+            text = r.answer.text.replace("|", "\\|").replace("\n", " ")[:160]
+            lines.append(f"| {r.case['corpus']} | {r.case['q']} | {exp if isinstance(exp, str) else 'p. ' + str(exp['page'])} "
+                         f"| {r.verdict} | {', '.join(r.missing_facts) or '—'} | {', '.join(r.unsupported) or '—'} | {text} |")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate retrieval on eval/rag_cases.json")
     parser.add_argument("--model", action="append", help="embedding model(s); default: both")
     parser.add_argument("--write", action="store_true", help=f"save {REPORT.name} in docs/")
+    parser.add_argument("--answers", action="store_true", help="also evaluate full answers with the LLM(s) (step 5.6; needs Ollama)")
+    parser.add_argument("--llm", action="append", help=f"Ollama model(s) for --answers; default: {', '.join(LLMS)}")
     args = parser.parse_args()
     from app.db.session import make_engine
 
     cases = json.loads(CASES.read_text())["cases"]
     s = get_settings()
-    saved = (s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir, s.chroma_mode)
+    saved = (s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir, s.chroma_mode, s.llm_model, s.llm_provider)
     engine = make_engine(test=True)
     with tempfile.TemporaryDirectory() as tmp, engine.connect() as connection:
         transaction = connection.begin()
@@ -211,11 +330,23 @@ def main() -> None:
             sample_user, samples = add_samples(db)
             users = {"demo": demo_user, "samples": sample_user}
             results = [evaluate_model(db, m, users, samples, cases) for m in (args.model or MODELS)]
+            runs: dict[str, list[AnswerResult]] = {}
+            if args.answers:
+                # the real configuration: chosen embedding model and gates, re-indexed (the loop above re-chunked)
+                s.embedding_model, s.relevance_threshold, s.min_coverage = saved[:3]
+                s.llm_provider = "ollama"
+                vector_store._store.cache_clear()
+                reindex(db)
+                for llm_model in args.llm or LLMS:
+                    runs[llm_model] = evaluate_answers(db, llm_model, users, samples, cases)
         finally:
             transaction.rollback()  # leave clausewise_test exactly as it was
-            s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir, s.chroma_mode = saved
+            (s.embedding_model, s.relevance_threshold, s.min_coverage, s.chroma_dir, s.chroma_mode, s.llm_model,
+             s.llm_provider) = saved
             vector_store._store.cache_clear()
     text = report(results, samples)
+    if runs:
+        text += "\n" + answers_report(runs)
     print(text)
     if args.write:
         REPORT.write_text(text + "\n")

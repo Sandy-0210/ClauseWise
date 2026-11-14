@@ -93,7 +93,7 @@ class Settings(BaseSettings):
 
     # LLM (decision D1): local Ollama by default; Gemini optional with your own key.
     llm_provider: Literal["ollama", "gemini", "fake"] = "ollama"
-    llm_model: str = "llama3.2"  # an Ollama model you have pulled (`ollama list`); step 5.6 compares llama3.2 and llama3
+    llm_model: str = "llama3"  # an Ollama model you have pulled (`ollama list`). Step 5.6: llama3 59/60, llama3.2 54/60 but 2× faster
     ollama_base_url: str = "http://localhost:11434"
     gemini_model: str = "gemini-2.5-flash"  # check Google's current model names: they change often
     gemini_api_key: SecretStr | None = None  # only in .env, never committed

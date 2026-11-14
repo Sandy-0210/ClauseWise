@@ -196,6 +196,7 @@ Rule-based checks complement the LLM (e.g. regex for currency amounts and dates)
   - **Answer correctness** — compared with expected answer.
   - **Refusal accuracy** — for 5–10 unanswerable questions, does it correctly say "not specified"?
 - Results recorded in `docs/testing-report.md`.
+- **As built (steps 5.3 + 5.6):** `backend/eval/rag_cases.json` (60 questions, 13 to refuse) and `backend/scripts/rag_eval.py [--answers] [--write]` → `docs/rag-evaluation.md`. Answers are judged automatically: right decision, expected page cited, expected facts quoted exactly ("ninety (90) days" may be written "90 days"), and no number that is in none of the given sources (a hallucination check).
 
 ## 7. Phase 1 mock and lessons learned (implemented 2026-11-11)
 

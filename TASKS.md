@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (5.6): answer evaluation — llama3 59/60 fully correct (all 25 expected facts exact, 13/13 refusals, 0 unsupported numbers), llama3.2 54/60. The one llama3 miss cites the rent-increase passage for "renew automatically?" (answer right, page wrong). Gemini was not evaluated (no key).
 - 2026-11-14 (5.5): a local run now needs MySQL + ChromaDB server + API + worker (+ Ollama). The first question after start-up takes ~4–20 s (models load); later ones 1–4 s, streamed first token ~1 s.
 - 2026-11-14 (5.4): small local models often forget the `[n]` marker (2 of 7 answers on the first try). Fixed with a worked example + a reminder after the question, and a strict fallback: an uncited answer is attributed to one source only if **every number** and ≥ 70% of its key words are in it (flagged `citation_added`). Gemini support is written and unit-tested against a fake server, but has not been run against Google (no key).
 - 2026-11-14 (5.3): retrieval finds the right page in the top 3 for 100% of 47 answerable questions; the retrieval gates refuse 10 of 13 unanswerable ones. The 3 left (joining bonus, non-compete in the NDA, CEO's salary) are *related* to real clauses — the LLM must refuse them (measured in 5.6). Chunks no longer cross a page break unless a sentence continues (demo chunks spanned up to 6 pages).
@@ -108,7 +109,7 @@ A task is marked **Completed** only after verification.
 | 5.3 | Retrieval + evaluation set: mandatory user/scope filter, top-k, relevance threshold + coverage check; ~40 questions (the frontend's 24 + new ones on the samples, incl. unanswerable); hit-rate@k and MRR; pick the embedding model and threshold from the data; isolation test | Completed |
 | 5.4 | LLM layer: one interface for Ollama (default), Gemini (optional, your key in `.env`) and a fake for tests; prompt with numbered sources; citations `[n]` → document + page; "not in your documents" path; timeouts; prompt-injection test | Completed |
 | 5.5 | Chat API: sessions with scope, ask a question, streamed answer (SSE) with Stop, follow-up questions using chat history, feedback, sources saved | Completed |
-| 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Not Started |
+| 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Completed |
 | 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Not Started |
 
 ## Phases 4–10
@@ -125,7 +126,7 @@ A task is marked **Completed** only after verification.
 ## Open Decisions (for you)
 | # | Decision | Default if you don't choose |
 |---|---|---|
-| D1 | Primary LLM provider | **Decided 2026-11-14: Ollama by default** (local: free, offline, contracts never leave the machine), **Gemini optional** via `LLM_PROVIDER=gemini` + your own key in `.env`; the evaluation picks llama3 (8B) or llama3.2 (3B) |
+| D1 | Primary LLM provider | **Decided 2026-11-14: Ollama by default** (local: free, offline, contracts never leave the machine), **Gemini optional** via `LLM_PROVIDER=gemini` + your own key in `.env`. **Model: llama3 (8B)** — 59/60 fully correct in the answer evaluation (5.6) vs 54/60 for llama3.2 (3B, about twice as fast) |
 | D2 | Backend Python version | **Decided 2026-11-13: Python 3.11** (installed; supported by all planned AI libraries) |
 | D3 | GitHub repository | **Decided 2026-11-13:** `github.com/Sandy-0210/ClauseWise` — `main`, phase branches and tags pushed |
 | D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |

@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     upload_dir: str = "storage/uploads"
     max_upload_mb: int = 20
 
+    # ---------- document processing (Phase 4) ----------
+    max_pdf_pages: int = Field(default=300, ge=1)  # checked at upload and again by the worker
+    ocr_lang: str = "eng"  # Tesseract language(s), e.g. "eng+hin" once tesseract-lang is installed (decision D5)
+    ocr_dpi: int = Field(default=300, ge=72, le=600)  # 300 DPI is Tesseract's sweet spot
+    ocr_min_chars: int = Field(default=50, ge=0)  # pages with fewer letters/digits than this are OCR'd
+    ocr_max_pixels: int = Field(default=40_000_000, ge=1_000_000)  # an A4 page at 300 DPI is ~8.7 million
+    ocr_page_timeout_seconds: int = Field(default=60, ge=1)  # Tesseract is stopped after this per page
+    extract_timeout_seconds: int = Field(default=600, ge=1)  # whole-document deadline, checked between pages
+
     # Password for the demo account created by scripts/seed.py (development only).
     # If empty, the seed generates one and saves it to backend/.env.
     seed_demo_password: SecretStr | None = None

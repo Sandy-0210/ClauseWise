@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import storage
+from app.core.config import get_settings
 from app.core.storage import pdf_bytes_for_tests
 from app.models import ActivityLog, Contract, Document, DocumentPage, ProcessingJob, User
 from tests.factories import auth, make_contract, make_document, make_user
@@ -97,6 +98,14 @@ def test_too_large(client: TestClient, owner: User, upload_dir: Path, monkeypatc
     monkeypatch.setattr(storage, "max_bytes", lambda: 1000)  # a 1 KB limit keeps the test fast
     response = upload(client, owner, b"%PDF-1.7\n" + b"0" * 5000)
     assert response.status_code == 413 and response.json()["error"]["code"] == "FILE_TOO_LARGE"
+    assert stored(upload_dir) == []
+
+
+def test_too_many_pages(client: TestClient, owner: User, upload_dir: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(get_settings(), "max_pdf_pages", 2)
+    response = upload(client, owner, pdf_bytes_for_tests(pages=3))
+    assert response.status_code == 400 and response.json()["error"]["code"] == "PDF_TOO_MANY_PAGES"
+    assert "limit is 2" in response.json()["error"]["message"]
     assert stored(upload_dir) == []
 
 

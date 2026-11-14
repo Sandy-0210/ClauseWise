@@ -6,6 +6,7 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 ### Phase 4 — Document processing (in progress)
 #### Added
 - Step 4.1: pypdfium2 5.15.2, pytesseract 0.3.13, Pillow 13.0.0, fpdf2 2.9.0; Tesseract 5.5.4 (`brew install tesseract`, English). `scripts/make_samples.py` writes 5 fictional sample contracts to `backend/samples/` (typed rental, NDA, job offer; a scanned rental agreement; a typed service agreement with a scanned annexure) plus `samples/ground-truth/*.txt`, byte-identical on every run.
+- Step 4.2: `app/processing/extract.py` — per-page text with pypdf; pages with < `OCR_MIN_CHARS` letters/digits are rendered (pypdfium2, `OCR_DPI`), despeckled (3×3 median) and OCR'd with Tesseract (`OCR_LANG`); the longer text wins. Limits: `MAX_PDF_PAGES` (also checked at upload: `400 PDF_TOO_MANY_PAGES`), `OCR_PAGE_TIMEOUT_SECONDS`, `EXTRACT_TIMEOUT_SECONDS`, `OCR_MAX_PIXELS`. Error codes `PDF_PASSWORD_PROTECTED`, `PDF_DAMAGED`, `PDF_NO_PAGES`, `PDF_TOO_MANY_PAGES`, `OCR_UNAVAILABLE`, `OCR_TIMEOUT`, `OCR_FAILED`, `EXTRACT_TIMEOUT`.
 
 ### Phase 3 — FastAPI backend (completed 2026-11-13)
 #### Added

@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-14 (4.2): the whole-document deadline is checked between pages; a single page that hangs inside pypdf can't be interrupted from Python. The worker's heartbeat + stale-job recovery (4.5) covers that case.
 - 2026-11-14 (4.1): Tesseract 5.5.4 (eng). OCR on the scanned samples scores ~90% word similarity raw and **99–100% after a 3×3 median filter** (removes the dust specks), so 4.2 should despeckle before OCR.
 - 2026-11-13: **Phase 3 approved** — FastAPI backend: 47 endpoints, JWT auth with refresh rotation, PDF uploads, 223 pytest tests, Postman collection (244 Newman assertions). Next: Phase 4 (document processing), after your go-ahead.
 - Phase 9 follow-up: a scheduled clean-up of old `login_attempts` and expired/revoked `refresh_tokens` rows (they are only used for recent lockout and session checks).
@@ -82,7 +83,7 @@ A task is marked **Completed** only after verification.
 | # | Task | Status |
 |---|---|---|
 | 4.1 | Tools + sample contracts: Tesseract (`brew`), pypdfium2, pytesseract; text, scanned and mixed sample PDFs | Completed |
-| 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Not Started |
+| 4.2 | Text extraction per page: pypdf, OCR fallback for pages without real text, limits and timeouts | Completed |
 | 4.3 | Text cleaning: hyphenation, whitespace, ligatures, repeated headers/footers, page numbers | Not Started |
 | 4.4 | Chunking: recursive splitter (~900 chars, 150 overlap) with page ranges and vector ids | Not Started |
 | 4.5 | Job queue + worker process: migration, claim jobs safely, stages and progress, failures, recovery | Not Started |

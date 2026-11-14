@@ -109,6 +109,9 @@ def _check_pdf(path: Path) -> int:
         raise AppError(400, "PDF_DAMAGED", "This PDF looks damaged and can't be opened.") from None
     if pages == 0:
         raise AppError(400, "PDF_NO_PAGES", "This PDF has no pages.")
+    limit = get_settings().max_pdf_pages
+    if pages > limit:
+        raise AppError(400, "PDF_TOO_MANY_PAGES", f"This PDF has {pages} pages; the limit is {limit}. Split it and upload the parts.")
     return pages
 
 

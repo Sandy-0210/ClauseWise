@@ -13,7 +13,9 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 ✅ **Phase 3 — FastAPI backend** completed and approved (2026-11-13): 47 endpoints (auth with JWT, contracts, reminders, risks, dashboard, account, PDF uploads), 223 pytest tests, Postman collection.
 ✅ **Phase 4 — Document processing** completed and approved (2026-11-14): a separate worker process extracts text per page (pypdf, Tesseract OCR with deskew for scans), cleans it, splits it into ~900-character chunks with page numbers; 48 endpoints, 329 pytest tests, quality report in [docs/processing-quality.md](docs/processing-quality.md).
 ✅ **Phase 5 — RAG** completed and approved (2026-11-14): an AI assistant that answers from your own contracts with page citations — Sentence Transformers + ChromaDB retrieval, a local LLM through Ollama (llama3), streaming answers with Stop, follow-up questions; 59/60 evaluation questions fully correct ([docs/rag-evaluation.md](docs/rag-evaluation.md)); 56 endpoints, 438 pytest tests.
-Next: Phase 6 (advanced AI). See [TASKS.md](TASKS.md).
+✅ **Phase 6 — Advanced AI** completed and approved (2026-11-15): every upload is analysed — clauses and their types, key facts (dates, notice, amounts in Indian format), payments, a red-flag checklist with a risk score, a plain-English summary and clause explanations whose numbers are checked against the contract, automatic reminders; plus compare, semantic search and JSON reports ([docs/analysis-evaluation.md](docs/analysis-evaluation.md), [docs/explanation-review.md](docs/explanation-review.md)); 66 endpoints, 577 pytest tests, Postman 97 requests.
+
+Next: Phase 7 (integration: the frontend on the real API). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -38,6 +40,8 @@ Next: Phase 6 (advanced AI). See [TASKS.md](TASKS.md).
 | [Roadmap](docs/roadmap.md) | Phases 0–10 |
 | [Testing](docs/testing-report.md) | Strategy and execution log |
 | [Processing quality](docs/processing-quality.md) | Extraction/OCR accuracy, chunking and timings on the sample contracts |
+| [RAG evaluation](docs/rag-evaluation.md) | Retrieval and answer quality of the AI assistant |
+| [Analysis evaluation](docs/analysis-evaluation.md) | Clauses, facts, payments and risks found in the sample contracts |
 | [Deployment](docs/deployment.md) | Production plan |
 
 ## Getting Started
@@ -102,7 +106,7 @@ cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
 cd backend && .venv/bin/python -m app.workers.processor          # Ctrl+C stops it after the current job
 ```
 
-Add `--once` to process what's queued and exit. The worker also turns each chunk into a vector for the AI assistant (stored in `backend/storage/chroma`, not in Git). To rebuild that index from MySQL at any time: `.venv/bin/python -m scripts.reindex` (`--check` only reports).
+Add `--once` to process what's queued and exit. After reading a document the worker analyses the contract — clauses, dates, payments, risks, a plain-English summary and automatic reminders (about 30–60 s with llama3). It also turns each chunk into a vector for the AI assistant (stored in `backend/storage/chroma`, not in Git). To rebuild that index from MySQL at any time: `.venv/bin/python -m scripts.reindex` (`--check` only reports).
 
 Uploaded PDFs are stored in `backend/storage/uploads/` (ignored by Git). Then open http://localhost:8000/docs (Swagger UI) or check http://localhost:8000/api/v1/health. To call protected endpoints in Swagger: run **POST /auth/login**, copy `access_token`, click **Authorize** and paste it. The backend needs `JWT_SECRET_KEY` in `backend/.env` (see `.env.example`).
 

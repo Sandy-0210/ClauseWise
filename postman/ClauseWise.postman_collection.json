@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ClauseWise API",
-    "description": "Every ClauseWise endpoint, in the order a real user would use them. Run the whole collection top to bottom: it registers a throw-away account, signs in (the token is saved automatically), exercises contracts, reminders, uploads, the AI assistant, risks, dashboard and account endpoints, then deletes the account again — so it never changes the demo data.\n\nCommand line: `npx newman run postman/ClauseWise.postman_collection.json -e postman/ClauseWise.local.postman_environment.json --working-dir postman` — with the API AND the worker running.",
+    "description": "Every ClauseWise endpoint, in the order a real user would use them. Run the whole collection top to bottom: it registers a throw-away account, signs in (the token is saved automatically), exercises contracts, reminders, uploads, the AI assistant, contract analysis, risks, dashboard and account endpoints, then deletes the account again — so it never changes the demo data.\n\nCommand line: `npx newman run postman/ClauseWise.postman_collection.json -e postman/ClauseWise.local.postman_environment.json --working-dir postman` — with the API AND the worker running.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -22,9 +22,11 @@
         "exec": [
           "// Runs after EVERY request in the collection (in addition to the request's own tests).",
           "pm.test(\"[every request] has an X-Request-ID header\", () => pm.response.to.have.header(\"X-Request-ID\"));",
-          "// Questions to the AI assistant wait for the local LLM (seconds; up to ~20 s while the model first loads).",
-          "const askingTheLlm = pm.request.url.getPath().includes(\"/chat/sessions/\") && pm.request.url.getPath().includes(\"/messages\");",
-          "const limit = askingTheLlm && !pm.request.url.getPath().includes(\"/feedback\") ? 60000 : 2000;",
+          "// Questions to the AI assistant and \"explain again\" wait for the local LLM (seconds; up to ~20 s while the model first loads).",
+          "const path = pm.request.url.getPath();",
+          "const askingTheLlm = (path.includes(\"/chat/sessions/\") && path.includes(\"/messages\") && !path.includes(\"/feedback\"))",
+          "    || (path.includes(\"/clauses/\") && path.endsWith(\"/explain\"));",
+          "const limit = askingTheLlm ? 60000 : 2000;",
           "pm.test(`[every request] answered in under ${limit / 1000} seconds`, () => pm.expect(pm.response.responseTime).to.be.below(limit));",
           "if (pm.response.code >= 400) {",
           "    pm.test(\"[every error] uses the standard error shape\", () => {",
@@ -1112,8 +1114,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Wait half a second before every poll except the first.",
-                  "if (pm.environment.get(\"pollCount\")) { setTimeout(() => {}, 500); }"
+                  "// Wait a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollStarted\")) { setTimeout(() => {}, 1000); } else { pm.environment.set(\"pollStarted\", Date.now()); }"
                 ]
               }
             },
@@ -1124,12 +1126,12 @@
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                   "const s = pm.response.json();",
-                  "const tries = (pm.environment.get(\"pollCount\") || 0) + 1;",
-                  "if (![\"completed\", \"failed\"].includes(s.status) && tries < 40) {",
-                  "    pm.environment.set(\"pollCount\", tries);",
+                  "const waited = Date.now() - pm.environment.get(\"pollStarted\");",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && waited < 240000) {",
                   "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
                   "} else {",
-                  "    pm.environment.unset(\"pollCount\");",
+                  "    pm.environment.unset(\"pollStarted\");",
+                  "    console.log(`${pm.info.requestName}: ${s.status} after ${Math.round(waited / 1000)} s`);",
                   "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
                   "",
                   "    pm.test(\"Completed: 2 pages, 5 chunks\", () => {",
@@ -1147,7 +1149,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/documents/{{documentId}}/status",
-            "description": "Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+            "description": "Polls like the Upload page does, for up to 4 minutes (the analysis takes ~30–60 s per document with llama3). Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
           }
         },
         {
@@ -1265,8 +1267,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Wait half a second before every poll except the first.",
-                  "if (pm.environment.get(\"pollCount\")) { setTimeout(() => {}, 500); }"
+                  "// Wait a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollStarted\")) { setTimeout(() => {}, 1000); } else { pm.environment.set(\"pollStarted\", Date.now()); }"
                 ]
               }
             },
@@ -1277,12 +1279,12 @@
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                   "const s = pm.response.json();",
-                  "const tries = (pm.environment.get(\"pollCount\") || 0) + 1;",
-                  "if (![\"completed\", \"failed\"].includes(s.status) && tries < 40) {",
-                  "    pm.environment.set(\"pollCount\", tries);",
+                  "const waited = Date.now() - pm.environment.get(\"pollStarted\");",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && waited < 240000) {",
                   "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
                   "} else {",
-                  "    pm.environment.unset(\"pollCount\");",
+                  "    pm.environment.unset(\"pollStarted\");",
+                  "    console.log(`${pm.info.requestName}: ${s.status} after ${Math.round(waited / 1000)} s`);",
                   "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
                   "",
                   "    pm.test(\"Failed, with a message the user can act on\", () => {",
@@ -1299,7 +1301,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/documents/{{blankDocumentId}}/status",
-            "description": "Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+            "description": "Polls like the Upload page does, for up to 4 minutes (the analysis takes ~30–60 s per document with llama3). Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
           }
         },
         {
@@ -1350,8 +1352,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Wait half a second before every poll except the first.",
-                  "if (pm.environment.get(\"pollCount\")) { setTimeout(() => {}, 500); }"
+                  "// Wait a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollStarted\")) { setTimeout(() => {}, 1000); } else { pm.environment.set(\"pollStarted\", Date.now()); }"
                 ]
               }
             },
@@ -1362,12 +1364,12 @@
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                   "const s = pm.response.json();",
-                  "const tries = (pm.environment.get(\"pollCount\") || 0) + 1;",
-                  "if (![\"completed\", \"failed\"].includes(s.status) && tries < 40) {",
-                  "    pm.environment.set(\"pollCount\", tries);",
+                  "const waited = Date.now() - pm.environment.get(\"pollStarted\");",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && waited < 240000) {",
                   "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
                   "} else {",
-                  "    pm.environment.unset(\"pollCount\");",
+                  "    pm.environment.unset(\"pollStarted\");",
+                  "    console.log(`${pm.info.requestName}: ${s.status} after ${Math.round(waited / 1000)} s`);",
                   "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
                   "",
                   "    pm.test(\"Still no text, so it fails again\", () => pm.expect(s.status).to.eql(\"failed\"));",
@@ -1380,7 +1382,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/documents/{{blankDocumentId}}/status",
-            "description": "Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+            "description": "Polls like the Upload page does, for up to 4 minutes (the analysis takes ~30–60 s per document with llama3). Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
           }
         },
         {
@@ -1418,7 +1420,75 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/documents/{{documentV2Id}}"
+            "url": "{{baseUrl}}/documents/{{documentV2Id}}",
+            "description": "The new version was analysed last, so the contract's risks, payments and score came from it. Deleting it queues the remaining version to be analysed again (found live in 6.8: they used to stay behind)."
+          }
+        },
+        {
+          "name": "Wait until the rental agreement is analysed again",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait a second before every poll except the first.",
+                  "if (pm.environment.get(\"pollStarted\")) { setTimeout(() => {}, 1000); } else { pm.environment.set(\"pollStarted\", Date.now()); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "const waited = Date.now() - pm.environment.get(\"pollStarted\");",
+                  "if (![\"completed\", \"failed\"].includes(s.status) && waited < 240000) {",
+                  "    pm.execution.setNextRequest(pm.info.requestName);  // run this request again",
+                  "} else {",
+                  "    pm.environment.unset(\"pollStarted\");",
+                  "    console.log(`${pm.info.requestName}: ${s.status} after ${Math.round(waited / 1000)} s`);",
+                  "    pm.test(\"The worker finished it (is the worker running?)\", () => pm.expect(s.status).to.be.oneOf([\"completed\", \"failed\"]));",
+                  "",
+                  "    pm.test(\"Completed again\", () => pm.expect(s.status).to.eql(\"completed\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/documents/{{documentId}}/status",
+            "description": "Polls like the Upload page does, for up to 4 minutes (the analysis takes ~30–60 s per document with llama3). Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`."
+          }
+        },
+        {
+          "name": "The contract describes the rental agreement again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Its own 4 risks and score 62, none from the deleted service agreement\", () => {",
+                  "    pm.expect(d.risks).to.have.length(4);",
+                  "    pm.expect(d.risks.map(r => r.title)).to.not.include(\"Renews automatically\");",
+                  "    pm.expect(d.contract.risk_score).to.eql(62);",
+                  "});",
+                  "pm.test(\"Only the rental agreement's 12 clauses\", () => pm.expect(d.clauses).to.have.length(12));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contracts/{{uploadedContractId}}"
           }
         },
         {
@@ -1890,8 +1960,509 @@
       ]
     },
     {
-      "name": "7. Risks & dashboard",
-      "description": "Read-only overview endpoints. A new account has no AI analysis yet, so risk lists are empty.",
+      "name": "7. Contract analysis",
+      "description": "What the worker's analysis found in the uploaded rental agreement (Phase 6): clauses, key terms, risks, payments, reminders, plus compare, semantic search and reports. 'Explain again' needs Ollama.",
+      "item": [
+        {
+          "name": "Analysis results on the contract",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Dates, notice and renewal read from the text\", () => {",
+                  "    pm.expect(d.contract.expiry_date).to.eql(\"2027-01-31\");",
+                  "    pm.expect(d.contract.notice_period_days).to.eql(60);",
+                  "    pm.expect(d.contract.auto_renewal).to.eql(false);",
+                  "});",
+                  "pm.test(\"12 clauses, 4 risks, risk score 62\", () => {",
+                  "    pm.expect(d.clauses).to.have.length(12);",
+                  "    pm.expect(d.risks).to.have.length(4);",
+                  "    pm.expect(d.contract.risk_score).to.eql(62);",
+                  "});",
+                  "pm.test(\"A summary and the monthly rent\", () => {",
+                  "    pm.expect(d.executive_summary).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(d.payments.map(p => p.frequency)).to.include(\"monthly\");",
+                  "});",
+                  "pm.test(\"Automatic reminders were created\", () => pm.expect(d.reminders.filter(r => r.source === \"auto\").length).to.be.above(0));",
+                  "pm.environment.set(\"entityId\", d.entities[0].id);",
+                  "pm.environment.set(\"riskId\", d.risks[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contracts/{{uploadedContractId}}"
+          }
+        },
+        {
+          "name": "Clauses of the contract",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const clauses = pm.response.json();",
+                  "pm.test(\"12 clauses in page order, each with its original text\", () => {",
+                  "    pm.expect(clauses).to.have.length(12);",
+                  "    pm.expect(clauses[0].title).to.eql(\"Term\");",
+                  "    clauses.forEach(c => pm.expect(c.original_text).to.be.a(\"string\").and.not.empty);",
+                  "});",
+                  "pm.environment.set(\"clauseId\", clauses.find(c => c.title === \"Painting On Exit\").id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contracts/{{uploadedContractId}}/clauses"
+          }
+        },
+        {
+          "name": "Only the payment clauses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rent and Rent Increase\", () => pm.expect(pm.response.json().map(c => c.title).sort()).to.eql([\"Rent\", \"Rent Increase\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contracts/{{uploadedContractId}}/clauses?clause_type=payment"
+          }
+        },
+        {
+          "name": "Explain a clause again (AI)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "pm.test(\"A new AI explanation that keeps the Rs. 15,000\", () => {",
+                  "    pm.expect(c.plain_english_source).to.eql(\"ai\");",
+                  "    pm.expect(c.plain_english).to.include(\"15,000\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/clauses/{{clauseId}}/explain",
+            "description": "Asks the LLM for a new plain-English explanation. It is kept only if every number in it is in the clause."
+          }
+        },
+        {
+          "name": "Correct a clause (your own explanation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Saved as written by the user\", () => pm.expect(pm.response.json().plain_english_source).to.eql(\"user\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/clauses/{{clauseId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plain_english\": \"I pay Rs. 15,000 for repainting when I move out.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Clause that doesn't exist → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error code is CLAUSE_NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"CLAUSE_NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/clauses/999999999"
+          }
+        },
+        {
+          "name": "Mark a key term as correct",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Verified\", () => pm.expect(pm.response.json().user_verified).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/entities/{{entityId}}/verify"
+          }
+        },
+        {
+          "name": "Mark a risk reviewed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Reviewed, and the contract has one open risk fewer\", () => {",
+                  "    pm.expect(r.risk.review_status).to.eql(\"reviewed\");",
+                  "    pm.expect(r.contract_open_risks).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/risks/{{riskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"review_status\": \"reviewed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Compare two contracts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json(), rows = Object.fromEntries(body.rows.map(r => [r.aspect, r]));",
+                  "pm.test(\"Side by side: the rental agreement vs the service contract made in folder 3\", () => {",
+                  "    pm.expect(rows[\"Type\"].a).to.eql(\"Rental / Lease\");",
+                  "    pm.expect(rows[\"Notice period\"].a).to.eql(\"60 days\");",
+                  "    pm.expect(body.differences).to.include(\"Type\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contracts/compare",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contract_a_id\": \"{{uploadedContractId}}\",\n  \"contract_b_id\": \"{{contractId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Compare a contract with itself → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error code is SAME_CONTRACT\", () => pm.expect(pm.response.json().error.code).to.eql(\"SAME_CONTRACT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contracts/compare",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contract_a_id\": \"{{uploadedContractId}}\",\n  \"contract_b_id\": \"{{uploadedContractId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Semantic search across my contracts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const top = pm.response.json().results[0];",
+                  "pm.test(\"Finds the rental agreement, with the matching passage\", () => {",
+                  "    pm.expect(top.contract_id).to.eql(pm.environment.get(\"uploadedContractId\"));",
+                  "    pm.expect(top.snippet.toLowerCase()).to.include(\"deposit\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contracts/search/semantic?q=refund of the security deposit"
+          }
+        },
+        {
+          "name": "Semantic search with nothing related",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"No results rather than a weak guess\", () => pm.expect(pm.response.json().results).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contracts/search/semantic?q=who won the cricket match"
+          }
+        },
+        {
+          "name": "Make a contract report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"A snapshot with every section\", () => {",
+                  "    pm.expect(r.content).to.include.keys(\"contract\", \"executiveSummary\", \"keyTerms\", \"clauses\", \"risks\", \"payments\", \"dates\");",
+                  "    pm.expect(r.content.clauses).to.have.length(12);",
+                  "    pm.expect(r.content.notLegalAdvice).to.eql(true);",
+                  "});",
+                  "pm.environment.set(\"reportId\", r.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"contract\",\n  \"contract_id\": \"{{uploadedContractId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Make a portfolio report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Covers both contracts\", () => pm.expect(pm.response.json().content.totals.contracts).to.eql(2));",
+                  "pm.environment.set(\"portfolioReportId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"portfolio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List my reports",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test(\"Both reports, without their content\", () => {",
+                  "    pm.expect(rows).to.have.length(2);",
+                  "    pm.expect(rows[0]).to.not.have.property(\"content\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reports"
+          }
+        },
+        {
+          "name": "Read a report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Same snapshot\", () => pm.expect(pm.response.json().content.contract.title).to.eql(\"Postman rental agreement\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reports/{{reportId}}"
+          }
+        },
+        {
+          "name": "Delete the portfolio report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/reports/{{portfolioReportId}}"
+          }
+        },
+        {
+          "name": "Deleted report → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error code is REPORT_NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"REPORT_NOT_FOUND\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reports/{{portfolioReportId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Risks & dashboard",
+      "description": "Overview endpoints, now filled by the analysis of the uploaded rental agreement.",
       "item": [
         {
           "name": "Portfolio risks",
@@ -1902,10 +2473,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"A page of risks (empty until Phase 6 analyses contracts)\", () => {",
+                  "pm.test(\"The rental agreement's 4 risks\", () => {",
                   "    const page = pm.response.json();",
-                  "    pm.expect(page.items).to.be.an(\"array\");",
-                  "    pm.expect(page.total).to.eql(0);",
+                  "    pm.expect(page.total).to.eql(4);",
+                  "    page.items.forEach(r => pm.expect(r.contract_id).to.eql(pm.environment.get(\"uploadedContractId\")));",
                   "});"
                 ]
               }
@@ -1926,7 +2497,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Has the chart groups\", () => pm.expect(pm.response.json()).to.include.keys(\"open_by_severity\", \"open_by_category\", \"by_review_status\", \"riskiest_contracts\"));"
+                  "const s = pm.response.json();",
+                  "pm.test(\"Has the chart groups\", () => pm.expect(s).to.include.keys(\"open_by_severity\", \"open_by_category\", \"by_review_status\", \"riskiest_contracts\"));",
+                  "pm.test(\"3 open, 1 reviewed (folder 7)\", () => {",
+                  "    pm.expect(Object.values(s.open_by_severity).reduce((a, b) => a + b, 0)).to.eql(3);",
+                  "    pm.expect(s.by_review_status.reviewed).to.eql(1);",
+                  "});",
+                  "pm.test(\"The rental agreement is the riskiest\", () => pm.expect(s.riskiest_contracts[0].id).to.eql(pm.environment.get(\"uploadedContractId\")));"
                 ]
               }
             }
@@ -1962,7 +2539,7 @@
       ]
     },
     {
-      "name": "8. My account",
+      "name": "9. My account",
       "description": "Profile, preferences, signed-in devices and data export.",
       "item": [
         {
@@ -2243,7 +2820,7 @@
       ]
     },
     {
-      "name": "9. Security checks & clean-up",
+      "name": "10. Security checks & clean-up",
       "description": "Refresh-token reuse detection, then delete the throw-away account.",
       "item": [
         {
@@ -2440,7 +3017,8 @@
                   "pm.test(\"Error code is INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
                   "// Tidy the environment: nothing from this run is useful any more.",
                   "[\"accessToken\", \"refreshToken\", \"oldRefreshToken\", \"secondRefreshToken\", \"testEmail\", \"testPassword\", \"userId\",",
-                  " \"contractId\", \"reminderId\", \"reminderDue\", \"documentId\", \"documentV2Id\", \"uploadedContractId\"].forEach(k => pm.environment.unset(k));"
+                  " \"contractId\", \"reminderId\", \"reminderDue\", \"documentId\", \"documentV2Id\", \"uploadedContractId\", \"blankDocumentId\", \"chatId\",",
+                  " \"answerId\", \"questionId\", \"clauseId\", \"entityId\", \"riskId\", \"reportId\", \"portfolioReportId\", \"pollStarted\"].forEach(k => pm.environment.unset(k));"
                 ]
               }
             }

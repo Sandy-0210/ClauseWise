@@ -3,6 +3,28 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 6 — Advanced AI (completed 2026-11-15)
+#### Added
+- Step 6.1: `app/analysis/types.py` (the analysis result: clauses, facts, payments, risks, contract fields, summaries, with rule/LLM origin), a stub `app/analysis/pipeline.py`, the hand annotation `eval/analysis_truth.json` and `scripts/analysis_eval.py` → `docs/analysis-evaluation.md`.
+- Step 6.2: `app/analysis/clauses.py` — clause splitting (numbered, run-in, unnumbered capital and schedule headings; title, preamble and signatures excluded) and classification by ordered heading rules (+ contract-type context), the LLM only for unmatched headings; `json_schema` option for `LLM.generate` (Ollama `format`, Gemini `responseSchema`, temperature 0); held-out evaluation on the demo contracts (`--llm` to include the fallback).
+- Step 6.3: `app/analysis/facts.py` — parsers for Indian amounts, dates and durations; parties, start / end date (incl. "continues for N years" and the date it was made), notice period, security deposit, contract value, governing law, courts, auto-renewal; payments with frequency (nearest word) and due rule. Held-out fact scoring on the demo contracts.
+- Step 6.4: `app/analysis/risks.py` — 15 checks (lock-in, per-day late fee, late interest, fixed exit charge, non-compete, training bond, auto-renewal, liability cap, personal guarantee, one-sided indemnity, data outside India, long notice, price increase, floating rate, non-solicitation) with severity from the numbers, plain-English explanation and recommendation; risk score 1 − Π(1 − weight) and level; optional AI-suggested risks (`ANALYSIS_AI_RISKS`, off) filtered by severity and numbers.
+- Step 6.5: `app/analysis/summary.py` (LLM summary and up to 8 clause explanations from the extracted facts, every number checked, length-limited JSON; a template summary otherwise), `app/analysis/store.py` (saves clauses, facts, payments, risks — keeping review status — fills empty contract fields, summary and score; automatic reminders for expiry, renewal-notice deadline and the next monthly payment, replacing only pending automatic ones). Worker stage `analyzing` (a failed analysis still completes the document). Settings `ANALYSIS_LLM`. Tests never call a real model.
+- Step 6.6: 10 endpoints — clauses (list, get, correct, explain again), `POST /contracts/compare`, `GET /contracts/search/semantic`, reports (`POST/GET /reports`, `GET/DELETE /reports/{id}`, JSON snapshots in the frontend's layout). `clauses.plain_english_source` (migration `b8ca5249048d`).
+- Step 6.7: `docs/explanation-review.md`, a hand review of every AI clause explanation and summary (samples and held-out demo contracts).
+- Step 6.8: Postman folder "7. Contract analysis" (18 requests); the version test now checks the contract is rebuilt after deleting the newer version; 97 requests in 10 folders.
+#### Changed (6.8)
+- Postman: "Wait until…" polls for up to 4 minutes (the analysis takes ~40–70 s per upload); "explain again" gets the 60 s LLM limit; "Risks & dashboard" expects the uploaded contract's risks.
+#### Fixed (6.8)
+- Deleting a contract's newest version left that version's risks, payments, automatic reminders, summary and score on the contract. Now the newest remaining finished version is queued to be analysed again; if another version is still processing nothing is done; if none is usable the contract-level analysis is cleared (`clear_contract_analysis`).
+#### Changed (6.7)
+- Clause explanations are written in the third person with the clause's own party names and keep who does what, conditions and limits. A text that fails a check gets one retry that names the problem. "[Party]" placeholders become "a party" / "the other party".
+- The number check also reads numbers written as words ("two", "twenty-four").
+- Payment descriptions are a clean phrase plus the clause title when needed ("you shall repay (training bond)", "monthly instalments (fees)"), which also changes reminder titles.
+- The one-sided indemnity risk names who indemnifies whom.
+#### Fixed (6.7)
+- The seed gave unfinished demo documents a running job that the worker then failed (no PDF). They now get no job, and their status comes from the document.
+
 ### Phase 5 — RAG (completed 2026-11-14)
 #### Added
 - Step 5.1: sentence-transformers 6.3.0, torch 2.15.0, chromadb 1.5.9. `app/rag/embeddings.py`: model loaded once per process, offline-first, normalised vectors, bge query instruction, real token counts with a warning for passages over the model's limit. Settings `EMBEDDING_MODEL`, `EMBEDDING_DEVICE`.

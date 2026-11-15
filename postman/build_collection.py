@@ -58,9 +58,11 @@ def text_part(key, value):
 COLLECTION_TESTS = """
 // Runs after EVERY request in the collection (in addition to the request's own tests).
 pm.test("[every request] has an X-Request-ID header", () => pm.response.to.have.header("X-Request-ID"));
-// Questions to the AI assistant wait for the local LLM (seconds; up to ~20 s while the model first loads).
-const askingTheLlm = pm.request.url.getPath().includes("/chat/sessions/") && pm.request.url.getPath().includes("/messages");
-const limit = askingTheLlm && !pm.request.url.getPath().includes("/feedback") ? 60000 : 2000;
+// Questions to the AI assistant and "explain again" wait for the local LLM (seconds; up to ~20 s while the model first loads).
+const path = pm.request.url.getPath();
+const askingTheLlm = (path.includes("/chat/sessions/") && path.includes("/messages") && !path.includes("/feedback"))
+    || (path.includes("/clauses/") && path.endsWith("/explain"));
+const limit = askingTheLlm ? 60000 : 2000;
 pm.test(`[every request] answered in under ${limit / 1000} seconds`, () => pm.expect(pm.response.responseTime).to.be.below(limit));
 if (pm.response.code >= 400) {
     pm.test("[every error] uses the standard error shape", () => {
@@ -277,24 +279,26 @@ pm.test("Back again", () => pm.expect(pm.response.json().id).to.eql(pm.environme
 ])
 
 POLL_PRE = """
-// Wait half a second before every poll except the first.
-if (pm.environment.get("pollCount")) { setTimeout(() => {}, 500); }
+// Wait a second before every poll except the first.
+if (pm.environment.get("pollStarted")) { setTimeout(() => {}, 1000); } else { pm.environment.set("pollStarted", Date.now()); }
 """
 
 
 def poll_until_done(name, id_var, final_tests):
-    """GET status again and again (up to 40 × 0.5 s) until the worker has finished: completed or failed."""
+    """GET status again and again (up to 4 minutes) until the worker has finished: completed or failed.
+    Since 6.5 the worker also analyses each upload with the LLM: ~30–60 s per document with llama3."""
     return req(name, "GET", "/documents/{{" + id_var + "}}/status", pre=POLL_PRE,
-               desc="Polls like the Upload page does. Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`.",
+               desc="Polls like the Upload page does, for up to 4 minutes (the analysis takes ~30–60 s per document with llama3). "
+                    "Needs the worker running: `cd backend && .venv/bin/python -m app.workers.processor`.",
                tests=f"""
 {status(200)}
 const s = pm.response.json();
-const tries = (pm.environment.get("pollCount") || 0) + 1;
-if (!["completed", "failed"].includes(s.status) && tries < 40) {{
-    pm.environment.set("pollCount", tries);
+const waited = Date.now() - pm.environment.get("pollStarted");
+if (!["completed", "failed"].includes(s.status) && waited < 240000) {{
     pm.execution.setNextRequest(pm.info.requestName);  // run this request again
 }} else {{
-    pm.environment.unset("pollCount");
+    pm.environment.unset("pollStarted");
+    console.log(`${{pm.info.requestName}}: ${{s.status}} after ${{Math.round(waited / 1000)}} s`);
     pm.test("The worker finished it (is the worker running?)", () => pm.expect(s.status).to.be.oneOf(["completed", "failed"]));
 {final_tests}
 }}
@@ -415,7 +419,24 @@ pm.test("Queued again", () => pm.expect(pm.response.json().status).to.eql("uploa
     poll_until_done("Wait until the retry fails again", "blankDocumentId", """
     pm.test("Still no text, so it fails again", () => pm.expect(s.status).to.eql("failed"));"""),
     req("Delete the failed upload (its draft contract goes too)", "DELETE", "/documents/{{blankDocumentId}}", tests=status(204)),
-    req("Delete the new version", "DELETE", "/documents/{{documentV2Id}}", tests=status(204)),
+    req("Delete the new version", "DELETE", "/documents/{{documentV2Id}}",
+        desc="The new version was analysed last, so the contract's risks, payments and score came from it. Deleting it queues the "
+             "remaining version to be analysed again (found live in 6.8: they used to stay behind).",
+        tests=f"""
+{status(204)}
+"""),
+    poll_until_done("Wait until the rental agreement is analysed again", "documentId", """
+    pm.test("Completed again", () => pm.expect(s.status).to.eql("completed"));"""),
+    req("The contract describes the rental agreement again", "GET", "/contracts/{{uploadedContractId}}", tests=f"""
+{status(200)}
+const d = pm.response.json();
+pm.test("Its own 4 risks and score 62, none from the deleted service agreement", () => {{
+    pm.expect(d.risks).to.have.length(4);
+    pm.expect(d.risks.map(r => r.title)).to.not.include("Renews automatically");
+    pm.expect(d.contract.risk_score).to.eql(62);
+}});
+pm.test("Only the rental agreement's 12 clauses", () => pm.expect(d.clauses).to.have.length(12));
+"""),
     req("Delete the only document → 409", "DELETE", "/documents/{{documentId}}", tests=error("ONLY_DOCUMENT", 409)),
 ])
 
@@ -525,18 +546,143 @@ pm.test("Our chat is listed", () => pm.expect(pm.response.json().map(c => c.id))
     req("Deleted chat → 404", "GET", "/chat/sessions/{{chatId}}", tests=error("CHAT_NOT_FOUND", 404)),
 ])
 
-insights = folder("7. Risks & dashboard", "Read-only overview endpoints. A new account has no AI analysis yet, so risk lists are empty.", [
+analysis = folder("7. Contract analysis", "What the worker's analysis found in the uploaded rental agreement (Phase 6): clauses, key terms, "
+                  "risks, payments, reminders, plus compare, semantic search and reports. 'Explain again' needs Ollama.", [
+    req("Analysis results on the contract", "GET", "/contracts/{{uploadedContractId}}", tests=f"""
+{status(200)}
+const d = pm.response.json();
+pm.test("Dates, notice and renewal read from the text", () => {{
+    pm.expect(d.contract.expiry_date).to.eql("2027-01-31");
+    pm.expect(d.contract.notice_period_days).to.eql(60);
+    pm.expect(d.contract.auto_renewal).to.eql(false);
+}});
+pm.test("12 clauses, 4 risks, risk score 62", () => {{
+    pm.expect(d.clauses).to.have.length(12);
+    pm.expect(d.risks).to.have.length(4);
+    pm.expect(d.contract.risk_score).to.eql(62);
+}});
+pm.test("A summary and the monthly rent", () => {{
+    pm.expect(d.executive_summary).to.be.a("string").and.not.empty;
+    pm.expect(d.payments.map(p => p.frequency)).to.include("monthly");
+}});
+pm.test("Automatic reminders were created", () => pm.expect(d.reminders.filter(r => r.source === "auto").length).to.be.above(0));
+pm.environment.set("entityId", d.entities[0].id);
+pm.environment.set("riskId", d.risks[0].id);
+"""),
+    req("Clauses of the contract", "GET", "/contracts/{{uploadedContractId}}/clauses", tests=f"""
+{status(200)}
+const clauses = pm.response.json();
+pm.test("12 clauses in page order, each with its original text", () => {{
+    pm.expect(clauses).to.have.length(12);
+    pm.expect(clauses[0].title).to.eql("Term");
+    clauses.forEach(c => pm.expect(c.original_text).to.be.a("string").and.not.empty);
+}});
+pm.environment.set("clauseId", clauses.find(c => c.title === "Painting On Exit").id);
+"""),
+    req("Only the payment clauses", "GET", "/contracts/{{uploadedContractId}}/clauses?clause_type=payment", tests=f"""
+{status(200)}
+pm.test("Rent and Rent Increase", () => pm.expect(pm.response.json().map(c => c.title).sort()).to.eql(["Rent", "Rent Increase"]));
+"""),
+    req("Explain a clause again (AI)", "POST", "/clauses/{{clauseId}}/explain",
+        desc="Asks the LLM for a new plain-English explanation. It is kept only if every number in it is in the clause.", tests=f"""
+{status(200)}
+const c = pm.response.json();
+pm.test("A new AI explanation that keeps the Rs. 15,000", () => {{
+    pm.expect(c.plain_english_source).to.eql("ai");
+    pm.expect(c.plain_english).to.include("15,000");
+}});
+"""),
+    req("Correct a clause (your own explanation)", "PATCH", "/clauses/{{clauseId}}",
+        body={"plain_english": "I pay Rs. 15,000 for repainting when I move out."}, tests=f"""
+{status(200)}
+pm.test("Saved as written by the user", () => pm.expect(pm.response.json().plain_english_source).to.eql("user"));
+"""),
+    req("Clause that doesn't exist → 404", "GET", "/clauses/999999999", tests=error("CLAUSE_NOT_FOUND", 404)),
+    req("Mark a key term as correct", "POST", "/entities/{{entityId}}/verify", tests=f"""
+{status(200)}
+pm.test("Verified", () => pm.expect(pm.response.json().user_verified).to.eql(true));
+"""),
+    req("Mark a risk reviewed", "PATCH", "/risks/{{riskId}}", body={"review_status": "reviewed"}, tests=f"""
+{status(200)}
+const r = pm.response.json();
+pm.test("Reviewed, and the contract has one open risk fewer", () => {{
+    pm.expect(r.risk.review_status).to.eql("reviewed");
+    pm.expect(r.contract_open_risks).to.eql(3);
+}});
+"""),
+    req("Compare two contracts", "POST", "/contracts/compare",
+        body={"contract_a_id": "{{uploadedContractId}}", "contract_b_id": "{{contractId}}"}, tests=f"""
+{status(200)}
+const body = pm.response.json(), rows = Object.fromEntries(body.rows.map(r => [r.aspect, r]));
+pm.test("Side by side: the rental agreement vs the service contract made in folder 3", () => {{
+    pm.expect(rows["Type"].a).to.eql("Rental / Lease");
+    pm.expect(rows["Notice period"].a).to.eql("60 days");
+    pm.expect(body.differences).to.include("Type");
+}});
+"""),
+    req("Compare a contract with itself → 422", "POST", "/contracts/compare",
+        body={"contract_a_id": "{{uploadedContractId}}", "contract_b_id": "{{uploadedContractId}}"}, tests=error("SAME_CONTRACT", 422)),
+    req("Semantic search across my contracts", "GET", "/contracts/search/semantic?q=refund of the security deposit", tests=f"""
+{status(200)}
+const top = pm.response.json().results[0];
+pm.test("Finds the rental agreement, with the matching passage", () => {{
+    pm.expect(top.contract_id).to.eql(pm.environment.get("uploadedContractId"));
+    pm.expect(top.snippet.toLowerCase()).to.include("deposit");
+}});
+"""),
+    req("Semantic search with nothing related", "GET", "/contracts/search/semantic?q=who won the cricket match", tests=f"""
+{status(200)}
+pm.test("No results rather than a weak guess", () => pm.expect(pm.response.json().results).to.eql([]));
+"""),
+    req("Make a contract report", "POST", "/reports", body={"kind": "contract", "contract_id": "{{uploadedContractId}}"}, tests=f"""
+{status(201)}
+const r = pm.response.json();
+pm.test("A snapshot with every section", () => {{
+    pm.expect(r.content).to.include.keys("contract", "executiveSummary", "keyTerms", "clauses", "risks", "payments", "dates");
+    pm.expect(r.content.clauses).to.have.length(12);
+    pm.expect(r.content.notLegalAdvice).to.eql(true);
+}});
+pm.environment.set("reportId", r.id);
+"""),
+    req("Make a portfolio report", "POST", "/reports", body={"kind": "portfolio"}, tests=f"""
+{status(201)}
+pm.test("Covers both contracts", () => pm.expect(pm.response.json().content.totals.contracts).to.eql(2));
+pm.environment.set("portfolioReportId", pm.response.json().id);
+"""),
+    req("List my reports", "GET", "/reports", tests=f"""
+{status(200)}
+const rows = pm.response.json();
+pm.test("Both reports, without their content", () => {{
+    pm.expect(rows).to.have.length(2);
+    pm.expect(rows[0]).to.not.have.property("content");
+}});
+"""),
+    req("Read a report", "GET", "/reports/{{reportId}}", tests=f"""
+{status(200)}
+pm.test("Same snapshot", () => pm.expect(pm.response.json().content.contract.title).to.eql("Postman rental agreement"));
+"""),
+    req("Delete the portfolio report", "DELETE", "/reports/{{portfolioReportId}}", tests=status(204)),
+    req("Deleted report → 404", "GET", "/reports/{{portfolioReportId}}", tests=error("REPORT_NOT_FOUND", 404)),
+])
+
+insights = folder("8. Risks & dashboard", "Overview endpoints, now filled by the analysis of the uploaded rental agreement.", [
     req("Portfolio risks", "GET", "/risks?page=1&page_size=20", tests=f"""
 {status(200)}
-pm.test("A page of risks (empty until Phase 6 analyses contracts)", () => {{
+pm.test("The rental agreement's 4 risks", () => {{
     const page = pm.response.json();
-    pm.expect(page.items).to.be.an("array");
-    pm.expect(page.total).to.eql(0);
+    pm.expect(page.total).to.eql(4);
+    page.items.forEach(r => pm.expect(r.contract_id).to.eql(pm.environment.get("uploadedContractId")));
 }});
 """),
     req("Risk summary", "GET", "/risks/summary", tests=f"""
 {status(200)}
-pm.test("Has the chart groups", () => pm.expect(pm.response.json()).to.include.keys("open_by_severity", "open_by_category", "by_review_status", "riskiest_contracts"));
+const s = pm.response.json();
+pm.test("Has the chart groups", () => pm.expect(s).to.include.keys("open_by_severity", "open_by_category", "by_review_status", "riskiest_contracts"));
+pm.test("3 open, 1 reviewed (folder 7)", () => {{
+    pm.expect(Object.values(s.open_by_severity).reduce((a, b) => a + b, 0)).to.eql(3);
+    pm.expect(s.by_review_status.reviewed).to.eql(1);
+}});
+pm.test("The rental agreement is the riskiest", () => pm.expect(s.riskiest_contracts[0].id).to.eql(pm.environment.get("uploadedContractId")));
 """),
     req("Dashboard", "GET", "/dashboard", tests=f"""
 {status(200)}
@@ -546,7 +692,7 @@ pm.test("Expiry timeline covers 12 months", () => pm.expect(d.expiry_timeline).t
 """),
 ])
 
-account = folder("8. My account", "Profile, preferences, signed-in devices and data export.", [
+account = folder("9. My account", "Profile, preferences, signed-in devices and data export.", [
     req("Update profile", "PATCH", "/users/me", body={"organization": "Postman QA"}, tests=f"""
 {status(200)}
 pm.test("Organisation changed", () => pm.expect(pm.response.json().organization).to.eql("Postman QA"));
@@ -597,7 +743,7 @@ pm.test("Contains my contracts, never the password hash", () => {{
 """),
 ])
 
-cleanup = folder("9. Security checks & clean-up", "Refresh-token reuse detection, then delete the throw-away account.", [
+cleanup = folder("10. Security checks & clean-up", "Refresh-token reuse detection, then delete the throw-away account.", [
     req("Refresh (remember the old token)", "POST", "/auth/refresh", public=True, body={"refresh_token": "{{refreshToken}}"},
         tests=f"""
 {status(200)}
@@ -620,7 +766,8 @@ pm.environment.set("accessToken", pm.response.json().access_token);
 {error("INVALID_CREDENTIALS", 401)}
 // Tidy the environment: nothing from this run is useful any more.
 ["accessToken", "refreshToken", "oldRefreshToken", "secondRefreshToken", "testEmail", "testPassword", "userId",
- "contractId", "reminderId", "reminderDue", "documentId", "documentV2Id", "uploadedContractId"].forEach(k => pm.environment.unset(k));
+ "contractId", "reminderId", "reminderDue", "documentId", "documentV2Id", "uploadedContractId", "blankDocumentId", "chatId",
+ "answerId", "questionId", "clauseId", "entityId", "riskId", "reportId", "portfolioReportId", "pollStarted"].forEach(k => pm.environment.unset(k));
 """),
 ])
 
@@ -630,7 +777,7 @@ collection = {
         "description": (
             "Every ClauseWise endpoint, in the order a real user would use them. Run the whole collection top to bottom: "
             "it registers a throw-away account, signs in (the token is saved automatically), exercises contracts, "
-            "reminders, uploads, the AI assistant, risks, dashboard and account endpoints, then deletes the account again — so it never "
+            "reminders, uploads, the AI assistant, contract analysis, risks, dashboard and account endpoints, then deletes the account again — so it never "
             "changes the demo data.\n\nCommand line: `npx newman run postman/ClauseWise.postman_collection.json "
             "-e postman/ClauseWise.local.postman_environment.json --working-dir postman` — with the API AND the worker running."
         ),
@@ -638,7 +785,7 @@ collection = {
     },
     "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{accessToken}}", "type": "string"}]},
     "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": js(COLLECTION_TESTS)}}],
-    "item": [health, auth, contracts, reminders, documents, assistant, insights, account, cleanup],
+    "item": [health, auth, contracts, reminders, documents, assistant, analysis, insights, account, cleanup],
 }
 
 environment = {

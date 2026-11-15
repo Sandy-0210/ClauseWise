@@ -19,7 +19,8 @@ What it does, in a loop:
    - anything else (database hiccup, crashed child) is retried after a back-off, up to
      JOB_MAX_ATTEMPTS; then it fails with a general message. Details go to the log only.
 
-Stages: extracting → chunking → embedding → completed. AI analysis (Phase 6) will be one more stage.
+Stages: extracting → chunking → embedding → analyzing (Phase 6: clauses, facts, risks, summary, reminders) → completed.
+If the analysis fails, the document still completes (its text is searchable) and the job says why.
 """
 
 from __future__ import annotations
@@ -38,6 +39,8 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.analysis.pipeline import analyze
+from app.analysis.store import save_analysis
 from app.core import storage
 from app.core.config import Settings, get_settings
 from app.models import DocumentChunk, DocumentPage, ProcessingJob
@@ -46,6 +49,7 @@ from app.processing.chunk import Chunk, chunk_document
 from app.processing.clean import clean_pages
 from app.processing.extract import ExtractionError
 from app.rag.embeddings import get_embedder
+from app.rag.llm import LLMError, get_llm
 from app.rag.vector_store import ChunkVector, get_store
 from app.services.contracts import status_from_dates
 from app.workers.isolated import JobCancelled, extract_isolated
@@ -174,13 +178,20 @@ def process_job(db: Session, job_id: int, worker_id: str, settings: Settings, ex
                           content=c.content, token_count=c.token_count, vector_id=c.vector_id)
             for c in chunks
         )
-        now = utc_now()
         document.page_count, document.is_scanned = result.page_count, result.is_scanned
-        document.status, document.error_message, document.processed_at = DocumentStatus.COMPLETED, None, now
-        job.status, job.progress, job.error_message, job.finished_at, job.heartbeat_at = JobStatus.COMPLETED, 100, None, now, now
+        document.status, document.error_message = DocumentStatus.ANALYZING, None
+        job.stage, job.progress, job.heartbeat_at = JobStage.ANALYZING, 92, utc_now()
+        db.commit()
+
+        note = analyze_and_save(db, job_id, worker_id, settings, pages)  # step 6.5; never fails the document
+
+        job = _lock_if_ours(db, job_id, worker_id)
+        document, now = job.document, utc_now()
+        document.status, document.processed_at = DocumentStatus.COMPLETED, now
+        job.status, job.progress, job.error_message, job.finished_at, job.heartbeat_at = JobStatus.COMPLETED, 100, note, now, now
         contract = document.contract
         if contract.status in (ContractStatus.PROCESSING, ContractStatus.DRAFT):
-            contract.status = status_from_dates(contract.expiry_date)
+            contract.status = status_from_dates(contract.expiry_date)  # the analysis may just have filled in the dates
         db.commit()
         hard = [p.page_number for p in result.pages if p.ocr_confidence is not None and p.ocr_confidence < settings.ocr_retry_confidence]
         if hard:
@@ -198,6 +209,44 @@ def process_job(db: Session, job_id: int, worker_id: str, settings: Settings, ex
         db.rollback()
         logger.exception("Job %d hit an unexpected error", job_id)
         _finish_with_error(db, job_id, worker_id, settings, None, retry=True)
+
+
+def analysis_llm(settings: Settings):
+    """The LLM for summaries and explanations, or None (then the analysis uses its rules and a template summary)."""
+    if not settings.analysis_llm:
+        return None
+    try:
+        return get_llm(settings)
+    except LLMError as exc:
+        logger.warning("Analysis without an LLM: %s", exc.message)
+        return None
+
+
+def analyze_and_save(db: Session, job_id: int, worker_id: str, settings: Settings, pages: list) -> str | None:
+    """Step 6.5: analyse the cleaned pages and save clauses, facts, payments, risks, summary and reminders.
+    → None, or a note for job.error_message if the analysis couldn't be completed (the text is still ready)."""
+    try:
+        job = _lock_if_ours(db, job_id, worker_id)
+        document_id, kind = job.document_id, job.document.contract.contract_type
+        db.commit()
+
+        def keep_alive() -> None:
+            if not _still_ours(db, job_id, worker_id):
+                raise JobCancelled("The job was cancelled during the analysis.")
+
+        started = time.monotonic()
+        result = analyze(pages, kind, llm=analysis_llm(settings), plain_english=True, keep_alive=keep_alive)
+        job = _lock_if_ours(db, job_id, worker_id)
+        counts = save_analysis(db, job.document, result)
+        db.commit()
+        logger.info("Analysed document %d in %.1f s: %s", document_id, time.monotonic() - started, counts)
+        return None
+    except JobCancelled:
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Analysis of job %d failed; the document's text is still saved", job_id)
+        return "The text is ready, but the contract analysis could not be completed. Try processing it again."
 
 
 def embed_and_index(document_id: int, contract_id: int, user_id: int, chunks: list[Chunk]) -> None:

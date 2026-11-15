@@ -6,6 +6,7 @@
 | 0.2 | Phase 2 revision: 8 changes found by comparing the design with the finished frontend (see §7) | 2026-11-13 |
 | 0.3 | Details settled while writing the SQLAlchemy models (see §8) — 22 tables | 2026-11-13 |
 | 0.4 | Phase 4: worker bookkeeping in `processing_jobs`, `document_pages.ocr_confidence` (2 migrations, see §3.4–3.5) | 2026-11-14 |
+| 0.5 | Phase 6: `clauses.plain_english_source` (`ai` / `user`, migration `b8ca5249048d`) | 2026-11-14 |
 
 ---
 

@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     retrieval_final_k: int = Field(default=5, ge=1, le=20)  # at most this many go to the LLM
     relevance_threshold: float | None = Field(default=None, ge=0, le=1)  # None = the per-model value from step 5.3's evaluation
     min_coverage: float = Field(default=0.25, ge=0, le=1)  # share of the question's key words the passages must contain (5.3)
+    # Contract analysis (Phase 6). AI-suggested risks are off by default: in step 6.4 they mostly repeated the checklist
+    # and rated standard terms (an employee's work belonging to the employer) as high risk.
+    analysis_ai_risks: bool = False
+    analysis_llm: bool = True  # summaries and clause explanations by the LLM (else a template summary, no explanations)
+
     # ChromaDB runs as its own small server (decision D7): the API, the worker and the scripts all write
     # and read the index, and the embedded mode is not safe across processes (step 5.5 found
     # "Error finding id"). Start it with:  .venv/bin/chroma run --path storage/chroma --port 8001

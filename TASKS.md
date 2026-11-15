@@ -38,6 +38,15 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-15: **Phase 6 approved** — rules + LLM analysis of every upload (clauses, facts, payments, risks and score, summary, clause explanations with checked numbers, reminders), clause / compare / semantic search / report APIs; hand review of the AI texts; 66 endpoints, 577 pytest tests, Newman 0 failures with the whole stack. Merged into `main`, tagged `v0.6-ai-features`. Next: Phase 7 (integration), after your go-ahead. Carried over: label AI explanations "AI-written", OCR confidence warning below 85, remove the frontend mock layer; risk perspective setting; Gemini never run live.
+- 2026-11-15 (6.8): Postman 97 requests in 10 folders (new **7. Contract analysis**: analysis results, clauses, explain again, key-term verify, risk review, compare, semantic search, reports); polls wait up to 4 min because each upload is analysed with llama3 (~40–70 s). Live run with ChromaDB server + API + worker + Ollama: **0 failures, 902 assertions** (3 min 19 s). **Found live & fixed:** deleting a contract's newest version left that version's risks, payments, reminders and score on the contract → the newest remaining version is analysed again (or the analysis is cleared if none is usable). Lesson: restart the API and worker after code changes; the first run used an API started before the fix.
+- 2026-11-15 (6.7): every llama3 clause explanation and summary was read by hand (`docs/explanation-review.md`). Samples 25 → 31 of 35 correct, wrong 3 → 2; held-out demo 61/67 correct, 0 wrong. Fixes: third-person prompt, number words checked, one retry with feedback, placeholder repair, cleaner payment descriptions, indemnity risk names the sides. AI explanations are good, not guaranteed → label them "AI-written" in Phase 7. The seed no longer gives unfinished demo documents a job (the worker had failed the PrintHaus document on 2026-11-14; the row was repaired to match the seed on 2026-11-15). Live uploads through the API move to the 6.8 live run.
+- 2026-11-14 (6.6): 66 endpoints. Correction to 6.5: AI explanations were NOT marked as AI-written until 6.6 added `clauses.plain_english_source` (migration `b8ca5249048d`).
+- 2026-11-14 (6.5): the worker now analyses every upload (~30–60 s with llama3): clauses, facts, payments, risks, summary, up to 8 clause explanations, reminders. LLM text is used only if every number in it is in the contract or its facts; otherwise (or without a model) a template summary. Clause explanations can still be subtly wrong in meaning (e.g. a liability cap described as a time limit) — they're stored as AI-written; review them in 6.7.
+- 2026-11-14 (6.4): risks 7/7 required on the samples with 0 false alarms on 14 fair clauses; demo contracts 13/17 (that list was seen first, so not held out). AI-suggested risks are off by default (`ANALYSIS_AI_RISKS`) — they mostly repeated the checklist and misjudged standard terms. Risk perspective is the weaker party; a client-side or landlord-side view would need a setting (later).
+- 2026-11-14 (6.3): facts 26/26, contract fields 18/18, payments 4/4 (precision 100%) on the samples; held-out demo facts that are written in their text 42/56 → 56/56 after the "made on" rule. The demo data's own entities include values its pages never mention (Phase 1 mock) — they aren't scored.
+- 2026-11-14 (6.2): clauses 35/35 on the samples (type and page 100%); held-out check on the 14 demo contracts (other style, unnumbered headings): 67/67 found and paged, types 91% → 94% with the LLM fallback → 99% after two general rules. Saving clauses to the database comes with the worker stage in 6.5.
+- 2026-11-14 (6.1): analysis ground truth for the 4 samples — 35 clauses, 26 facts, 18 contract fields, 4 payments, 7 required risks and 14 fair clauses that must not be flagged (`backend/eval/analysis_truth.json`). Baseline: 0% everywhere (the analysis is still a stub); `docs/analysis-evaluation.md` tracks progress.
 - 2026-11-14: **Phase 5 approved** — retrieval (MiniLM + ChromaDB server, user-filtered, two gates), answers with citations from a local llama3, chat API with streaming/Stop/follow-ups/feedback; evaluation 59/60 fully correct; 56 endpoints, 438 pytest tests, Newman 0 failures with the whole stack. Merged into `main`, tagged `v0.5-rag`. Next: Phase 6 (advanced AI), after your go-ahead.
 - 2026-11-14 (5.6): answer evaluation — llama3 59/60 fully correct (all 25 expected facts exact, 13/13 refusals, 0 unsupported numbers), llama3.2 54/60. The one llama3 miss cites the rent-increase passage for "renew automatically?" (answer right, page wrong). Gemini was not evaluated (no key).
 - 2026-11-14 (5.5): a local run now needs MySQL + ChromaDB server + API + worker (+ Ollama). The first question after start-up takes ~4–20 s (models load); later ones 1–4 s, streamed first token ~1 s.
@@ -113,12 +122,24 @@ A task is marked **Completed** only after verification.
 | 5.6 | Answer evaluation: correctness (key facts), right page cited, refusals, faithfulness, latency; llama3 vs llama3.2; `docs/rag-evaluation.md` | Completed |
 | 5.7 | Postman chat folder + live run (API + worker + Ollama), docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 6 — Advanced AI (plan approved 2026-11-14)
+| # | Task | Status |
+|---|---|---|
+| 6.1 | Ground truth + evaluation first: annotate the 4 sample contracts (clauses and types, dates, amounts, notice periods, payments, expected risks); `scripts/analysis_eval.py` with precision / recall | Completed |
+| 6.2 | Clauses: split at numbered headings (unheaded text in blocks), classify from the heading by rules, LLM only for what the rules can't place → `clauses` | Completed |
+| 6.3 | Facts by rules: parties, effective / expiry dates, notice periods, amounts in Indian format (Rs. 1,50,000), deposit, governing law, jurisdiction, payment schedule → `extracted_entities`, `payment_obligations`, contract fields | Completed |
+| 6.4 | Risks: a checklist of known red flags per contract type (lock-in, fixed exit charges, long non-compete, auto-renewal with notice, low liability cap, per-day late fees, training bond…), severity, recommendation; extra AI-suggested risks marked as such; risk score / level | Completed |
+| 6.5 | Plain English: LLM summary and clause explanations built on the extracted facts, every number checked against the source; worker `analyzing` stage; automatic reminders (expiry, renewal-notice deadline, payments) | Completed |
+| 6.6 | APIs: clauses (list / get / edit / explain again), compare two contracts, semantic search across contracts, reports as JSON snapshots (contract and portfolio) | Completed |
+| 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Completed |
+| 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Completed |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
 | 4 — Document Processing | Completed |
 | 5 — RAG | Completed |
-| 6 — Advanced AI | Not Started |
+| 6 — Advanced AI | Completed |
 | 7 — Integration | Not Started |
 | 8 — Testing | Not Started |
 | 9 — Deployment | Not Started |
@@ -133,4 +154,6 @@ A task is marked **Completed** only after verification.
 | D4 | Background processing | **Decided 2026-11-14: separate worker process** reading `processing_jobs` from MySQL (replaces the `BackgroundTasks` idea in the architecture doc) |
 | D6 | Embeddings | **Decided 2026-11-14: Sentence Transformers, all-MiniLM-L6-v2**, relevance threshold 0.20, coverage 0.25 — chosen by the retrieval evaluation (5.3, `docs/rag-evaluation.md`): best ranking and the widest safe threshold range; bge-small-en-v1.5 only works at exactly 0.55 |
 | D7 | Vector index process | **Decided 2026-11-14: ChromaDB as its own server** (`chroma run … --port 8001`, `CHROMA_MODE=server`); embedded mode only for single-process tests/evaluation. Found in 5.5: the API's embedded copy went stale while the worker wrote |
+| D8 | Contract analysis | **Decided 2026-11-14: rules + LLM hybrid** — rules for clause splitting, headed-clause types, dates / amounts / notice periods and a red-flag checklist; the LLM for plain-English summaries and explanations and for AI-suggested extra risks, with every number checked against the clause. A llama3 test classified the painting fee as "termination" and rated a harmless clause "critical" (5–10 s per clause) |
+| D9 | Reports | **Decided 2026-11-14: JSON snapshots** (contract and portfolio) rendered by the frontend; PDF via the browser's print, as in Phase 1 — no server-side PDF library |
 | D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

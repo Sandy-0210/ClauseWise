@@ -203,17 +203,18 @@ def seed(db: Session, data: dict[str, Any], password: str) -> dict[str, int]:
                 )
                 for p in d["pages"]
             )
-            # A finished job ended at the last stage; an unfinished one is at the document's current stage.
-            stage_values = {st.value for st in JobStage}
-            stage = JobStage.ANALYZING if done else JobStage(d["status"]) if d["status"] in stage_values else JobStage.EXTRACTING
-            db.add(ProcessingJob(
-                document_id=doc.id,
-                stage=stage,
-                status=JobStatus.COMPLETED if done else JobStatus.RUNNING,
-                progress=100 if done else 60,
-                started_at=uploaded,
-                finished_at=uploaded + timedelta(minutes=2) if done else None,
-            ))
+            # Only a FINISHED demo document gets a (completed) job. Found in 6.7: an unfinished one used to get a "running" job
+            # with no heartbeat; the real worker's stale-job recovery took it as abandoned, re-ran it, found no PDF (seed
+            # documents have none) and marked the demo document failed. Its stage now comes from the document itself.
+            if done:
+                db.add(ProcessingJob(
+                    document_id=doc.id,
+                    stage=JobStage.ANALYZING,
+                    status=JobStatus.COMPLETED,
+                    progress=100,
+                    started_at=uploaded,
+                    finished_at=uploaded + timedelta(minutes=2),
+                ))
 
         db.add_all(
             ExtractedEntity(

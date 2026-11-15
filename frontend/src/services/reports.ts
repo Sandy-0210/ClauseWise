@@ -25,7 +25,7 @@ function contractSnapshot(contractId: number, sections: ReportSection[]): Contra
   if (!c) throw new Error('Contract not found')
   if (!LIVE(c.status) && c.status !== 'archived') throw new Error('This contract has not been analysed yet.')
   const a = analysisFor(c)
-  const dates: ContractReportContent['dates'] = [{ label: 'Effective date', date: c.effectiveDate }]
+  const dates: ContractReportContent['dates'] = c.effectiveDate ? [{ label: 'Effective date', date: c.effectiveDate }] : []
   if (c.expiryDate && c.noticePeriodDays) {
     const d = new Date(`${c.expiryDate}T12:00:00`)
     d.setDate(d.getDate() - c.noticePeriodDays)

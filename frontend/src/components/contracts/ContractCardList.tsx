@@ -28,7 +28,7 @@ export function ContractCardList({ contracts, selected, onToggleSelect, ...actio
               {c.isFavorite && <Star className="mt-0.5 size-4 shrink-0 fill-warning text-warning" aria-label="Favourite" />}
             </div>
             <p className="mt-0.5 truncate text-xs text-fg-muted">
-              {contractTypeLabels[c.contractType]} · {c.counterparty}
+              {[contractTypeLabels[c.contractType], c.counterparty].filter(Boolean).join(' · ')}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <ContractStatusBadge status={c.status} />

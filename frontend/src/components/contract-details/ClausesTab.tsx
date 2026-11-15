@@ -45,7 +45,7 @@ function ClauseCard({ clause, contractId, riskCount, onOpenPage, onGoToRisks }: 
 
       <h3 className="mt-3 font-semibold text-fg">{clause.title}</h3>
       {/* The plain-English explanation is the headline; the legal wording is one click away. */}
-      <p className="mt-1.5 text-sm leading-relaxed text-fg">{clause.plainEnglish}</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-fg">{clause.plainEnglish ?? <span className="text-fg-muted">No plain-English explanation yet: see the original wording.</span>}</p>
 
       {showOriginal && (
         <blockquote className="mt-3 rounded-lg border-l-2 border-primary bg-surface-muted px-4 py-3 text-sm leading-relaxed text-fg-muted italic">
@@ -94,7 +94,7 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks }: Props) {
 
   const q = search.trim().toLowerCase()
   const visible = data.clauses.filter(
-    (c) => (type === 'all' || c.clauseType === type) && (!q || `${c.title} ${c.plainEnglish} ${c.originalText}`.toLowerCase().includes(q)),
+    (c) => (type === 'all' || c.clauseType === type) && (!q || `${c.title} ${c.plainEnglish ?? ''} ${c.originalText}`.toLowerCase().includes(q)),
   )
 
   if (data.clauses.length === 0) {

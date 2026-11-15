@@ -78,7 +78,7 @@ export async function listContracts(query: ContractQuery = {}): Promise<Contract
     (c) =>
       (!q ||
         c.title.toLowerCase().includes(q) ||
-        c.counterparty.toLowerCase().includes(q) ||
+        (c.counterparty ?? '').toLowerCase().includes(q) ||
         contractTypeLabels[c.contractType].toLowerCase().includes(q)) &&
       (contractType === 'all' || c.contractType === contractType) &&
       (riskLevel === 'all' || c.riskLevel === riskLevel) &&

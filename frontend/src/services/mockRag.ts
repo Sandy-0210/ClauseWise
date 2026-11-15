@@ -176,8 +176,8 @@ function chunksFor(contract: Contract): Chunk[] {
     ...base,
     kind: 'clause',
     title: cl.title,
-    text: `${cl.title} ${cl.clauseType.replace('_', ' ')} ${cl.originalText} ${cl.plainEnglish}`,
-    answer: cl.plainEnglish,
+    text: `${cl.title} ${cl.clauseType.replace('_', ' ')} ${cl.originalText} ${cl.plainEnglish ?? ''}`,
+    answer: cl.plainEnglish ?? cl.originalText,
     snippet: cl.originalText,
     pageNumber: cl.pageNumber,
   }))
@@ -188,7 +188,7 @@ function chunksFor(contract: Contract): Chunk[] {
   }
   for (const p of a.payments) {
     const amount = `₹${Math.round(p.amount).toLocaleString('en-IN')}`
-    chunks.push({ ...base, kind: 'payment', title: p.description, text: `${p.description} payment ${p.dueRule} ${amount}`, answer: `${p.description}: **${amount}** — ${p.dueRule.toLowerCase()}.`, snippet: `${p.description} — ${amount}. ${p.dueRule}.`, pageNumber: p.pageNumber })
+    chunks.push({ ...base, kind: 'payment', title: p.description, text: `${p.description} payment ${p.dueRule ?? ''} ${amount}`, answer: `${p.description}: **${amount}**${p.dueRule ? ` — ${p.dueRule.toLowerCase()}` : ''}.`, snippet: `${p.description} — ${amount}.${p.dueRule ? ` ${p.dueRule}.` : ''}`, pageNumber: p.pageNumber })
   }
   return chunks
 }

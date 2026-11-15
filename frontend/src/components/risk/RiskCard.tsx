@@ -63,13 +63,15 @@ export function RiskCard({ risk: r, clauseTitle, contract, onOpenPage, onChangeS
         {clauseTitle && <span>From clause: {clauseTitle}</span>}
       </p>
       <p className="mt-2 text-sm leading-relaxed text-fg">{r.explanation}</p>
-      <div className="mt-3 flex gap-2.5 rounded-lg bg-surface-muted px-3 py-2.5 text-sm">
-        <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-        <p>
-          <span className="font-medium">What you can do: </span>
-          <span className="text-fg-muted">{r.recommendation}</span>
-        </p>
-      </div>
+      {r.recommendation && (
+        <div className="mt-3 flex gap-2.5 rounded-lg bg-surface-muted px-3 py-2.5 text-sm">
+          <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <p>
+            <span className="font-medium">What you can do: </span>
+            <span className="text-fg-muted">{r.recommendation}</span>
+          </p>
+        </div>
+      )}
       {footer && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">{footer}</div>}
     </Card>
   )

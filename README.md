@@ -55,7 +55,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Other scripts: `npm run lint`, `npm run build`, `npm run preview`.
+Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest unit tests).
 
 **Signing in (Phase 1 mock data).** The app has no backend yet, so accounts live in the browser's memory.
 On the login page, click **"Fill in the demo account"** (shown only in development), or create an account on

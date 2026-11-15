@@ -353,8 +353,8 @@ export function buildContractDetails(c: Contract): Omit<ContractDetails, 'remind
       ? []
       : [
           { id: base + 80, entityType: 'party', label: 'Party (you)', rawValue: 'Sharma Design Studio', normalizedValue: null, pageNumber: 1, confidence: 0.98, userVerified: true },
-          { id: base + 81, entityType: 'party', label: 'Counterparty', rawValue: c.counterparty, normalizedValue: null, pageNumber: 1, confidence: 0.97, userVerified: false },
-          { id: base + 82, entityType: 'effective_date', label: 'Effective date', rawValue: formatDate(c.effectiveDate), normalizedValue: c.effectiveDate, pageNumber: 1, confidence: 0.95, userVerified: false },
+          { id: base + 81, entityType: 'party', label: 'Counterparty', rawValue: c.counterparty ?? '—', normalizedValue: null, pageNumber: 1, confidence: 0.97, userVerified: false },
+          { id: base + 82, entityType: 'effective_date', label: 'Effective date', rawValue: c.effectiveDate ? formatDate(c.effectiveDate) : '—', normalizedValue: c.effectiveDate, pageNumber: 1, confidence: 0.95, userVerified: false },
           ...(c.expiryDate
             ? [{ id: base + 83, entityType: 'expiry_date' as const, label: 'Expiry date', rawValue: formatDate(c.expiryDate), normalizedValue: c.expiryDate, pageNumber: 2, confidence: 0.92, userVerified: false }]
             : []),
@@ -373,7 +373,7 @@ export function buildContractDetails(c: Contract): Omit<ContractDetails, 'remind
     const n = i + 1
     const header =
       n === 1
-        ? `${c.title.toUpperCase()}\n\nThis Agreement is made on ${formatDate(c.effectiveDate)} between Sharma Design Studio, Bengaluru ("Client") and ${c.counterparty} ("${c.contractType === 'rental' ? 'Lessor' : 'Counterparty'}").`
+        ? `${c.title.toUpperCase()}\n\nThis Agreement is made on ${c.effectiveDate ? formatDate(c.effectiveDate) : '—'} between Sharma Design Studio, Bengaluru ("Client") and ${c.counterparty} ("${c.contractType === 'rental' ? 'Lessor' : 'Counterparty'}").`
         : ''
     const body = clauses.filter((cl) => cl.pageNumber === n).map((cl) => `${cl.title.toUpperCase()}\n${cl.originalText}`)
     const text = [header, ...body].filter(Boolean).join('\n\n') || (n === pageCount ? 'IN WITNESS WHEREOF the parties have signed this Agreement on the date first written above.\n\nSigned: ____________________     Signed: ____________________' : 'Schedules and definitions.')

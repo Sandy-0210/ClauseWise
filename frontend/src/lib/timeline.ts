@@ -13,9 +13,9 @@ export interface TimelineEvent {
 /** Collect every dated thing about the contract into one chronological list. */
 export function buildTimeline(data: ContractDetails): TimelineEvent[] {
   const c = data.contract
-  const events: TimelineEvent[] = [{ date: c.effectiveDate, title: 'Contract starts', detail: 'Effective date', kind: 'start', reminderType: 'review' }]
+  const events: TimelineEvent[] = c.effectiveDate ? [{ date: c.effectiveDate, title: 'Contract starts', detail: 'Effective date', kind: 'start', reminderType: 'review' }] : []
   for (const p of data.payments) {
-    if (p.nextDueDate) events.push({ date: p.nextDueDate, title: p.description, detail: `₹${Math.round(p.amount).toLocaleString('en-IN')} · ${p.dueRule}`, kind: 'payment', reminderType: 'payment' })
+    if (p.nextDueDate) events.push({ date: p.nextDueDate, title: p.description, detail: `₹${Math.round(p.amount).toLocaleString('en-IN')} · ${p.dueRule ?? ''}`, kind: 'payment', reminderType: 'payment' })
   }
   if (c.expiryDate && c.noticePeriodDays) {
     const d = parseDate(c.expiryDate)

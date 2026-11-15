@@ -23,9 +23,9 @@ const typeOptions = Object.entries(contractTypeLabels).map(([value, label]) => (
 export function EditContractModal({ contract, open, onClose, onSave }: Props) {
   const [form, setForm] = useState({
     title: contract.title,
-    counterparty: contract.counterparty,
+    counterparty: contract.counterparty ?? '',
     contractType: contract.contractType,
-    effectiveDate: contract.effectiveDate,
+    effectiveDate: contract.effectiveDate ?? '',
     expiryDate: contract.expiryDate ?? '',
     noticePeriodDays: contract.noticePeriodDays?.toString() ?? '',
     contractValue: contract.contractValue?.toString() ?? '',
@@ -41,8 +41,8 @@ export function EditContractModal({ contract, open, onClose, onSave }: Props) {
     const e: Errors = {}
     if (!form.title.trim()) e.title = 'Title is required.'
     else if (form.title.length > 255) e.title = 'Keep the title under 255 characters.'
-    if (!form.counterparty.trim()) e.counterparty = 'Counterparty is required.'
-    if (form.expiryDate && form.expiryDate <= form.effectiveDate) e.expiryDate = 'Expiry must be after the effective date.'
+    if (form.counterparty.length > 255) e.counterparty = 'Keep the name under 255 characters.'
+    if (form.expiryDate && form.effectiveDate && form.expiryDate <= form.effectiveDate) e.expiryDate = 'Expiry must be after the effective date.'
     if (form.noticePeriodDays && (!/^\d+$/.test(form.noticePeriodDays) || Number(form.noticePeriodDays) > 365)) e.noticePeriodDays = 'Enter whole days between 0 and 365.'
     if (form.contractValue && !(Number(form.contractValue) >= 0)) e.contractValue = 'Enter a positive amount.'
     return e
@@ -57,9 +57,9 @@ export function EditContractModal({ contract, open, onClose, onSave }: Props) {
     try {
       await onSave({
       title: form.title.trim(),
-      counterparty: form.counterparty.trim(),
+      counterparty: form.counterparty.trim() || null, // the AI may not have found one; empty stays empty
       contractType: form.contractType,
-      effectiveDate: form.effectiveDate,
+      effectiveDate: form.effectiveDate || null,
       expiryDate: form.expiryDate || null,
       noticePeriodDays: form.noticePeriodDays ? Number(form.noticePeriodDays) : null,
       contractValue: form.contractValue ? Number(form.contractValue) : null,

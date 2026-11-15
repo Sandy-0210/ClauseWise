@@ -134,6 +134,19 @@ A task is marked **Completed** only after verification.
 | 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Completed |
 | 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 7 — Integration (plan, awaiting approval)
+| # | Task | Status |
+|---|---|---|
+| 7.1 | Foundation: one API client (`services/api.ts`: `/api` through a Vite proxy, JSON, the standard error shape → `ApiError`, one silent refresh + retry on 401); mappers from the API's snake_case to the frontend types (money strings, nulls); a small "data changed" signal that replaces the mock database's events. Backend: refresh token in an httpOnly cookie on login / refresh / logout (body still accepted for Postman), with tests | Not Started |
+| 7.2 | Auth and account: login (lockout and errors from the API), register, sign out, session restored on reload through the cookie, `GET /auth/me` for the current user, real 401 handling; Settings (profile, password, signed-in devices, preferences, export, delete account); "forgot password" says honestly that email reset isn't available yet | Not Started |
+| 7.3 | Contracts and dashboard: list with search / tabs / filters / sort / paging from the API, favourite, archive, restore, bulk actions, delete; dashboard; notifications bell built from reminders + recent activity (read state kept in the browser) | Not Started |
+| 7.4 | Upload and documents: real multipart upload with a progress bar, status polling through every stage incl. analysing (~1 min), duplicate and not-a-PDF errors, new version, documents page, page text viewer, download, Try again, delete; "hard to read, check the original" on pages with OCR confidence below 85 | Not Started |
+| 7.5 | Contract details, risks and reminders: summary, key terms (verify / correct), clauses with an **"AI-written: check against the clause"** label, explain again and your own correction, risks review, payments, timeline; new **compare two contracts** view; Risk Analysis and Reminders pages on the API | Not Started |
+| 7.6 | AI Assistant: chat sessions and scope, streamed answers from the API (Server-Sent Events read with `fetch`) with Stop, citations opening the cited page, feedback; new **semantic search across contracts** | Not Started |
+| 7.7 | Reports: generate contract and portfolio reports (API JSON snapshots), list, view, delete, print to PDF | Not Started |
+| 7.8 | Remove the mock layer (`mocks/`, `mockApi`, `mockRag`, `ragEval`); loading and error states checked against real failures (API down, Ollama down → 503, slow analysis, expired session); `npm run build` + lint | Not Started |
+| 7.9 | End-to-end journey in the browser with the whole stack (register → upload → analysis → questions → reminders → report → delete account) at 3 screen sizes and in dark mode, accessibility check; docs, TASKS, checkpoint, your approval | Not Started |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
@@ -156,4 +169,7 @@ A task is marked **Completed** only after verification.
 | D7 | Vector index process | **Decided 2026-11-14: ChromaDB as its own server** (`chroma run … --port 8001`, `CHROMA_MODE=server`); embedded mode only for single-process tests/evaluation. Found in 5.5: the API's embedded copy went stale while the worker wrote |
 | D8 | Contract analysis | **Decided 2026-11-14: rules + LLM hybrid** — rules for clause splitting, headed-clause types, dates / amounts / notice periods and a red-flag checklist; the LLM for plain-English summaries and explanations and for AI-suggested extra risks, with every number checked against the clause. A llama3 test classified the painting fee as "termination" and rated a harmless clause "critical" (5–10 s per clause) |
 | D9 | Reports | **Decided 2026-11-14: JSON snapshots** (contract and portfolio) rendered by the frontend; PDF via the browser's print, as in Phase 1 — no server-side PDF library |
+| D10 | Browser sign-in tokens | **Decided 2026-11-15: refresh token in an httpOnly cookie**, access token in memory only (scripts in the page can't read the refresh token); `/api` proxied by Vite in development so the cookie is same-site |
+| D11 | Frontend data loading | **Decided 2026-11-15: keep our own hooks** (`useAsync`-based) plus a small "data changed → refetch" signal; no TanStack Query |
+| D12 | Phase 1 mock layer | **Decided 2026-11-15: remove it** in Phase 7; the demo uses the seeded demo account |
 | D5 | OCR languages | **Decided 2026-11-14: English only** (`OCR_LANG=eng`; more languages later via `tesseract-lang`) |

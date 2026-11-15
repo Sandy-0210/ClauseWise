@@ -16,7 +16,7 @@ import type { TimelineEvent } from '@/lib/timeline'
 import { errorMessage } from '@/hooks/useAsync'
 import { useContractDetails } from '@/hooks/useContractDetails'
 import { cn } from '@/lib/utils'
-import { deleteContracts, restoreContract, setContractsStatus, toggleFavorite } from '@/services/contracts'
+import { archiveContracts, deleteContracts, restoreContract, toggleFavorite } from '@/services/contracts'
 import { updateContract, updateRiskStatus, verifyEntity, type ContractPatch } from '@/services/contractDetails'
 import { createReminder, type ReminderInput } from '@/services/reminders'
 import type { ContractDetails, RiskReviewStatus } from '@/types'
@@ -228,9 +228,9 @@ export function ContractDetailsPage() {
 
   const onArchive = () =>
     attempt(async () => {
-      const previous = await setContractsStatus([c.id], 'archived')
+      await archiveContracts([c.id])
       patch((d) => ({ ...d, contract: { ...d.contract, status: 'archived' } }))
-      toast.success(`Archived (was ${previous[c.id]?.replace('_', ' ')})`)
+      toast.success('Contract archived')
     })
 
   const onRestore = () =>

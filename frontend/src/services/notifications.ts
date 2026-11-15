@@ -1,16 +1,16 @@
-import { db, emitDbChange } from '@/mocks/db'
-import { mockActivity } from '@/mocks/activity'
 import { daysUntil, formatDueIn, formatRelativeTime } from '@/lib/format'
+import { api } from './api'
+import { getSession } from './auth'
+import { emitChange } from './changes'
+import { getDashboard } from './dashboard'
 
 /**
- * Notifications for the bell in the top bar (FR-8.4 in-app alerts).
+ * Notifications for the bell in the top bar (FR-8.4 in-app alerts) — step 7.3, on the real API.
  *
- * Phase 1: built from data the app already has — reminders that are overdue or due within 7 days,
- * plus recent AI results (analysis finished, risks found). Nothing is invented.
- * Phase 7: GET /api/v1/notifications and POST /api/v1/notifications/read return the same shape.
- *
- * Reading is SYNCHRONOUS (no mockDelay) because the top bar reads it through useSyncExternalStore,
- * the same way the sidebar's Reminders badge does.
+ * There is no notifications table: the bell is built from data the API already has, in ONE request (`GET /dashboard`):
+ * reminders that are overdue or due within 7 days, plus the latest finished analyses. Nothing is invented.
+ * Which ones you've read is remembered in this browser (localStorage, per user): reading a notification on your phone
+ * doesn't mark it read on your laptop. A `notifications` table with `read_at` would fix that later if needed.
  */
 export interface AppNotification {
   /** Stable id. A reminder's id includes its due date, so a snoozed reminder notifies again. */
@@ -23,28 +23,35 @@ export interface AppNotification {
 }
 
 const MAX_ACTIVITY = 3
-/** Ids the user has marked as read. (Phase 7: a `read_at` column on the notifications table.) */
-const readIds = new Set<string>()
+const MAX_REMEMBERED = 300
 
-function build(): Omit<AppNotification, 'unread'>[] {
-  const contractTitle = (id: number | null) => (id === null ? null : (db.contracts.find((c) => c.id === id)?.title ?? null))
+function storageKey(): string | null {
+  const user = getSession()?.user
+  return user ? `clausewise-read-notifications-${user.id}` : null
+}
 
-  const reminders = db.reminders
+function readIds(): Set<string> {
+  const key = storageKey()
+  try {
+    return new Set(key ? (JSON.parse(localStorage.getItem(key) ?? '[]') as string[]) : [])
+  } catch {
+    return new Set() // storage blocked or a corrupt value: everything shows as unread, which is safe
+  }
+}
+
+export async function loadNotifications(): Promise<AppNotification[]> {
+  const d = await getDashboard()
+  const reminders = d.upcomingDeadlines
     .filter((r) => r.status === 'pending' && daysUntil(r.dueDate) <= 7)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .map((r) => {
-      const contract = contractTitle(r.contractId)
-      return {
-        id: `rem-${r.id}-${r.dueDate}`,
-        title: r.title,
-        detail: [formatDueIn(r.dueDate), contract].filter(Boolean).join(' · '),
-        href: r.contractId ? `/contracts/${r.contractId}?tab=timeline` : '/reminders',
-        tone: daysUntil(r.dueDate) < 0 ? ('danger' as const) : ('warning' as const),
-      }
-    })
-
-  const activity = mockActivity
-    .filter((a) => (a.action === 'analyzed' || a.action === 'risk_found') && (a.contractId === null || contractTitle(a.contractId) !== null))
+    .map((r) => ({
+      id: `rem-${r.id}-${r.dueDate}`,
+      title: r.title,
+      detail: [formatDueIn(r.dueDate), r.contractTitle].filter(Boolean).join(' · '),
+      href: r.contractId ? `/contracts/${r.contractId}?tab=timeline` : '/reminders',
+      tone: daysUntil(r.dueDate) < 0 ? ('danger' as const) : ('warning' as const),
+    }))
+  const activity = d.recentActivity
+    .filter((a) => a.action === 'analyzed' || a.action === 'risk_found')
     .slice(0, MAX_ACTIVITY)
     .map((a) => ({
       id: `act-${a.id}`,
@@ -53,31 +60,24 @@ function build(): Omit<AppNotification, 'unread'>[] {
       href: a.contractId ? `/contracts/${a.contractId}${a.action === 'risk_found' ? '?tab=risks' : ''}` : '/dashboard',
       tone: a.action === 'risk_found' ? ('danger' as const) : ('info' as const),
     }))
-
-  return [...reminders, ...activity]
-}
-
-// useSyncExternalStore needs the SAME array back while nothing changed (otherwise React re-renders
-// forever), so the last result is cached and only replaced when its content differs.
-let cacheKey = ''
-let cache: AppNotification[] = []
-
-export function getNotifications(): AppNotification[] {
-  const list = build().map((n) => ({ ...n, unread: !readIds.has(n.id) }))
-  const key = JSON.stringify(list)
-  if (key !== cacheKey) {
-    cacheKey = key
-    cache = list
-  }
-  return cache
+  const read = readIds()
+  return [...reminders, ...activity].map((n) => ({ ...n, unread: !read.has(n.id) }))
 }
 
 export function markNotificationsRead(ids: string[]) {
-  ids.forEach((id) => readIds.add(id))
-  emitDbChange()
+  const key = storageKey()
+  if (!key) return
+  const all = [...readIds(), ...ids]
+  try {
+    localStorage.setItem(key, JSON.stringify([...new Set(all)].slice(-MAX_REMEMBERED)))
+  } catch {
+    /* storage blocked: they stay unread after a reload */
+  }
+  emitChange('notifications')
 }
 
 /** The Settings → Notifications → "In-app alerts" switch. Off = no red dots or badges. */
-export function inAppAlertsEnabled(): boolean {
-  return db.settings.notifications.inAppAlerts
+export async function loadInAppAlerts(): Promise<boolean> {
+  const s = await api.get<{ notifications: { in_app_alerts: boolean } }>('/users/me/settings')
+  return s.notifications.in_app_alerts
 }

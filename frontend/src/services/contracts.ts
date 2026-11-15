@@ -1,13 +1,15 @@
-import { db, emitDbChange } from '@/mocks/db'
-import { contractTypeLabels, daysUntil } from '@/lib/format'
+import { daysUntil } from '@/lib/format'
 import type { Contract, ContractStatus, ContractType, RiskLevel } from '@/types'
-import { advanceJobs } from './documents'
-import { mockDelay } from './mockApi'
+import { api } from './api'
+import { emitChange } from './changes'
+import { toContract, type ApiContract } from './mappers'
 
 /**
- * Contracts service — mirrors GET /api/v1/contracts from docs/api-documentation.md.
- * Phase 1: filters/sorts/paginates the in-memory mock db.
- * Phase 7: builds a query string and calls the real endpoint; the server does this work.
+ * Step 7.3 — contracts on the real API:
+ *   GET  /contracts?search=&status=&contract_type=&risk_level=&favorites_only=&sort_by=&order=&page=&page_size=
+ *   POST /contracts/{id}/favorite · /archive · /restore
+ *   POST /contracts/bulk { ids, action: archive | restore | delete }
+ * The SERVER filters, sorts, pages and counts the tabs; the page just shows what comes back.
  */
 
 /** Tabs on the page. "all" = everything except archived. */
@@ -40,91 +42,90 @@ export interface ContractListResult extends Page<Contract> {
   statusCounts: Record<StatusTab, number>
 }
 
-function matchesStatus(c: Contract, tab: StatusTab) {
-  if (tab === 'all') return c.status !== 'archived'
-  if (tab === 'active') return c.status === 'active' || c.status === 'expiring_soon'
-  return c.status === tab
+interface ApiContractPage {
+  items: ApiContract[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  status_counts: Record<StatusTab, number>
 }
 
-/** Compare helper that always puts empty values (null) last, whichever direction we sort. */
-function compare(a: Contract, b: Contract, field: SortField, order: SortOrder) {
-  const va = a[field]
-  const vb = b[field]
-  if (va === null && vb === null) return 0
-  if (va === null) return 1
-  if (vb === null) return -1
-  const result = typeof va === 'string' && typeof vb === 'string' ? va.localeCompare(vb) : Number(va) - Number(vb)
-  return order === 'asc' ? result : -result
+const SORT_PARAM: Record<SortField, string> = {
+  createdAt: 'created_at',
+  title: 'title',
+  expiryDate: 'expiry_date',
+  riskScore: 'risk_score',
+  contractValue: 'contract_value',
 }
+
+/** The API's limit per page. */
+export const MAX_PAGE_SIZE = 100
 
 export async function listContracts(query: ContractQuery = {}): Promise<ContractListResult> {
-  const {
-    search = '',
-    status = 'all',
-    contractType = 'all',
-    riskLevel = 'all',
-    favoritesOnly = false,
-    sortBy = 'createdAt',
-    order = 'desc',
-    page = 1,
-    pageSize = 10,
-  } = query
-  await mockDelay(400)
-  advanceJobs() // finish any background processing that is due (simulates the server worker)
-
-  const q = search.trim().toLowerCase()
-  // Step 1: every filter except status (so the tab counts stay meaningful).
-  const filtered = db.contracts.filter(
-    (c) =>
-      (!q ||
-        c.title.toLowerCase().includes(q) ||
-        (c.counterparty ?? '').toLowerCase().includes(q) ||
-        contractTypeLabels[c.contractType].toLowerCase().includes(q)) &&
-      (contractType === 'all' || c.contractType === contractType) &&
-      (riskLevel === 'all' || c.riskLevel === riskLevel) &&
-      (!favoritesOnly || c.isFavorite),
-  )
-
-  const tabs: StatusTab[] = ['all', 'active', 'expiring_soon', 'expired', 'archived']
-  const statusCounts = Object.fromEntries(tabs.map((t) => [t, filtered.filter((c) => matchesStatus(c, t)).length])) as Record<StatusTab, number>
-
-  // Step 2: status, sort, then cut out one page.
-  const rows = filtered.filter((c) => matchesStatus(c, status)).sort((a, b) => compare(a, b, sortBy, order))
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
-  const safePage = Math.min(Math.max(1, page), totalPages)
-  const items = rows.slice((safePage - 1) * pageSize, safePage * pageSize)
-
-  return { items, total: rows.length, page: safePage, pageSize, totalPages, statusCounts }
-}
-
-/** Phase 7: POST /api/v1/contracts/{id}/favorite */
-export async function toggleFavorite(id: number): Promise<boolean> {
-  await mockDelay(150)
-  const contract = db.contracts.find((c) => c.id === id)
-  if (!contract) throw new Error('Contract not found.')
-  contract.isFavorite = !contract.isFavorite
-  return contract.isFavorite
-}
-
-/**
- * Phase 7: PATCH /api/v1/contracts/{id} with { status }.
- * Returns each contract's previous status so "Undo" can put it back exactly.
- */
-export async function setContractsStatus(ids: number[], status: ContractStatus): Promise<Record<number, ContractStatus>> {
-  await mockDelay(250)
-  const previous: Record<number, ContractStatus> = {}
-  for (const c of db.contracts) {
-    if (ids.includes(c.id)) {
-      previous[c.id] = c.status
-      c.status = status
-    }
+  const r = await api.get<ApiContractPage>('/contracts', {
+    query: {
+      search: query.search?.trim(),
+      status: query.status ?? 'all',
+      contract_type: query.contractType === 'all' ? undefined : query.contractType,
+      risk_level: query.riskLevel === 'all' ? undefined : query.riskLevel,
+      favorites_only: query.favoritesOnly || undefined,
+      sort_by: SORT_PARAM[query.sortBy ?? 'createdAt'],
+      order: query.order ?? 'desc',
+      page: query.page ?? 1,
+      page_size: Math.min(query.pageSize ?? 10, MAX_PAGE_SIZE),
+    },
+  })
+  return {
+    items: r.items.map(toContract),
+    total: r.total,
+    page: r.page,
+    pageSize: r.page_size,
+    totalPages: r.total_pages,
+    statusCounts: r.status_counts,
   }
-  return previous
 }
 
+/** Every matching contract, page by page (the CSV export). The API sends at most 100 at a time. */
+export async function listAllContracts(query: ContractQuery = {}): Promise<Contract[]> {
+  const first = await listContracts({ ...query, page: 1, pageSize: MAX_PAGE_SIZE })
+  const rest = await Promise.all(
+    Array.from({ length: first.totalPages - 1 }, (_, i) => listContracts({ ...query, page: i + 2, pageSize: MAX_PAGE_SIZE })),
+  )
+  return [first, ...rest].flatMap((p) => p.items)
+}
+
+/** → the new value (favourite or not). */
+export async function toggleFavorite(id: number): Promise<boolean> {
+  const r = await api.post<{ id: number; is_favorite: boolean }>(`/contracts/${id}/favorite`)
+  emitChange('contracts')
+  return r.is_favorite
+}
+
+async function bulk(ids: number[], action: 'archive' | 'restore' | 'delete'): Promise<number> {
+  const r = await api.post<{ affected: number }>('/contracts/bulk', { ids, action })
+  emitChange('contracts')
+  return r.affected
+}
+
+/** Archive: hidden from "All", kept with everything in it. Undo with restoreContracts(ids). */
+export const archiveContracts = (ids: number[]) => bulk(ids, 'archive')
+
+/** Un-archive: the API works the status out again from the dates. */
+export const restoreContracts = (ids: number[]) => bulk(ids, 'restore')
+
+export async function restoreContract(id: number): Promise<Contract> {
+  const c = toContract(await api.post<ApiContract>(`/contracts/${id}/restore`))
+  emitChange('contracts')
+  return c
+}
+
+/** For good: the API also removes the documents, files, analysis, vectors and reminders. */
+export const deleteContracts = (ids: number[]) => bulk(ids, 'delete')
+
 /**
- * Status that follows from the dates: past expiry → expired, within 30 days → expiring soon.
- * The backend will compute this the same way (and refresh it daily).
+ * Status that follows from the dates: past expiry → expired, within 30 days → expiring soon. The API computes it the
+ * same way; this copy is used by the Phase 1 mock services that are still in use until steps 7.4–7.7.
  */
 export function statusFromDates(c: Pick<Contract, 'expiryDate'>): ContractStatus {
   if (!c.expiryDate) return 'active'
@@ -132,24 +133,4 @@ export function statusFromDates(c: Pick<Contract, 'expiryDate'>): ContractStatus
   if (days < 0) return 'expired'
   if (days <= 30) return 'expiring_soon'
   return 'active'
-}
-
-/** Phase 7: POST /api/v1/contracts/{id}/restore — un-archive and recompute status from dates. */
-export async function restoreContract(id: number): Promise<void> {
-  await mockDelay(250)
-  const contract = db.contracts.find((c) => c.id === id)
-  if (contract) contract.status = statusFromDates(contract)
-}
-
-export async function restoreContractsStatus(previous: Record<number, ContractStatus>): Promise<void> {
-  await mockDelay(150)
-  for (const c of db.contracts) if (previous[c.id]) c.status = previous[c.id]!
-}
-
-/** Phase 7: DELETE /api/v1/contracts/{id} (also removes documents, clauses, vectors on the server). */
-export async function deleteContracts(ids: number[]): Promise<void> {
-  await mockDelay(400)
-  db.contracts = db.contracts.filter((c) => !ids.includes(c.id))
-  db.reminders = db.reminders.filter((r) => r.contractId === null || !ids.includes(r.contractId))
-  emitDbChange() // their reminders are gone → badge must update
 }

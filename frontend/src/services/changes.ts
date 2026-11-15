@@ -7,7 +7,7 @@
  *
  * Topics are coarse on purpose: reloading a little more than needed is cheap; showing stale data is a bug.
  */
-export type DataTopic = 'contracts' | 'documents' | 'reminders' | 'risks' | 'reports' | 'chats' | 'user' | 'settings'
+export type DataTopic = 'contracts' | 'documents' | 'reminders' | 'risks' | 'reports' | 'chats' | 'user' | 'settings' | 'notifications'
 
 type Listener = (topics: ReadonlySet<DataTopic>) => void
 
@@ -16,8 +16,9 @@ const versions = new Map<DataTopic, number>()
 
 /** Many contract changes also change what other screens show (an upload adds a contract, a document AND reminders). */
 const ALSO: Partial<Record<DataTopic, DataTopic[]>> = {
-  contracts: ['risks', 'reminders'], // archiving / deleting a contract changes the risk list and reminders too
-  documents: ['contracts', 'risks', 'reminders'], // an upload's analysis creates all of these
+  contracts: ['risks', 'reminders', 'notifications'], // archiving / deleting a contract changes the risk list and reminders too
+  documents: ['contracts', 'risks', 'reminders', 'notifications'], // an upload's analysis creates all of these
+  reminders: ['notifications'], // the bell shows reminders that are due
 }
 
 export function emitChange(...topics: DataTopic[]) {

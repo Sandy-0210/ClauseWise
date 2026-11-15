@@ -1,4 +1,3 @@
-import { db, emitDbChange } from '@/mocks/db'
 import type { UserSettings } from '@/types'
 import { api, apiFetch, ApiError } from './api'
 import { asValidationError, logout, updateSessionUser } from './auth'
@@ -84,17 +83,8 @@ function only<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>
 }
 
-/** Until step 7.3 moves the notification bell and Reminders badge to the API, they read "In-app alerts" from the
- *  Phase 1 mock store: copy the saved preferences there so the switch still works. Removed with the mock layer. */
-function bridgeToMock(settings: UserSettings) {
-  db.settings = structuredClone(settings)
-  emitDbChange()
-}
-
 export async function getSettings(): Promise<UserSettings> {
-  const settings = toSettings(await api.get<ApiSettings>('/users/me/settings'))
-  bridgeToMock(settings)
-  return settings
+  return toSettings(await api.get<ApiSettings>('/users/me/settings'))
 }
 
 export async function updateSettings(patch: { notifications?: Partial<UserSettings['notifications']>; ai?: Partial<UserSettings['ai']> }): Promise<UserSettings> {
@@ -105,7 +95,6 @@ export async function updateSettings(patch: { notifications?: Partial<UserSettin
     ...(a && { ai: only({ explanation_style: a.explanationStyle, answer_length: a.answerLength, default_scope: a.defaultScope }) }),
   }
   const settings = toSettings(await api.patch<ApiSettings>('/users/me/settings', body))
-  bridgeToMock(settings)
   emitChange('settings') // e.g. "In-app alerts" changes the sidebar badge and the bell
   return settings
 }

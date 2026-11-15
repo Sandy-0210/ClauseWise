@@ -9,14 +9,16 @@ import { ContractFilters } from '@/components/contracts/ContractFilters'
 import { ContractTable } from '@/components/contracts/ContractTable'
 import { errorMessage } from '@/hooks/useAsync'
 import { useContractQuery } from '@/hooks/useContractQuery'
+import { useDataVersion } from '@/hooks/useDataVersion'
 import { downloadCsv } from '@/lib/csv'
 import { contractTypeLabels } from '@/lib/format'
 import {
+  archiveContracts,
   deleteContracts,
+  listAllContracts,
   listContracts,
   restoreContract,
-  restoreContractsStatus,
-  setContractsStatus,
+  restoreContracts,
   toggleFavorite,
   type ContractListResult,
   type SortField,
@@ -73,11 +75,15 @@ export function ContractsPage() {
   const [pendingDelete, setPendingDelete] = useState<Contract[] | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  // After a change made here, the services' "contracts changed" signal reloads the list (see `changes` below);
+  // `refresh` is only for the "Try again" button.
   const refresh = useCallback(() => setReloadKey((k) => k + 1), [])
 
   // "Loading" is DERIVED, not stored separately: we are loading whenever the request we want
   // (current filters + reload counter) is not the one whose answer we last received.
-  const requestKey = `${JSON.stringify(query)}#${reloadKey}`
+  // Also reload when contracts change elsewhere (an upload finished, a contract deleted on its own page…).
+  const changes = useDataVersion(['contracts'])
+  const requestKey = `${JSON.stringify(query)}#${reloadKey}#${changes}`
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const loading = loadedKey !== requestKey
 
@@ -121,7 +127,6 @@ export function ContractsPage() {
     try {
       const now = await toggleFavorite(c.id)
       toast.success(now ? 'Added to favourites' : 'Removed from favourites')
-      if (query.favoritesOnly) refresh()
     } catch {
       setResult((r) => r && { ...r, items: r.items.map((x) => (x.id === c.id ? { ...x, isFavorite: c.isFavorite } : x)) })
       toast.error('Could not update favourite')
@@ -129,15 +134,13 @@ export function ContractsPage() {
   }
 
   const archive = async (ids: number[]) => {
-    let previous: Awaited<ReturnType<typeof setContractsStatus>>
     try {
-      previous = await setContractsStatus(ids, 'archived')
+      await archiveContracts(ids)
     } catch (e) {
       toast.error(errorMessage(e))
       return
     }
     setSelected(new Set())
-    refresh()
     toast(
       (t) => (
         <span className="flex items-center gap-3">
@@ -147,12 +150,11 @@ export function ContractsPage() {
             onClick={async () => {
               toast.dismiss(t.id)
               try {
-                await restoreContractsStatus(previous)
+                await restoreContracts(ids) // the API works each status out again from its dates
                 toast.success('Restored')
               } catch (e) {
                 toast.error(errorMessage(e))
               }
-              refresh()
             }}
           >
             Undo
@@ -170,7 +172,6 @@ export function ContractsPage() {
     } catch (e) {
       toast.error(errorMessage(e))
     }
-    refresh()
   }
 
   const confirmDelete = async () => {
@@ -187,14 +188,13 @@ export function ContractsPage() {
     toast.success(pendingDelete.length === 1 ? 'Contract deleted' : `${pendingDelete.length} contracts deleted`)
     setPendingDelete(null)
     setSelected(new Set())
-    refresh()
   }
 
   const exportCsv = async () => {
     // Export every matching contract, not just the visible page.
-    let all: Awaited<ReturnType<typeof listContracts>>
+    let all: Contract[]
     try {
-      all = await listContracts({ ...query, page: 1, pageSize: 10_000 })
+      all = await listAllContracts(query)
     } catch (e) {
       toast.error(errorMessage(e))
       return
@@ -202,7 +202,7 @@ export function ContractsPage() {
     downloadCsv(
       `clausewise-contracts-${new Date().toISOString().slice(0, 10)}.csv`,
       ['Title', 'Type', 'Counterparty', 'Status', 'Risk level', 'Risk score', 'Value (INR)', 'Effective date', 'Expiry date', 'Auto-renewal', 'Notice (days)'],
-      all.items.map((c) => [
+      all.map((c) => [
         c.title,
         contractTypeLabels[c.contractType],
         c.counterparty,
@@ -216,7 +216,7 @@ export function ContractsPage() {
         c.noticePeriodDays,
       ]),
     )
-    toast.success(`Exported ${all.total} contract${all.total === 1 ? '' : 's'}`)
+    toast.success(`Exported ${all.length} contract${all.length === 1 ? '' : 's'}`)
   }
 
   const rowActions = {

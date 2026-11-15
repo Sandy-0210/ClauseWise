@@ -1,13 +1,14 @@
-import { useSyncExternalStore } from 'react'
-import { onDbChange } from '@/mocks/db'
-import { getNotifications, inAppAlertsEnabled } from '@/services/notifications'
+import { useLive } from '@/hooks/useLive'
+import { loadInAppAlerts, loadNotifications, type AppNotification } from '@/services/notifications'
 
-/** Live notification list for the top bar; updates when reminders, analyses or read-state change. */
-export function useNotifications() {
-  return useSyncExternalStore(onDbChange, getNotifications)
+const NONE: AppNotification[] = []
+
+/** Live notification list for the top bar: reloads when reminders, contracts or read-state change (and every 5 min). */
+export function useNotifications(): AppNotification[] {
+  return useLive(loadNotifications, ['notifications'], NONE)
 }
 
-/** Live value of Settings → "In-app alerts" (controls the bell dot and the sidebar badge). */
+/** Live value of Settings → "In-app alerts" (controls the bell dot and the sidebar badge). Off until known. */
 export function useInAppAlerts(): boolean {
-  return useSyncExternalStore(onDbChange, inAppAlertsEnabled)
+  return useLive(loadInAppAlerts, ['settings'], false)
 }

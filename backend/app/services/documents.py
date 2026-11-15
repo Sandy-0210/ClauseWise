@@ -11,6 +11,7 @@ import re
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.analysis.store import clear_contract_analysis
 from app.core import storage
 from app.core.errors import AppError
 from app.models import Contract, Document, DocumentChunk, DocumentPage, ProcessingJob, User
@@ -230,13 +231,34 @@ def reprocess(db: Session, user: User, document_id: int) -> dict:
     d = get_owned(db, user, document_id)
     if d.status != DocumentStatus.FAILED:
         raise AppError(409, "NOT_FAILED", "Only documents whose processing failed can be processed again.")
-    d.status, d.error_message = DocumentStatus.UPLOADED, None
     if d.contract.status == ContractStatus.DRAFT:  # a failed first upload left it as a draft
         d.contract.status = ContractStatus.PROCESSING
-    job = ProcessingJob(document_id=d.id, stage=JobStage.EXTRACTING, status=JobStatus.QUEUED, progress=0)
-    db.add(job)
+    job = _queue(db, d)
     db.commit()
     return {"document_id": d.id, "contract_id": d.contract_id, "job_id": job.id, "status": d.status, "new_contract": False}
+
+
+def _queue(db: Session, d: Document) -> ProcessingJob:
+    d.status, d.error_message = DocumentStatus.UPLOADED, None
+    job = ProcessingJob(document_id=d.id, stage=JobStage.EXTRACTING, status=JobStatus.QUEUED, progress=0)
+    db.add(job)
+    return job
+
+
+def _after_version_deleted(db: Session, contract: Contract, deleted: Document) -> None:
+    """The contract's risks, payments, summary, score and automatic reminders come from its latest analysed document.
+    Found live in 6.8: deleting that document left them describing a file that no longer exists. Now the newest
+    remaining finished version is analysed again; if none can be, the contract-level analysis is cleared."""
+    others = [x for x in contract.documents if x.id != deleted.id]
+    if any(x.status in PROCESSING for x in others):
+        return  # another version is on its way; it will refresh the analysis when it finishes
+    done = sorted((x for x in others if x.status == DocumentStatus.COMPLETED and x.processed_at), key=lambda x: x.processed_at)
+    if deleted.processed_at is None or (done and done[-1].processed_at > deleted.processed_at):
+        return  # the deleted one wasn't the source of the contract's analysis
+    if done:
+        _queue(db, done[-1])
+    else:
+        clear_contract_analysis(db, contract)
 
 
 def delete_document(db: Session, user: User, document_id: int) -> None:
@@ -252,6 +274,7 @@ def delete_document(db: Session, user: User, document_id: int) -> None:
                            {"contract_id": contract.id})
         db.delete(contract)  # cascades to the document, its job and pages
     else:
+        _after_version_deleted(db, contract, d)
         db.delete(d)
     db.commit()
     storage.delete_files(files)  # files and vectors go only after the database change is saved

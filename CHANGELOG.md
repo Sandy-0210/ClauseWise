@@ -12,6 +12,11 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 - Step 6.5: `app/analysis/summary.py` (LLM summary and up to 8 clause explanations from the extracted facts, every number checked, length-limited JSON; a template summary otherwise), `app/analysis/store.py` (saves clauses, facts, payments, risks — keeping review status — fills empty contract fields, summary and score; automatic reminders for expiry, renewal-notice deadline and the next monthly payment, replacing only pending automatic ones). Worker stage `analyzing` (a failed analysis still completes the document). Settings `ANALYSIS_LLM`. Tests never call a real model.
 - Step 6.6: 10 endpoints — clauses (list, get, correct, explain again), `POST /contracts/compare`, `GET /contracts/search/semantic`, reports (`POST/GET /reports`, `GET/DELETE /reports/{id}`, JSON snapshots in the frontend's layout). `clauses.plain_english_source` (migration `b8ca5249048d`).
 - Step 6.7: `docs/explanation-review.md`, a hand review of every AI clause explanation and summary (samples and held-out demo contracts).
+- Step 6.8: Postman folder "7. Contract analysis" (18 requests); the version test now checks the contract is rebuilt after deleting the newer version; 97 requests in 10 folders.
+#### Changed (6.8)
+- Postman: "Wait until…" polls for up to 4 minutes (the analysis takes ~40–70 s per upload); "explain again" gets the 60 s LLM limit; "Risks & dashboard" expects the uploaded contract's risks.
+#### Fixed (6.8)
+- Deleting a contract's newest version left that version's risks, payments, automatic reminders, summary and score on the contract. Now the newest remaining finished version is queued to be analysed again; if another version is still processing nothing is done; if none is usable the contract-level analysis is cleared (`clear_contract_analysis`).
 #### Changed (6.7)
 - Clause explanations are written in the third person with the clause's own party names and keep who does what, conditions and limits. A text that fails a check gets one retry that names the problem. "[Party]" placeholders become "a party" / "the other party".
 - The number check also reads numbers written as words ("two", "twenty-four").

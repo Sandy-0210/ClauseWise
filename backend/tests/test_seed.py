@@ -74,6 +74,7 @@ def test_the_worker_leaves_demo_documents_alone(db: Session, seeded: User):
     settings = get_settings().model_copy(update={"job_stale_seconds": 0})
     assert recover_stale_jobs(db, settings) == 0 and claim_next_job(db, "test-worker") is None
     pending = db.scalar(select(Document).join(Contract).where(Contract.user_id == seeded.id, Document.status == DocumentStatus.EMBEDDING))
-    assert pending is not None and db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.document_id == pending.id)) == 0
+    assert pending is not None
+    assert db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.document_id == pending.id)) == 0
     status = processing_status(db, seeded, pending.id)
     assert (status["status"], status["stage"], status["progress"], status["job_status"]) == ("embedding", "embedding", 85, None)

@@ -138,3 +138,53 @@ def test_other_users_cannot_read_chunks(client: TestClient, db: Session, owner: 
     response = get(client, stranger, f"/{doc_id}/chunks")
     assert response.status_code == 404 and response.json()["error"]["code"] == "DOCUMENT_NOT_FOUND"
     assert client.get(f"{URL}/{doc_id}/chunks").status_code == 401
+
+
+def upload_version(client: TestClient, user: User, name: str, contract_id: int) -> dict:
+    data = (SAMPLES / name).read_bytes()
+    response = client.post(f"{URL}/upload", files={"file": (name, data, "application/pdf")}, data={"contract_id": contract_id},
+                           headers=auth(user))
+    assert response.status_code == 202, response.text
+    return response.json()
+
+
+def risks_of(client: TestClient, user: User, contract_id: int) -> set[str]:
+    return {r["title"] for r in client.get(f"/api/v1/contracts/{contract_id}", headers=auth(user)).json()["risks"]}
+
+
+def test_deleting_the_latest_version_rebuilds_the_analysis(client: TestClient, db: Session, owner: User):
+    """Found live in 6.8: after deleting the newest version, the contract kept that version's risks, payments and score."""
+    first = upload_sample(client, owner, "rental-agreement.pdf")
+    run_worker_until_idle(db)
+    rental_risks = risks_of(client, owner, first["contract_id"])
+    newer = upload_version(client, owner, "service-agreement-mixed.pdf", first["contract_id"])
+    run_worker_until_idle(db)
+    assert "Renews automatically" in risks_of(client, owner, first["contract_id"])  # the newest version's analysis
+
+    assert client.delete(f"{URL}/{newer['document_id']}", headers=auth(owner)).status_code == 204
+    assert get(client, owner, f"/{first['document_id']}/status").json()["status"] == "uploaded"  # queued to be analysed again
+    assert run_worker_until_idle(db) == 1
+    assert risks_of(client, owner, first["contract_id"]) == rental_risks
+    assert db.get(Contract, first["contract_id"]).risk_score == 62
+
+
+def test_deleting_an_older_version_keeps_the_analysis(client: TestClient, db: Session, owner: User):
+    first = upload_sample(client, owner, "rental-agreement.pdf")
+    run_worker_until_idle(db)
+    upload_version(client, owner, "service-agreement-mixed.pdf", first["contract_id"])
+    run_worker_until_idle(db)
+    before = risks_of(client, owner, first["contract_id"])
+    assert client.delete(f"{URL}/{first['document_id']}", headers=auth(owner)).status_code == 204
+    assert run_worker_until_idle(db) == 0 and risks_of(client, owner, first["contract_id"]) == before
+
+
+def test_deleting_the_only_analysed_version_clears_the_analysis(client: TestClient, db: Session, owner: User, upload_dir: Path):
+    first = upload_sample(client, owner, "rental-agreement.pdf")
+    run_worker_until_idle(db)
+    broken = upload_version(client, owner, "service-agreement-mixed.pdf", first["contract_id"])
+    (upload_dir / db.get(Document, broken["document_id"]).stored_filename).unlink()
+    run_worker_until_idle(db)  # the new version fails
+    assert client.delete(f"{URL}/{first['document_id']}", headers=auth(owner)).status_code == 204
+    db.expire_all()
+    contract = db.get(Contract, first["contract_id"])
+    assert (contract.risk_score, contract.executive_summary, risks_of(client, owner, contract.id)) == (None, None, set())

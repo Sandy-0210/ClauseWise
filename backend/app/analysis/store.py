@@ -93,6 +93,17 @@ def save_analysis(db: Session, document: Document, result: AnalysisResult) -> di
             "reminders": reminders}
 
 
+def clear_contract_analysis(db: Session, contract: Contract) -> None:
+    """Remove what the contract-level analysis wrote (risks, payments, summary, score, pending automatic reminders),
+    for when the document it came from is deleted and no other version can replace it (found live in 6.8)."""
+    db.execute(delete(RiskAssessment).where(RiskAssessment.contract_id == contract.id))
+    db.execute(delete(PaymentObligation).where(PaymentObligation.contract_id == contract.id))
+    db.execute(delete(Reminder).where(Reminder.contract_id == contract.id, Reminder.source == ReminderSource.AUTO,
+                                      Reminder.status.in_([ReminderStatus.PENDING, ReminderStatus.SNOOZED])))
+    contract.executive_summary = contract.detailed_summary = None
+    contract.risk_score = contract.risk_level = None
+
+
 def refresh_reminders(db: Session, contract: Contract, result: AnalysisResult, payments: list[PaymentObligation], now: date) -> int:
     db.execute(delete(Reminder).where(Reminder.contract_id == contract.id, Reminder.source == ReminderSource.AUTO,
                                       Reminder.status.in_([ReminderStatus.PENDING, ReminderStatus.SNOOZED])))

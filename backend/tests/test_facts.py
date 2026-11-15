@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.analysis.clauses import classify, split_clauses
-from app.analysis.facts import add_duration, extract, find_parties, parse_amount, payment_description, parse_date, parse_duration, to_days
+from app.analysis.facts import add_duration, extract, find_parties, parse_amount, parse_date, parse_duration, payment_description, to_days
 from app.models.enums import ContractType, EntityType, PaymentFrequency
 from app.processing.clean import CleanPage, clean_pages
 from app.processing.extract import extract_pdf

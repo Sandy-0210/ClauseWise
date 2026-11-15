@@ -13,7 +13,16 @@ from sqlalchemy.orm import Session
 from app.analysis import store
 from app.analysis.pipeline import analyze
 from app.analysis.store import next_due
-from app.analysis.summary import clauses_to_explain, explain, explanation_problem, llm_summary, numbers_supported, rupees, template_summary, tidy_bullets
+from app.analysis.summary import (
+    clauses_to_explain,
+    explain,
+    explanation_problem,
+    llm_summary,
+    numbers_supported,
+    rupees,
+    template_summary,
+    tidy_bullets,
+)
 from app.analysis.types import ClauseResult, PaymentResult
 from app.core import storage
 from app.models import (

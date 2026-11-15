@@ -1,39 +1,45 @@
-import { db, emitDbChange, type Session } from '@/mocks/db'
+import { api, ApiError, onSessionEnded, refreshSession, setAccessToken, userFromLastRefresh } from './api'
+import { toUser, type ApiUser } from './mappers'
+import { ValidationError } from './errors'
 import type { User } from '@/types'
-import { mockDelay } from './mockApi'
-import { EMAIL_PATTERN, passwordProblems, ValidationError } from './settings'
 
 /**
- * MOCK authentication — same shape as the Phase 3 API so the pages won't change:
- *   POST /auth/login     { email, password }            → { access_token, refresh_token, user }
- *   POST /auth/register  { full_name, email, password } → 201 { user } (then log in)
- *   POST /auth/logout    { refresh_token }               → 204
- *   POST /auth/forgot-password { email }                 → 202 (always — see below)
+ * Step 7.2 — signing in, out and staying signed in, on the real API.
  *
- * WHAT A JWT IS: three base64url parts joined by dots — header.payload.signature.
- *   header  {"alg":"HS256","typ":"JWT"}         which algorithm signed it
- *   payload {"sub":1,"email":…,"exp":…}         who you are + when it expires (readable by anyone!)
- *   signature                                    HMAC of header+payload with a SERVER-ONLY secret
- * The server trusts the token only if the signature matches, so a user can't edit their own id.
- * Our mock token has no real signature (alg "none") — the browser must never be trusted to sign.
+ *   POST /auth/login     { email, password, remember_me, refresh_in_cookie: true } → access token + user
+ *   POST /auth/register  { full_name, email, password }  → 201 user (then we sign in)
+ *   POST /auth/refresh   (the httpOnly cookie)           → new access token + user
+ *   POST /auth/logout    (the httpOnly cookie)           → 204, cookie removed
  *
- * WHERE TOKENS LIVE (security trade-off, decided in Phase 7):
- *   Phase 1 keeps the session in localStorage/sessionStorage — simple, but readable by any script
- *   on the page if an XSS bug ever existed. Phase 7 plan: short-lived access token in memory +
- *   refresh token in an httpOnly cookie (JavaScript can't read it at all).
+ * WHERE THINGS LIVE (decision D10): the access token only in memory (services/api.ts), the refresh token only in an
+ * httpOnly cookie the browser sends by itself. Nothing about the session is in localStorage any more, so a reload
+ * asks the API once (`restoreSession`) and the cookie decides whether you are still signed in.
+ *
+ * WHAT A JWT IS: three base64url parts joined by dots — header.payload.signature. The payload is readable by anyone
+ * (`decodeTokenPayload`), but only the server can make a valid signature, so a user can't change their own id.
  */
 
-const STORAGE_KEY = 'clausewise-session'
-const HOURS = 3_600_000
-const SESSION_HOURS = 8 // normal session
-const REMEMBER_DAYS = 30 // "Remember me"
+/** The signed-in user. (The tokens themselves are never kept in React state.) */
+export interface Session {
+  user: User
+}
 
-const b64url = (obj: object) => btoa(JSON.stringify(obj)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
+let session: Session | null = null
+const listeners = new Set<() => void>()
 
-function makeToken(user: User, expiresAt: number) {
-  const header = { alg: 'none', typ: 'JWT' }
-  const payload = { sub: user.id, email: user.email, name: user.fullName, iat: Math.floor(Date.now() / 1000), exp: Math.floor(expiresAt / 1000) }
-  return `${b64url(header)}.${b64url(payload)}.mock-unsigned`
+function setSession(next: Session | null) {
+  session = next
+  listeners.forEach((listener) => listener())
+}
+
+export function getSession(): Session | null {
+  return session
+}
+
+/** For useSyncExternalStore: call `listener` whenever the session changes. */
+export function subscribeSession(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }
 
 /** Decode a JWT payload (no verification!) — handy for showing what's inside one. */
@@ -46,58 +52,33 @@ export function decodeTokenPayload(token: string): Record<string, unknown> | nul
   }
 }
 
-function storage(remember: boolean): Storage | null {
-  try {
-    return remember ? window.localStorage : window.sessionStorage
-  } catch {
-    return null // storage blocked (private mode) → session lives only in memory
+/**
+ * Why the last session ended. RequireAuth and the login page read it: after an explicit sign-out the login page
+ * starts fresh; after an expiry it says so and remembers where you were.
+ */
+export let lastSignOutReason: 'user' | 'expired' | null = null
+
+function endSession(reason: 'user' | 'expired') {
+  lastSignOutReason = reason
+  setAccessToken(null)
+  setSession(null)
+}
+
+// The API client calls this when the session can't be renewed (expired, signed out on another device, password
+// changed elsewhere). Only meaningful while signed in.
+onSessionEnded(() => {
+  if (session) endSession('expired')
+})
+
+/** Call once at start-up (main.tsx), before the first render: the refresh cookie decides if you're still signed in. */
+export async function restoreSession(): Promise<void> {
+  if ((await refreshSession()) === 'ok') {
+    const user = userFromLastRefresh() as ApiUser | null
+    if (user) setSession({ user: toUser(user) })
   }
 }
 
-function persist(session: Session | null) {
-  for (const remember of [true, false]) storage(remember)?.removeItem(STORAGE_KEY)
-  if (session) storage(session.remember)?.setItem(STORAGE_KEY, JSON.stringify(session))
-}
-
-function startSession(user: User, remember: boolean): Session {
-  lastSignOutReason = null
-  const expiresAt = Date.now() + (remember ? REMEMBER_DAYS * 24 : SESSION_HOURS) * HOURS
-  const session: Session = { token: makeToken(user, expiresAt), user, expiresAt, remember }
-  db.session = session
-  db.user = { ...user }
-  persist(session)
-  emitDbChange()
-  return session
-}
-
-/** Call once at startup (main.tsx): restore a saved session if it hasn't expired. */
-export function restoreSession() {
-  for (const remember of [true, false]) {
-    const raw = storage(remember)?.getItem(STORAGE_KEY)
-    if (!raw) continue
-    try {
-      const s = JSON.parse(raw) as Session
-      if (s.expiresAt > Date.now() && s.user?.email) {
-        db.session = s
-        db.user = { ...s.user }
-        // Mock accounts reset on reload (passwords are never stored in the browser), so re-create the
-        // account with a RANDOM password nobody knows — never an empty string, which someone could "match".
-        // This restored user stays signed in, but can't sign in again by password until the backend exists.
-        if (!db.accounts.some((a) => a.email === s.user.email)) db.accounts.push({ ...s.user, password: crypto.randomUUID() })
-        return
-      }
-    } catch {
-      /* corrupt value → ignore */
-    }
-    storage(remember)?.removeItem(STORAGE_KEY)
-  }
-}
-
-// ---------- login with brute-force protection ----------
-
-const MAX_ATTEMPTS = 5
-const LOCK_MS = 30_000
-const attempts = new Map<string, { count: number; lockedUntil: number }>()
+// ---------- sign in / up / out ----------
 
 export class LockedError extends Error {
   secondsLeft: number
@@ -108,66 +89,81 @@ export class LockedError extends Error {
   }
 }
 
-export async function login(emailRaw: string, password: string, remember: boolean): Promise<Session> {
-  await mockDelay(600)
-  const email = emailRaw.trim().toLowerCase()
-  const a = attempts.get(email)
-  if (a && a.lockedUntil > Date.now()) throw new LockedError(Math.ceil((a.lockedUntil - Date.now()) / 1000))
+interface TokenResponse {
+  access_token: string
+  user: ApiUser
+}
 
-  const account = db.accounts.find((x) => x.email === email)
-  if (!account || account.password !== password) {
-    const count = (a?.count ?? 0) + 1
-    attempts.set(email, { count, lockedUntil: count >= MAX_ATTEMPTS ? Date.now() + LOCK_MS : 0 })
-    if (count >= MAX_ATTEMPTS) throw new LockedError(LOCK_MS / 1000)
-    // ONE generic message for "no such email" and "wrong password", so attackers can't
-    // discover which emails have accounts ("account enumeration").
-    throw new ValidationError('form', 'Email or password is incorrect.')
+export async function login(emailRaw: string, password: string, remember: boolean): Promise<Session> {
+  try {
+    const body = await api.post<TokenResponse>(
+      '/auth/login',
+      { email: emailRaw.trim(), password, remember_me: remember, refresh_in_cookie: true },
+      { noRefresh: true },
+    )
+    setAccessToken(body.access_token)
+    lastSignOutReason = null
+    const next = { user: toUser(body.user) }
+    setSession(next)
+    return next
+  } catch (e) {
+    if (e instanceof ApiError) {
+      // The server counts failures PER EMAIL and locks for 30 s after 5 (the same rule the mock had).
+      if (e.code === 'TOO_MANY_ATTEMPTS') {
+        const wait = (e.details as { retry_after_seconds?: number } | null)?.retry_after_seconds ?? 30
+        throw new LockedError(wait)
+      }
+      // ONE message for "no such email" and "wrong password" (the API does the same), so nobody can find out
+      // which emails have accounts.
+      if (e.code === 'INVALID_CREDENTIALS' || e.code === 'VALIDATION_ERROR') throw new ValidationError('form', 'Email or password is incorrect.')
+      throw new ValidationError('form', e.message)
+    }
+    throw e
   }
-  attempts.delete(email)
-  const { password: _pw, ...user } = account // never put the password into the session
-  return startSession(user, remember)
 }
 
 export async function register(input: { fullName: string; email: string; password: string }): Promise<Session> {
-  await mockDelay(700)
-  const email = input.email.trim().toLowerCase()
-  if (input.fullName.trim().length < 2) throw new ValidationError('fullName', 'Enter your full name.')
-  if (!EMAIL_PATTERN.test(email)) throw new ValidationError('email', 'Enter a valid email address.')
-  if (passwordProblems(input.password).length) throw new ValidationError('password', 'The password is too weak.')
-  // On sign-up we can't hide that an email exists (the user must be told) — the API returns 409.
-  if (db.accounts.some((a) => a.email === email)) throw new ValidationError('email', 'An account with this email already exists. Sign in instead?')
-  const user: User = { id: Math.max(0, ...db.accounts.map((a) => a.id)) + 1, fullName: input.fullName.trim(), email }
-  db.accounts.push({ ...user, password: input.password })
-  return startSession(user, false)
+  try {
+    await api.post('/auth/register', { full_name: input.fullName.trim(), email: input.email.trim(), password: input.password }, { noRefresh: true })
+  } catch (e) {
+    // On sign-up we can't hide that an email exists (the user must be told): the API answers 409.
+    if (e instanceof ApiError && e.code === 'EMAIL_TAKEN') throw new ValidationError('email', 'An account with this email already exists. Sign in instead?')
+    throw asValidationError(e)
+  }
+  return login(input.email, input.password, false)
+}
+
+/** Sign out this device: the API revokes the refresh token and deletes the cookie. */
+export function logout(reason: 'user' | 'expired' = 'user') {
+  void api.post('/auth/logout', undefined, { noRefresh: true }).catch(() => {
+    /* offline: the cookie stays until it expires, but this tab is signed out either way */
+  })
+  endSession(reason)
 }
 
 /**
- * Why the last session ended. RequireAuth reads it: after an explicit sign-out the login page starts
- * fresh; after an expiry it remembers where you were. (One redirect, decided in one place —
- * calling navigate() here as well raced with RequireAuth's own redirect.)
+ * There is no password-reset email yet (no mail service in this project). Rather than pretend to send one,
+ * the login page says so. Kept as a function so the page doesn't change when email arrives.
  */
-export let lastSignOutReason: 'user' | 'expired' | null = null
+export const PASSWORD_RESET_AVAILABLE = false
 
-export function logout(reason: 'user' | 'expired' = 'user') {
-  lastSignOutReason = reason
-  db.session = null
-  persist(null)
-  emitDbChange()
-}
-
-/** Always "succeeds", whether or not the email exists — again to avoid account enumeration. */
-export async function requestPasswordReset(email: string): Promise<void> {
-  await mockDelay(600)
-  if (!EMAIL_PATTERN.test(email.trim())) throw new ValidationError('email', 'Enter a valid email address.')
-}
-
-/** Keep the stored session in step when the profile changes (Settings → Profile). */
+/** Keep the signed-in user in step when the profile changes (Settings → Profile). */
 export function updateSessionUser(user: User) {
-  if (!db.session) return
-  db.session = { ...db.session, user: { ...user } }
-  persist(db.session)
+  if (session) setSession({ ...session, user: { ...user } })
 }
 
-export function currentAccount() {
-  return db.accounts.find((a) => a.email === db.user.email) ?? null
+// ---------- helpers ----------
+
+/**
+ * Turn an API error into the ValidationError the forms already understand: the first field the API complained about
+ * (in the form's own field names, via `fieldNames`), or a whole-form message.
+ */
+export function asValidationError(e: unknown, fieldNames: Record<string, string> = {}): unknown {
+  if (!(e instanceof ApiError)) return e
+  const fields = Object.entries(e.fieldErrors())
+  if (fields.length) {
+    const [field, message] = fields[0]!
+    return new ValidationError(fieldNames[field] ?? field, message)
+  }
+  return new ValidationError('form', e.message)
 }

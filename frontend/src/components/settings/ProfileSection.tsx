@@ -82,7 +82,7 @@ export function ProfileSection() {
                 onChange={(e) => set('email', e.target.value)}
                 error={errors.email}
                 autoComplete="email"
-                hint="Used to sign in and for reminder emails. In Phase 7 a changed email must be verified."
+                hint="Used to sign in. Changing it takes effect at once; there is no confirmation email yet."
               />
             </div>
           </div>

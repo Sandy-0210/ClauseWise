@@ -6,8 +6,9 @@ import App from './App.tsx'
 import { restoreSession } from '@/services/auth'
 import './index.css'
 
-// Restore a saved sign-in BEFORE the first render, so a signed-in user never sees the login page flash.
-restoreSession()
+// Ask the API (with the httpOnly refresh cookie) whether we're still signed in BEFORE the first render, so a signed-in
+// user never sees the login page flash. It takes one request; at most 10 s if the server hangs (services/api.ts).
+await restoreSession()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

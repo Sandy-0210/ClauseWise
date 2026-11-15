@@ -3,16 +3,16 @@ import toast from 'react-hot-toast'
 import { Download, Trash2 } from 'lucide-react'
 import { Button, Card, CardContent, CardHeader, Input, Modal } from '@/components/ui'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
-import { logout } from '@/services/auth'
 import { errorMessage } from '@/hooks/useAsync'
-import { exportMyData, requestAccountDeletion, ValidationError } from '@/services/settings'
+import { deleteAccount as deleteMyAccount, exportMyData, ValidationError } from '@/services/settings'
 
 export function AccountSection() {
   const user = useCurrentUser()
   const [exporting, setExporting] = useState(false)
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<{ confirm?: string; password?: string; form?: string }>({})
   const [deleting, setDeleting] = useState(false)
 
   const exportData = async () => {
@@ -36,12 +36,13 @@ export function AccountSection() {
   const deleteAccount = async () => {
     setDeleting(true)
     try {
-      await requestAccountDeletion(confirm)
+      await deleteMyAccount(confirm, password)
       setOpen(false)
-      logout('user')
-      toast.success('Demo: account deletion requested — nothing was actually deleted.', { duration: 6000 })
+      toast.success('Your account and all its data were deleted.', { duration: 6000 })
     } catch (e) {
-      setError(e instanceof ValidationError ? e.message : 'Could not delete the account.')
+      setPassword('')
+      if (e instanceof ValidationError && (e.field === 'confirm' || e.field === 'password')) setErrors({ [e.field]: e.message })
+      else setErrors({ form: e instanceof ValidationError ? e.message : errorMessage(e, 'Could not delete the account.') })
     } finally {
       setDeleting(false)
     }
@@ -67,7 +68,8 @@ export function AccountSection() {
             leftIcon={<Trash2 className="size-4" />}
             onClick={() => {
               setConfirm('')
-              setError(null)
+              setPassword('')
+              setErrors({})
               setOpen(true)
             }}
           >
@@ -85,24 +87,39 @@ export function AccountSection() {
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)} disabled={deleting}>Cancel</Button>
-            {/* Disabled until the email is typed exactly — the "type to confirm" pattern for irreversible actions. */}
-            <Button variant="danger" loading={deleting} disabled={confirm.trim().toLowerCase() !== user.email} onClick={deleteAccount}>
+            {/* Disabled until the email is typed exactly — the "type to confirm" pattern for irreversible actions —
+                and the password is given (the API checks it: an unlocked laptop alone can't wipe an account). */}
+            <Button variant="danger" loading={deleting} disabled={confirm.trim().toLowerCase() !== user.email.toLowerCase() || !password} onClick={deleteAccount}>
               Delete permanently
             </Button>
           </>
         }
       >
-        <Input
-          label={`Type ${user.email} to confirm`}
-          value={confirm}
-          onChange={(e) => {
-            setConfirm(e.target.value)
-            setError(null)
-          }}
-          error={error ?? undefined}
-          autoComplete="off"
-          spellCheck={false}
-        />
+        <div className="space-y-4">
+          {errors.form && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-soft-fg">{errors.form}</p>}
+          <Input
+            label={`Type ${user.email} to confirm`}
+            value={confirm}
+            onChange={(e) => {
+              setConfirm(e.target.value)
+              setErrors({})
+            }}
+            error={errors.confirm}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Input
+            label="Your password"
+            type="password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value)
+              setErrors({})
+            }}
+            error={errors.password}
+            autoComplete="current-password"
+          />
+        </div>
       </Modal>
     </div>
   )

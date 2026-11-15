@@ -83,7 +83,8 @@ export function onSessionEnded(listener: () => void): () => void {
 export function refreshSession(): Promise<RefreshResult> {
   refreshing ??= (async (): Promise<RefreshResult> => {
     try {
-      const response = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'same-origin' })
+      // 10 s limit: the app waits for this at start-up, and a hung server must not leave a blank page.
+      const response = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) })
       if (response.status === 401) {
         accessToken = null
         return 'ended'

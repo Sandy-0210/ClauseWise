@@ -264,6 +264,13 @@ export function ContractsPage() {
       />
 
       <ContractFilters {...queryApi} statusCounts={result?.statusCounts ?? null} />
+      {/* The box above matches titles and parties; this searches what the contracts SAY (step 7.6). */}
+      <p className="mt-2 text-sm text-fg-muted">
+        Looking for something written inside a contract?{' '}
+        <Link to={query.search ? `/search?q=${encodeURIComponent(query.search)}` : '/search'} className="font-medium text-primary hover:underline">
+          Search the text by meaning
+        </Link>
+      </p>
 
       <Card className="mt-4 overflow-hidden">
         {/* Bulk action bar — slides in when rows are selected. */}

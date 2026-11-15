@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.models import ChatMessage, ChatMessageSource, ChatSession, Contract, DocumentPage, User
 from app.models.enums import ChatRole, ChatScope, Feedback
-from app.rag.answer import Answer, cite, stream_answer
+from app.rag.answer import NOT_FOUND_ANSWER, Answer, cite, could_be_refusal, stream_answer
 from app.rag.answer import answer as rag_answer
 from app.rag.llm import LLM, LLMError, get_llm
 from app.rag.retrieval import Retrieval, Source, coverage
@@ -259,6 +259,8 @@ def ask_stream(db: Session, user: User, session_id: int, question: str, *, llm: 
     finally:
         if not finished and not failed:  # the user pressed Stop (or the connection dropped)
             text = "".join(pieces)
+            if could_be_refusal(text):  # stopped while the model was writing its refusal code: save the friendly sentence
+                text = NOT_FOUND_ANSWER
             cited = cite(text, retrieval.sources)[1] if retrieval and retrieval.grounded else []
             latency = int((now() - started).total_seconds() * 1000)
             try:

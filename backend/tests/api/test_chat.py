@@ -390,3 +390,15 @@ def test_stream_stops_when_the_client_is_gone():
 ])
 def test_which_questions_are_rewritten(question: str, follow_up: bool):
     assert chat_service.looks_like_follow_up(question) is follow_up
+
+
+def test_stop_during_a_refusal_never_saves_the_code(db: Session, client: TestClient, owner: User):
+    """Found live in 7.6: Stop while llama3 was writing NOT_IN_DOCUMENTS saved those letters as the answer."""
+    chat = new_chat(client, owner)
+    stream = chat_service.ask_stream(db, owner, chat["id"], NOTICE, llm=FakeLLM(["NOT_IN_DOCUMENTS and more text"]),
+                                     session_factory=lambda: Session(bind=db.get_bind(), join_transaction_mode="create_savepoint"))
+    for _ in range(2):  # retrieved, then the text after the held-back code
+        next(stream)
+    stream.close()
+    answer = db.scalars(select(ChatMessage).where(ChatMessage.session_id == chat["id"]).order_by(ChatMessage.id)).all()[-1]
+    assert answer.stopped and "NOT_IN_DOCUMENTS" not in answer.content

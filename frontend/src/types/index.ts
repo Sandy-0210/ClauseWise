@@ -169,7 +169,8 @@ export interface ContractDetails {
 export interface ChatSource {
   /** The number shown in the answer, e.g. [1]. */
   index: number
-  contractId: number
+  /** null if the contract was deleted after the answer (the citation itself is kept). */
+  contractId: number | null
   contractTitle: string
   documentId: number | null
   fileName: string

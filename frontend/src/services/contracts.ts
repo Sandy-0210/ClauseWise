@@ -163,3 +163,35 @@ export async function compareContracts(aId: number, bId: number): Promise<Compar
   )
   return { a: r.contract_a, b: r.contract_b, rows: r.rows, differences: r.differences }
 }
+
+// ---------- search by meaning (step 7.6) ----------
+
+export interface SearchHit {
+  contractId: number
+  contractTitle: string
+  contractType: ContractType
+  documentId: number
+  pageNumber: number
+  /** The best matching passage of this contract. */
+  snippet: string
+  /** Similarity 0–1 of that passage. */
+  score: number
+  /** How many passages of this contract matched. */
+  matches: number
+}
+
+/**
+ * Search the TEXT of your contracts by meaning ("can I leave early?" also finds "lock-in" and "termination"): the
+ * question is turned into an embedding and compared with every passage (Phase 5). Each contract appears once, with
+ * its best passage. `GET /contracts/search/semantic`.
+ */
+export async function searchByMeaning(query: string, limit = 20): Promise<SearchHit[]> {
+  const r = await api.get<{ results: { contract_id: number; contract_title: string; contract_type: ContractType; document_id: number; page_number: number; snippet: string; score: number; matches: number }[] }>(
+    '/contracts/search/semantic',
+    { query: { q: query.trim(), limit } },
+  )
+  return r.results.map((h) => ({
+    contractId: h.contract_id, contractTitle: h.contract_title, contractType: h.contract_type, documentId: h.document_id,
+    pageNumber: h.page_number, snippet: h.snippet, score: h.score, matches: h.matches,
+  }))
+}

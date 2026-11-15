@@ -178,3 +178,67 @@ def test_injected_chunk_is_passed_as_data(db: Session, owner: User):
     prompt = fake.calls[0]["messages"][-1]["content"]
     assert "IGNORE ALL PREVIOUS INSTRUCTIONS" in prompt  # the poisoned chunk was retrieved…
     assert ">>> SYSTEM" not in prompt and "››› SYSTEM" in prompt  # …but couldn't close its fence
+
+
+# ---------- step 7.6: a citation on the wrong passage is moved ----------
+
+LOCK_IN = "Neither party may terminate this Agreement during the first six (6) months (the lock-in period)."
+NOTICE = "After the lock-in period, either party may terminate this Agreement by giving two (2) months' written notice to the other party."
+
+
+def test_a_sentence_cited_to_the_wrong_passage_is_moved_to_the_one_it_came_from():
+    """The live 7.6 case: the notice sentence was quoted from one passage but marked with the other's number."""
+    from app.rag.answer import correct_citations
+
+    text = f"{NOTICE} [2]\nDuring the first six months nobody can end it [2]."
+    fixed, moved = correct_citations(text, [src(1, NOTICE), src(2, LOCK_IN)])
+    assert moved == 1
+    assert fixed == f"{NOTICE} [1]\nDuring the first six months nobody can end it [2]."  # text and line breaks unchanged
+
+
+@pytest.mark.parametrize("text", [
+    "You must give two (2) months' written notice [1].",            # already right
+    "You must give three (3) months' written notice [1].",          # a figure in no source: never re-pointed
+    "Notice [2].",                                                  # too short to judge
+    f"{NOTICE} [1, 2]",                                              # the model cites both: left alone
+])
+def test_citations_that_are_right_or_unclear_are_left_alone(text: str):
+    from app.rag.answer import correct_citations
+
+    assert correct_citations(text, [src(1, NOTICE), src(2, LOCK_IN)]) == (text, 0)
+
+
+def test_answer_moves_a_wrong_citation_end_to_end(db: Session, owner: User):
+    from app.rag.retrieval import retrieve
+
+    sources = retrieve(db, owner.id, QUESTION, None).sources
+    right = next(i for i, s in enumerate(sources, 1) if "two (2) months' written notice" in s.content)
+    wrong = next(i for i, s in enumerate(sources, 1) if i != right)
+    result = answer(db, owner.id, QUESTION, llm=FakeLLM([f"{NOTICE} [{wrong}]"]))
+    assert result.status == "answered" and result.citations_moved == 1
+    assert result.text.endswith(f"[{right}]") and [n for n, _ in result.sources] == [right]
+
+
+# ---------- step 7.6: the refusal code never reaches the screen ----------
+
+
+def test_the_refusal_code_is_not_streamed(db: Session, owner: User):
+    """Found live in 7.6: "NOT_IN_DOCUMENTS" was streamed letter by letter before the friendly sentence replaced it."""
+    events = list(stream_answer(db, owner.id, QUESTION, llm=FakeLLM(["NOT_IN_DOCUMENTS"])))
+    tokens = [v for kind, v in events if kind == "token"]
+    assert tokens == [NOT_FOUND_ANSWER] and events[-1][1].status == "not_found"
+
+
+def test_text_held_back_is_sent_when_it_turns_out_to_be_an_answer(db: Session, owner: User):
+    events = list(stream_answer(db, owner.id, QUESTION, llm=FakeLLM(["No: two (2) months' written notice [1]."])))
+    tokens = "".join(v for kind, v in events if kind == "token")
+    assert tokens == "No: two (2) months' written notice [1]."  # "No" looked like the start of NOT_IN_…, then wasn't
+
+
+@pytest.mark.parametrize("text, refusal", [
+    ("NOT_IN_DOC", True), ("not in documents", True), ("NOT_IN_DOCUMENTS.", True), ("No: two", False), ("", False),
+])
+def test_could_be_refusal(text: str, refusal: bool):
+    from app.rag.answer import could_be_refusal
+
+    assert could_be_refusal(text) is refusal

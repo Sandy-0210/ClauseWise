@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Download, Eye, FileText, ScanLine, Upload } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
+import { errorMessage } from '@/hooks/useAsync'
 import { formatDate } from '@/lib/format'
+import { downloadDocument } from '@/services/documents'
 import type { ContractDetails } from '@/types'
 
 const formatBytes = (b: number) => (b >= 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`)
@@ -49,7 +51,7 @@ export function DocumentsTab({ data, onPreview }: { data: ContractDetails; onPre
                 variant="ghost"
                 size="sm"
                 leftIcon={<Download className="size-3.5" />}
-                onClick={() => toast('Downloading the original PDF needs the backend — coming in Phase 7.', { icon: 'ℹ️' })}
+                onClick={() => downloadDocument(d.id, d.originalFilename).catch((e) => toast.error(errorMessage(e)))}
               >
                 PDF
               </Button>

@@ -2,7 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Download, ExternalLink, Eye, MoreHorizontal, RotateCw, Trash2 } from 'lucide-react'
 import { DropdownMenu, type MenuItem } from '@/components/ui'
-import type { DocumentRow } from '@/services/documents'
+import { errorMessage } from '@/hooks/useAsync'
+import { downloadDocument, type DocumentRow } from '@/services/documents'
 
 export interface DocumentActionHandlers {
   onPreview: (row: DocumentRow) => void
@@ -15,14 +16,15 @@ export function DocumentRowActions({ row, onPreview, onReprocess, onDelete }: { 
   const items: MenuItem[] = [
     { label: row.status === 'completed' ? 'View extracted text' : 'Text available after processing', icon: <Eye />, onSelect: () => onPreview(row), disabled: row.status !== 'completed' },
     { label: 'Open contract', icon: <ExternalLink />, onSelect: () => navigate(`/contracts/${row.contractId}`) },
-    { label: 'Download PDF', icon: <Download />, onSelect: () => toast('Downloading the original PDF needs the backend — coming in Phase 7.', { icon: 'ℹ️' }) },
+    { label: 'Download PDF', icon: <Download />, onSelect: () => downloadDocument(row.id, row.originalFilename).catch((e) => toast.error(errorMessage(e))) },
     ...(row.status === 'failed' ? [{ label: 'Try processing again', icon: <RotateCw />, onSelect: () => onReprocess(row) }] : []),
     'separator',
     {
-      label: row.isOnlyDocument ? 'Delete (only file — delete the contract)' : 'Delete document',
+      label: row.isOnlyDocument && !row.ownsDraftContract ? 'Delete (only file — delete the contract)' : 'Delete document',
       icon: <Trash2 />,
       danger: true,
-      disabled: row.isOnlyDocument || row.status === 'processing',
+      // The API refuses to delete a contract's only file — except a failed first upload, which takes its empty draft with it.
+      disabled: (row.isOnlyDocument && !row.ownsDraftContract) || row.status === 'processing',
       onSelect: () => onDelete(row),
     },
   ]

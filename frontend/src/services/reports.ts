@@ -3,7 +3,6 @@ import { mockActivity } from '@/mocks/activity'
 import { daysUntil, formatDate } from '@/lib/format'
 import type { ContractReportContent, ContractType, PortfolioReportContent, Report, ReportSection, RiskLevel } from '@/types'
 import { analysisFor } from './contractDetails'
-import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 
 /**
@@ -100,7 +99,6 @@ function build(kind: Report['kind'], contractId: number | null, sections: Report
 /** Two example reports the first time Reports is opened (the activity feed already mentions one). */
 function reports(): Report[] {
   if (db.reports) return db.reports
-  advanceJobs()
   db.reports = []
   const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
   db.reports.push(build('contract', 103, ALL_SECTIONS, 1, ago(50)))
@@ -125,7 +123,6 @@ export async function getReport(id: number): Promise<Report | null> {
 
 /** Contracts that can be reported on (analysed ones). */
 export function listReportableContracts(): { id: number; title: string }[] {
-  advanceJobs()
   return db.contracts.filter((c) => LIVE(c.status) && c.riskLevel).map((c) => ({ id: c.id, title: c.title }))
 }
 

@@ -65,6 +65,11 @@ export function setAccessToken(token: string | null) {
   accessToken = token
 }
 
+/** For the one request fetch can't do: an upload with a progress bar (XMLHttpRequest, services/documents.ts). */
+export function accessTokenForUpload(): string | null {
+  return accessToken
+}
+
 export function hasAccessToken() {
   return accessToken !== null
 }

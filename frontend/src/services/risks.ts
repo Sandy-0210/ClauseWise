@@ -1,7 +1,6 @@
 import { db } from '@/mocks/db'
 import type { ContractType, RiskAssessment, RiskLevel } from '@/types'
 import { analysisFor } from './contractDetails'
-import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 
 /**
@@ -31,7 +30,6 @@ export interface RiskyContract {
 
 export async function listPortfolioRisks(): Promise<{ risks: PortfolioRisk[]; contracts: RiskyContract[] }> {
   await mockDelay(450)
-  advanceJobs()
   // Only contracts with a finished analysis that are still in use.
   const analysed = db.contracts.filter((c) => c.riskLevel && c.riskScore !== null && !['archived', 'processing', 'draft'].includes(c.status))
 

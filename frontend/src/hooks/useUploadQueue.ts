@@ -2,19 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { errorMessage } from './useAsync'
 import { inspectPdf, MAX_FILE_BYTES, titleFromFilename, type PdfInspection } from '@/lib/pdf'
-import {
-  findDuplicate,
-  getProcessingStatus,
-  reprocessDocument,
-  uploadDocument,
-  type ProcessingStatus,
-} from '@/services/documents'
+import { DuplicateFileError, getProcessingStatus, reprocessDocument, uploadDocument, type ProcessingStatus } from '@/services/documents'
 import type { ContractType } from '@/types'
 
 /**
  * Each file in the queue moves through a small "state machine":
  *
- *   checking ──► invalid                      (not a PDF, too big, encrypted, duplicate in list)
+ *   checking ──► invalid                      (not a PDF, too big, encrypted, duplicate in list or already uploaded)
  *       └──────► ready ──► uploading ──► processing ──► completed
  *                  ▲           │                   └──► failed ──(retry)──► processing
  *                  └─(cancel)──┘
@@ -108,7 +102,6 @@ export function useUploadQueue(defaultContractId: number | null) {
           .then((inspection) => {
             if (!inspection.isPdf) return fail("This isn't a PDF. We checked the file's contents, not just its name.")
             if (inspection.encrypted) return fail('This PDF is password-protected. Remove the password (e.g. “Print → Save as PDF”) and add it again.')
-            const earlier = findDuplicate(inspection.sha256)
             // Duplicate check happens INSIDE the state update: React hands us the latest list there.
             // (Reading a copy of the list from outside caused a race — two identical files checked
             // at the same moment both looked unique.)
@@ -119,12 +112,7 @@ export function useUploadQueue(defaultContractId: number | null) {
                   ? it
                   : twin
                     ? { ...it, status: 'invalid', inspection, error: `Same file as “${twin.file.name}” already in the list.` }
-                    : {
-                        ...it,
-                        status: 'ready',
-                        inspection,
-                        warning: earlier ? { message: `You uploaded this exact file before (“${earlier.title}”).`, contractId: earlier.contractId } : null,
-                      },
+                    : { ...it, status: 'ready', inspection },
               )
             })
           })
@@ -148,7 +136,7 @@ export function useUploadQueue(defaultContractId: number | null) {
       try {
         const { documentId, contractId } = await uploadDocument(
           item.file,
-          { ...item.meta, title: item.meta.title.trim(), pageCount: item.inspection.pageCount, isScanned: item.inspection.likelyScanned, sha256: item.inspection.sha256 },
+          { ...item.meta, title: item.meta.title.trim() },
           (pct) => update(id, { uploadProgress: pct }),
           controller.signal,
         )
@@ -157,8 +145,12 @@ export function useUploadQueue(defaultContractId: number | null) {
         if (e instanceof DOMException && e.name === 'AbortError') {
           update(id, { status: 'ready', uploadProgress: 0 })
           toast(`Upload of “${item.file.name}” cancelled`)
+        } else if (e instanceof DuplicateFileError) {
+          // The API compares fingerprints (SHA-256) with everything you uploaded before and refuses an exact copy.
+          update(id, { status: 'invalid', uploadProgress: 0, warning: { message: e.message, contractId: e.contractId } })
         } else {
-          update(id, { status: 'failed', error: 'Upload failed. Check your connection and try again.' })
+          // Not a PDF, too large, contract not found… the API's own message says what to do.
+          update(id, { status: 'ready', uploadProgress: 0, error: errorMessage(e, 'Upload failed. Check your connection and try again.') })
         }
       } finally {
         controllers.current.delete(id)

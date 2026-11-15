@@ -1,6 +1,5 @@
 import { db } from '@/mocks/db'
 import type { ChatMessage, ChatSession, ContractType } from '@/types'
-import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 import { answerQuestion } from './mockRag'
 
@@ -43,7 +42,6 @@ function sessions(): ChatSession[] {
 /** Sessions, newest activity first (messages left out — the list only needs titles). */
 export async function listSessions(): Promise<Omit<ChatSession, 'messages'>[]> {
   await mockDelay(250)
-  advanceJobs()
   return [...sessions()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(({ messages: _m, ...rest }) => rest)
 }
 
@@ -142,7 +140,6 @@ export async function askQuestion(sessionId: number, question: string, cb: AskCa
 /** Contracts the assistant can search (for the scope picker). Phase 7: GET /contracts?fields=id,title,contract_type */
 export async function listChatContracts(): Promise<{ id: number; title: string; contractType: ContractType }[]> {
   await mockDelay(150)
-  advanceJobs()
   return db.contracts
     .filter((c) => !['archived', 'processing', 'draft'].includes(c.status))
     .map((c) => ({ id: c.id, title: c.title, contractType: c.contractType }))

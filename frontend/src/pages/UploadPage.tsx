@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Brain, FileSearch, Layers, Lock, ScanText, ShieldCheck, Upload } from 'lucide-react'
 import { Button, Card, CardContent, CardHeader, PageHeader } from '@/components/ui'
 import { Dropzone } from '@/components/upload/Dropzone'
 import { UploadItemCard } from '@/components/upload/UploadItemCard'
+import { useAsync } from '@/hooks/useAsync'
 import { MAX_FILES, useUploadQueue } from '@/hooks/useUploadQueue'
 import { listAttachableContracts } from '@/services/documents'
 
@@ -18,7 +19,7 @@ const steps = [
 
 export function UploadPage() {
   const [params] = useSearchParams()
-  const [contracts] = useState(listAttachableContracts)
+  const contracts = useAsync(listAttachableContracts).data ?? []
   // /upload?contract=101 (from a contract's Documents tab) pre-selects "new version of" that contract.
   const requested = Number(params.get('contract'))
   const target = contracts.find((c) => c.id === requested) ?? null

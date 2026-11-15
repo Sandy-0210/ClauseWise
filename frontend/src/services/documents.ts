@@ -1,21 +1,22 @@
-import { buildContractDetails } from '@/mocks/contractDetails'
-import { mockActivity } from '@/mocks/activity'
-import { db, emitDbChange, type ProcessingJob, type ProcessingStage } from '@/mocks/db'
-import type { Contract, ContractType, RiskLevel } from '@/types'
-import { analysisFor } from './contractDetails'
-import { statusFromDates } from './contracts'
-import { mockDelay } from './mockApi'
+import { accessTokenForUpload, api, apiFetch, ApiError, NETWORK_ERROR, refreshSession, toApiError } from './api'
+import { emitChange } from './changes'
+import { listAllContracts } from './contracts'
+import type { ContractType } from '@/types'
 
 /**
- * Documents service — simulates the planned backend flow (docs/architecture.md § 3.1):
+ * Step 7.4 — uploads and documents on the real API (docs/architecture.md § 3.1):
  *
- *   1. POST /api/v1/documents/upload   → 202 Accepted { document_id, contract_id }   (returns immediately)
- *   2. a background worker runs: extracting → chunking → embedding → analyzing → completed
- *   3. GET  /api/v1/documents/{id}/status  ← the page polls this every ~1 s
+ *   1. POST /documents/upload            → 202 Accepted { document_id, contract_id }  (returns at once)
+ *   2. the worker: extracting → chunking → embedding → analyzing (~30–70 s with llama3) → completed | failed
+ *   3. GET  /documents/{id}/status       ← the Upload page asks every second
  *
- * Why not wait for the analysis inside the upload request? Analysis can take a minute;
- * HTTP requests that long time out, block the server, and leave the user staring at a spinner.
+ *   GET /documents · /documents/{id}/pages/{n} · /documents/{id}/file · POST /documents/{id}/reprocess · DELETE
+ *
+ * Why not wait for the analysis inside the upload request? It can take a minute; requests that long time out,
+ * tie up the server, and leave the user staring at a spinner.
  */
+
+export type ProcessingStage = 'extracting' | 'chunking' | 'embedding' | 'analyzing' | 'completed' | 'failed'
 
 export interface UploadMeta {
   title: string
@@ -23,9 +24,6 @@ export interface UploadMeta {
   counterparty: string
   /** `null` = create a new contract; a number = add as a new version of that contract. */
   existingContractId: number | null
-  pageCount: number
-  isScanned: boolean
-  sha256: string
 }
 
 export interface ProcessingStatus {
@@ -35,200 +33,111 @@ export interface ProcessingStatus {
   /** 0–100 across the whole pipeline. */
   progress: number
   errorMessage: string | null
+  /** When it failed: the step it stopped at (shown on the pipeline). */
+  failedAt?: Exclude<ProcessingStage, 'completed' | 'failed'> | null
+  /** Finished, but with a note (e.g. the text is ready but the AI analysis couldn't be completed). */
+  note?: string | null
 }
 
-const STAGES = ['extracting', 'chunking', 'embedding', 'analyzing'] as const
-
-/** Uploads the file, reporting progress 0–100. Cancel with an AbortController. */
-export function uploadDocument(file: File, meta: UploadMeta, onProgress: (pct: number) => void, signal?: AbortSignal): Promise<{ documentId: number; contractId: number }> {
-  // Pretend the network moves ~3 MB/s, so bigger files take visibly longer (0.8–4 s).
-  const totalMs = Math.min(4000, Math.max(800, (file.size / 3_000_000) * 1000))
-  const started = Date.now()
-
-  return new Promise((resolve, reject) => {
-    const abort = () => {
-      clearInterval(timer)
-      reject(new DOMException('Upload cancelled', 'AbortError'))
-    }
-    if (signal?.aborted) return abort()
-    signal?.addEventListener('abort', abort, { once: true })
-
-    const timer = setInterval(() => {
-      const pct = Math.min(100, Math.round(((Date.now() - started) / totalMs) * 100))
-      onProgress(pct)
-      if (pct < 100) return
-      clearInterval(timer)
-      signal?.removeEventListener('abort', abort)
-      resolve(createDocumentAndJob(file, meta))
-    }, 100)
-  })
-}
-
-function createDocumentAndJob(file: File, meta: UploadMeta) {
-  let contractId = meta.existingContractId
-  if (contractId === null) {
-    contractId = Math.max(0, ...db.contracts.map((c) => c.id)) + 1
-    const today = new Date().toISOString().slice(0, 10)
-    db.contracts.unshift({
-      id: contractId,
-      title: meta.title,
-      contractType: meta.contractType,
-      status: 'processing',
-      counterparty: meta.counterparty || 'Unknown party',
-      effectiveDate: today,
-      expiryDate: null,
-      autoRenewal: null,
-      noticePeriodDays: null,
-      contractValue: null,
-      currency: 'INR',
-      riskScore: null,
-      riskLevel: null,
-      openRisks: 0,
-      isFavorite: false,
-      createdAt: today,
-    })
+/** The exact same file was uploaded before (the API compares SHA-256 fingerprints). */
+export class DuplicateFileError extends Error {
+  contractId: number
+  constructor(message: string, contractId: number) {
+    super(message)
+    this.name = 'DuplicateFileError'
+    this.contractId = contractId
   }
-  // Next id comes from the stored data (like MySQL AUTO_INCREMENT), never from a module-level counter:
-  // a counter resets whenever the module reloads, which once gave two documents the same id.
-  const documentId = Math.max(9000, ...db.jobs.map((j) => j.documentId)) + 1
-  const ocr = meta.isScanned
-  db.jobs.push({
-    documentId,
-    contractId,
-    isNewContract: meta.existingContractId === null,
-    fileName: file.name,
-    fileSizeBytes: file.size,
-    pageCount: meta.pageCount,
-    isScanned: meta.isScanned,
-    sha256: meta.sha256,
-    contractType: meta.contractType,
-    startedAt: Date.now(),
-    durations: { extracting: ocr ? 3500 : 1500, chunking: 1000, embedding: 1500, analyzing: 2000 },
-    // A PDF with no page objects can't be parsed — the server would fail at text extraction.
-    failAt: meta.pageCount === 0 ? 'extracting' : null,
-    failMessage: meta.pageCount === 0 ? "We couldn't find any pages in this PDF. It may be damaged — try exporting it again." : null,
-    finished: false,
-  })
-  mockActivity.unshift({ id: Date.now(), action: 'uploaded', message: `Uploaded ${meta.title}`, contractId, createdAt: new Date().toISOString() })
-  return { documentId, contractId }
-}
-
-/** Where a job is right now, based on how long it has been running. */
-function jobStatus(job: ProcessingJob): ProcessingStatus {
-  const elapsed = Date.now() - job.startedAt
-  const total = STAGES.reduce((sum, s) => sum + job.durations[s], 0)
-  let acc = 0
-  for (const stage of STAGES) {
-    const end = acc + job.durations[stage]
-    if (job.failAt === stage && elapsed >= end) {
-      return { documentId: job.documentId, contractId: job.contractId, stage: 'failed', progress: Math.round((acc / total) * 100), errorMessage: job.failMessage }
-    }
-    if (elapsed < end) {
-      return { documentId: job.documentId, contractId: job.contractId, stage, progress: Math.round((elapsed / total) * 100), errorMessage: null }
-    }
-    acc = end
-  }
-  return { documentId: job.documentId, contractId: job.contractId, stage: 'completed', progress: 100, errorMessage: null }
-}
-
-/** Values the "AI" extracts for a brand-new contract (Phase 6 does this for real). */
-const typicalValue: Record<ContractType, number | null> = {
-  rental: 600_000, service: 480_000, freelance: 150_000, employment: 1_200_000, loan: 1_000_000, partnership: 500_000, nda: null, other: null,
-}
-
-function finishJob(job: ProcessingJob, status: ProcessingStatus) {
-  job.finished = true
-  const c = db.contracts.find((x) => x.id === job.contractId)
-  if (!c) return
-  if (status.stage === 'failed') {
-    if (job.isNewContract) c.status = 'draft'
-    return
-  }
-
-  if (job.isNewContract) {
-    // Deterministic "AI" results derived from the file hash, so the same file always gives the same analysis.
-    const seed = parseInt(job.sha256.slice(0, 8), 16)
-    const score = 20 + (seed % 70)
-    const level: RiskLevel = score < 35 ? 'low' : score < 55 ? 'medium' : score < 75 ? 'high' : 'critical'
-    const expiry = new Date()
-    expiry.setDate(expiry.getDate() + 120 + (seed % 400))
-    Object.assign(c, {
-      expiryDate: job.contractType === 'employment' ? null : expiry.toISOString().slice(0, 10),
-      noticePeriodDays: job.contractType === 'nda' ? null : 30,
-      autoRenewal: job.contractType === 'rental' || job.contractType === 'service',
-      contractValue: typicalValue[job.contractType],
-      riskScore: score,
-      riskLevel: level,
-    } satisfies Partial<Contract>)
-    const available = buildContractDetails({ ...c, openRisks: 99 }).risks.length
-    c.openRisks = Math.min(available, { low: 0, medium: 1, high: 2, critical: 3 }[level])
-    c.status = statusFromDates(c)
-    db.analyses.delete(c.id) // build the analysis from the final values on first view
-  }
-
-  // Record the uploaded file on the contract's Documents tab.
-  const analysis = analysisFor(c)
-  const doc = {
-    id: job.documentId,
-    originalFilename: job.fileName,
-    fileSizeBytes: job.fileSizeBytes,
-    pageCount: job.pageCount,
-    isScanned: job.isScanned,
-    status: 'completed' as const,
-    uploadedAt: new Date(job.startedAt).toISOString().slice(0, 10),
-    pages: analysis.documents[0]?.pages ?? [],
-  }
-  if (job.isNewContract) analysis.documents = [doc]
-  else analysis.documents.unshift(doc)
-
-  mockActivity.unshift({ id: Date.now() + 1, action: 'analyzed', message: `Analysis complete: ${c.title}`, contractId: c.id, createdAt: new Date().toISOString() })
-  emitDbChange() // the bell shows "Analysis complete" straight away
 }
 
 /**
- * Simulates the server's background worker: finish every job whose time is up.
- * Every mock read (dashboard, list, details, status) calls this, so processing completes
- * even if you leave the Upload page — just like a real server.
+ * Upload with a progress bar. `fetch` can't report upload progress yet, so this one request uses XMLHttpRequest
+ * (its `upload.onprogress` event). Like every other request it sends the access token, and asks for a new one once
+ * if it has expired. Cancel with an AbortController.
  */
-export function advanceJobs() {
-  for (const job of db.jobs) {
-    if (job.finished) continue
-    const status = jobStatus(job)
-    if (status.stage === 'completed' || status.stage === 'failed') finishJob(job, status)
+export async function uploadDocument(file: File, meta: UploadMeta, onProgress: (pct: number) => void, signal?: AbortSignal): Promise<{ documentId: number; contractId: number }> {
+  const form = new FormData()
+  form.append('file', file)
+  if (meta.existingContractId !== null) form.append('contract_id', String(meta.existingContractId))
+  else {
+    form.append('title', meta.title)
+    form.append('contract_type', meta.contractType)
+    if (meta.counterparty.trim()) form.append('counterparty', meta.counterparty.trim())
+  }
+
+  const send = () =>
+    new Promise<XMLHttpRequest>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/v1/documents/upload')
+      const token = accessTokenForUpload()
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+      xhr.setRequestHeader('Accept', 'application/json')
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100))
+      xhr.onload = () => resolve(xhr)
+      xhr.onerror = () => reject(new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR))
+      xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
+      if (signal?.aborted) return xhr.abort()
+      signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+      xhr.send(form)
+    })
+
+  let xhr = await send()
+  if (xhr.status === 401 && (await refreshSession()) === 'ok') {
+    onProgress(0)
+    xhr = await send()
+  }
+  if (xhr.status < 200 || xhr.status >= 300) {
+    const headers = new Headers({ 'Content-Type': 'application/json', 'X-Request-ID': xhr.getResponseHeader('X-Request-ID') ?? '' })
+    const err = await toApiError(new Response(xhr.responseText || null, { status: xhr.status, headers }))
+    if (err.code === 'DUPLICATE_FILE') throw new DuplicateFileError(err.message, (err.details as { contract_id: number }).contract_id)
+    throw err
+  }
+  const body = JSON.parse(xhr.responseText) as { document_id: number; contract_id: number }
+  emitChange('documents') // a new contract (or version) exists
+  return { documentId: body.document_id, contractId: body.contract_id }
+}
+
+interface ApiStatus {
+  document_id: number
+  contract_id: number
+  status: 'uploaded' | 'extracting' | 'chunking' | 'embedding' | 'analyzing' | 'completed' | 'failed'
+  stage: 'extracting' | 'chunking' | 'embedding' | 'analyzing' | null
+  progress: number
+  error_message: string | null
+}
+
+function toStatus(s: ApiStatus): ProcessingStatus {
+  // "uploaded" = waiting in the queue for the worker: shown as the first step at 0 %.
+  const stage: ProcessingStage = s.status === 'uploaded' ? 'extracting' : s.status
+  return {
+    documentId: s.document_id,
+    contractId: s.contract_id,
+    stage,
+    progress: s.progress,
+    errorMessage: s.status === 'failed' ? s.error_message : null,
+    failedAt: s.status === 'failed' ? (s.stage ?? 'extracting') : null,
+    note: s.status === 'completed' ? s.error_message : null,
   }
 }
 
-/** Phase 7: GET /api/v1/documents/{id}/status */
 export async function getProcessingStatus(documentId: number): Promise<ProcessingStatus> {
-  advanceJobs()
-  const job = db.jobs.find((j) => j.documentId === documentId)
-  if (!job) throw new Error('Document not found')
-  return jobStatus(job)
+  const status = toStatus(await api.get<ApiStatus>(`/documents/${documentId}/status`))
+  // Finished: the contract, its risks and reminders changed — every screen showing them reloads.
+  if (status.stage === 'completed' || status.stage === 'failed') emitChange('documents')
+  return status
 }
 
-/** Phase 7: POST /api/v1/documents/{id}/reprocess */
+/** "Try again" for a failed document. */
 export async function reprocessDocument(documentId: number): Promise<void> {
-  const job = db.jobs.find((j) => j.documentId === documentId)
-  if (!job) throw new Error('Document not found')
-  job.startedAt = Date.now()
-  job.finished = false
-  const c = db.contracts.find((x) => x.id === job.contractId)
-  if (c && job.isNewContract) c.status = 'processing'
-}
-
-/** Has this exact file (same SHA-256) been uploaded before? Returns the contract it went to. */
-export function findDuplicate(sha256: string): { contractId: number; title: string } | null {
-  const job = db.jobs.find((j) => j.sha256 === sha256)
-  const c = job && db.contracts.find((x) => x.id === job.contractId)
-  return c ? { contractId: c.id, title: c.title } : null
+  await api.post(`/documents/${documentId}/reprocess`)
+  emitChange('documents')
 }
 
 /** Contracts a new document version can be attached to (for the "Add to" dropdown). */
-export function listAttachableContracts(): { id: number; title: string }[] {
-  return db.contracts.filter((c) => c.status !== 'archived').map((c) => ({ id: c.id, title: c.title }))
+export async function listAttachableContracts(): Promise<{ id: number; title: string }[]> {
+  return (await listAllContracts({ status: 'all', sortBy: 'title', order: 'asc' })).map((c) => ({ id: c.id, title: c.title }))
 }
 
-// ---------- Document Management (GET /api/v1/documents, DELETE /api/v1/documents/{id}) ----------
+// ---------- Document Management ----------
 
 export type DocumentRowStatus = 'completed' | 'processing' | 'failed'
 
@@ -241,103 +150,116 @@ export interface DocumentRow {
   isScanned: boolean
   uploadedAt: string
   status: DocumentRowStatus
-  /** Pipeline stage + percentage while processing. */
+  /** Pipeline stage while processing. */
   stage: ProcessingStage | null
   progress: number
   errorMessage: string | null
   contractId: number
   contractTitle: string
-  contractArchived: boolean
-  /** Extracted text per page (empty until processing has finished). */
-  pages: { pageNumber: number; text: string }[]
   /** Deleting the last file of a contract isn't allowed — the analysis would have no source. */
   isOnlyDocument: boolean
-  /** A failed upload that created its own draft contract (deleting the file removes that draft too). */
+  /** A failed first upload: deleting it also removes its empty draft contract. */
   ownsDraftContract: boolean
 }
 
+interface ApiDocumentRow {
+  id: number
+  contract_id: number
+  contract_title: string
+  original_filename: string
+  file_size_bytes: number
+  page_count: number
+  is_scanned: boolean
+  status: ApiStatus['status']
+  error_message: string | null
+  uploaded_at: string
+  is_only_document: boolean
+}
+
+/** Rough progress per stage for the list (the exact number comes from /status, per document). */
+const STAGE_PROGRESS = { uploaded: 0, extracting: 5, chunking: 70, embedding: 85, analyzing: 92 } as const
+
+function toRow(d: ApiDocumentRow): DocumentRow {
+  const done = d.status === 'completed'
+  const failed = d.status === 'failed'
+  return {
+    id: d.id,
+    originalFilename: d.original_filename,
+    fileSizeBytes: d.file_size_bytes,
+    pageCount: d.page_count,
+    isScanned: d.is_scanned,
+    uploadedAt: d.uploaded_at,
+    status: done ? 'completed' : failed ? 'failed' : 'processing',
+    stage: done ? null : failed ? 'failed' : d.status === 'uploaded' ? 'extracting' : d.status,
+    progress: done ? 100 : failed ? 0 : STAGE_PROGRESS[d.status as keyof typeof STAGE_PROGRESS],
+    errorMessage: failed ? d.error_message : null,
+    contractId: d.contract_id,
+    contractTitle: d.contract_title,
+    isOnlyDocument: d.is_only_document,
+    ownsDraftContract: failed && d.is_only_document,
+  }
+}
+
+/**
+ * Every document (the page filters, sorts and counts them itself, and the summary tiles need all of them).
+ * The API sends at most 100 per request, so larger libraries arrive page by page. Fine for a personal contract
+ * collection; a very large one would move the filtering to the server, like the Contracts page.
+ */
 export async function listDocuments(): Promise<DocumentRow[]> {
-  await mockDelay(400)
-  advanceJobs()
-  const rows: DocumentRow[] = []
-  const pendingJobs = db.jobs.filter((j) => jobStatus(j).stage !== 'completed')
-  // A brand-new contract that is still processing (or failed) shows the real uploaded file,
-  // not the placeholder document generated for its mock analysis.
-  const replaced = new Set(pendingJobs.filter((j) => j.isNewContract).map((j) => j.contractId))
-
-  for (const c of db.contracts) {
-    if (replaced.has(c.id)) continue
-    const docs = analysisFor(c).documents
-    for (const d of docs) {
-      rows.push({
-        id: d.id,
-        originalFilename: d.originalFilename,
-        fileSizeBytes: d.fileSizeBytes,
-        pageCount: d.pageCount,
-        isScanned: d.isScanned,
-        uploadedAt: d.uploadedAt,
-        status: d.status === 'completed' ? 'completed' : d.status === 'failed' ? 'failed' : 'processing',
-        stage: d.status === 'completed' || d.status === 'uploaded' ? null : (d.status as ProcessingStage),
-        progress: d.status === 'completed' ? 100 : 60,
-        errorMessage: d.status === 'failed' ? 'Processing failed.' : null,
-        contractId: c.id,
-        contractTitle: c.title,
-        contractArchived: c.status === 'archived',
-        pages: d.status === 'completed' ? d.pages : [],
-        isOnlyDocument: docs.length <= 1,
-        ownsDraftContract: false,
-      })
-    }
-  }
-
-  for (const job of pendingJobs) {
-    const c = db.contracts.find((x) => x.id === job.contractId)
-    if (!c) continue
-    const s = jobStatus(job)
-    rows.push({
-      id: job.documentId,
-      originalFilename: job.fileName,
-      fileSizeBytes: job.fileSizeBytes,
-      pageCount: job.pageCount,
-      isScanned: job.isScanned,
-      uploadedAt: new Date(job.startedAt).toISOString().slice(0, 10),
-      status: s.stage === 'failed' ? 'failed' : 'processing',
-      stage: s.stage,
-      progress: s.progress,
-      errorMessage: s.errorMessage,
-      contractId: c.id,
-      contractTitle: c.title,
-      contractArchived: c.status === 'archived',
-      pages: [],
-      isOnlyDocument: false,
-      ownsDraftContract: job.isNewContract,
-    })
-  }
-  return rows
+  type Page = { items: ApiDocumentRow[]; total_pages: number }
+  const get = (page: number) => api.get<Page>('/documents', { query: { page, page_size: 100, sort_by: 'uploaded_at', order: 'desc' } })
+  const first = await get(1)
+  const rest = await Promise.all(Array.from({ length: first.total_pages - 1 }, (_, i) => get(i + 2)))
+  return [first, ...rest].flatMap((p) => p.items).map(toRow)
 }
 
 /** Thrown when deleting would leave a contract without any source document. */
 export class LastDocumentError extends Error {}
 
 export async function deleteDocument(documentId: number): Promise<void> {
-  await mockDelay(300)
-  const job = db.jobs.find((j) => j.documentId === documentId)
-  if (job && jobStatus(job).stage !== 'completed') {
-    db.jobs = db.jobs.filter((j) => j !== job)
-    if (job.isNewContract) {
-      // The failed/unfinished upload created a draft contract that has nothing else in it.
-      db.contracts = db.contracts.filter((c) => c.id !== job.contractId)
-      db.analyses.delete(job.contractId)
-    }
-    return
+  try {
+    await api.delete(`/documents/${documentId}`)
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'ONLY_DOCUMENT') throw new LastDocumentError(e.message)
+    throw e
   }
-  for (const analysis of db.analyses.values()) {
-    const idx = analysis.documents.findIndex((d) => d.id === documentId)
-    if (idx === -1) continue
-    if (analysis.documents.length <= 1) throw new LastDocumentError('This is the only document of the contract. Delete the contract instead.')
-    analysis.documents.splice(idx, 1)
-    db.jobs = db.jobs.filter((j) => j.documentId !== documentId)
-    return
+  emitChange('documents')
+}
+
+// ---------- page text and the original file ----------
+
+export interface PageText {
+  pageNumber: number
+  pageCount: number
+  text: string
+  ocrUsed: boolean
+  /** 0–100 for scanned pages: how sure the OCR was. Below 85 the text may contain misread words or numbers. */
+  ocrConfidence: number | null
+}
+
+/** Pages read with less OCR confidence than this get a "hard to read — check the original" warning (step 4.7). */
+export const OCR_WARNING_BELOW = 85
+
+export async function getPageText(documentId: number, pageNumber: number): Promise<PageText> {
+  const p = await api.get<{ page_number: number; page_count: number; text: string; ocr_used: boolean; ocr_confidence: number | null }>(
+    `/documents/${documentId}/pages/${pageNumber}`,
+  )
+  return { pageNumber: p.page_number, pageCount: p.page_count, text: p.text, ocrUsed: p.ocr_used, ocrConfidence: p.ocr_confidence }
+}
+
+/**
+ * The original PDF. A plain link can't send the access token, so it is fetched with the token, turned into a
+ * temporary local URL, and saved (or opened in a new tab to read).
+ */
+export async function downloadDocument(documentId: number, filename: string, mode: 'save' | 'open' = 'save'): Promise<void> {
+  const blob = await (await apiFetch('GET', `/documents/${documentId}/file`)).blob()
+  const url = URL.createObjectURL(blob)
+  if (mode === 'open') window.open(url, '_blank', 'noopener')
+  else {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
   }
-  throw new Error('Document not found')
+  setTimeout(() => URL.revokeObjectURL(url), 60_000) // give the new tab time to load it
 }

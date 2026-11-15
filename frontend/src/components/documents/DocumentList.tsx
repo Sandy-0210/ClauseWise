@@ -90,7 +90,6 @@ export function DocumentTable({ rows, ...actions }: Props) {
                 <Link to={`/contracts/${r.contractId}?tab=documents`} className="block max-w-36 truncate text-fg-muted hover:text-primary hover:underline xl:max-w-64" title={r.contractTitle}>
                   {r.contractTitle}
                 </Link>
-                {r.contractArchived && <span className="text-xs text-fg-subtle">Archived</span>}
               </td>
               <td className="px-2 py-3 text-right tabular-nums xl:px-3">{r.pageCount || '—'}</td>
               <td className="px-2 py-3 text-right whitespace-nowrap tabular-nums xl:px-3">{formatBytes(r.fileSizeBytes)}</td>

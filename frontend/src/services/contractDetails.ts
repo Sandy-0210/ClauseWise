@@ -2,7 +2,6 @@ import { buildContractDetails } from '@/mocks/contractDetails'
 import { db, type StoredAnalysis } from '@/mocks/db'
 import type { Contract, ContractDetails, RiskReviewStatus } from '@/types'
 import { statusFromDates } from './contracts'
-import { advanceJobs } from './documents'
 import { mockDelay } from './mockApi'
 
 /**
@@ -41,7 +40,6 @@ export function analysisFor(c: Contract): StoredAnalysis {
 
 export async function getContractDetails(id: number): Promise<ContractDetails> {
   await mockDelay(500)
-  advanceJobs()
   const contract = findContract(id)
   return {
     contract: { ...contract },

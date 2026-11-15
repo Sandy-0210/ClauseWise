@@ -7,6 +7,7 @@ import { DocumentPreviewModal } from '@/components/contract-details/DocumentPrev
 import { RiskCard } from '@/components/risk/RiskCard'
 import { CategoryBars, RiskiestContracts, SeverityTiles } from '@/components/risk/RiskSummary'
 import { errorMessage, useAsync } from '@/hooks/useAsync'
+import { useDataVersion } from '@/hooks/useDataVersion'
 import { useDebounce } from '@/hooks/useDebounce'
 import { downloadCsv } from '@/lib/csv'
 import { reviewStatusLabels, riskCategoryLabels } from '@/lib/labels'
@@ -45,7 +46,9 @@ export function RiskAnalysisPage() {
       { replace: 'q' in changes },
     )
 
-  const { data, setData, error, retry } = useAsync(listPortfolioRisks)
+  // Reload when risks change elsewhere (a contract page, an upload's analysis, an archived contract).
+  const changes = useDataVersion(['risks'])
+  const { data, setData, error, retry } = useAsync(listPortfolioRisks, [changes])
   const risks = data?.risks ?? null
   const contracts = data?.contracts ?? []
   const [preview, setPreview] = useState<{ doc: ContractDocument; page: number } | null>(null)
@@ -103,7 +106,7 @@ export function RiskAnalysisPage() {
       )
     apply(previous, next)
     try {
-      await updateRiskStatus(risk.contractId, risk.id, next)
+      await updateRiskStatus(risk.id, next)
     } catch (e) {
       apply(next, previous) // roll back
       toast.error(errorMessage(e))

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Archive, Download, FileSearch, FileText, Trash2, Upload, X } from 'lucide-react'
+import { Archive, Columns2, Download, FileSearch, FileText, Trash2, Upload, X } from 'lucide-react'
 import { Button, Card, EmptyState, Modal, PageHeader, Pagination, Skeleton } from '@/components/ui'
 import { ContractCardList } from '@/components/contracts/ContractCardList'
 import { ContractFilters } from '@/components/contracts/ContractFilters'
@@ -279,6 +279,13 @@ export function ContractsPage() {
                 <span className="mr-auto text-sm font-medium text-primary-soft-fg" aria-live="polite">
                   {selected.size} selected
                 </span>
+                {selected.size === 2 && (
+                  <Link to={`/contracts/compare?a=${[...selected][0]}&b=${[...selected][1]}`}>
+                    <Button size="sm" variant="outline" leftIcon={<Columns2 className="size-3.5" />}>
+                      Compare
+                    </Button>
+                  </Link>
+                )}
                 {query.status !== 'archived' && (
                   <Button size="sm" variant="outline" leftIcon={<Archive className="size-3.5" />} onClick={() => archive([...selected])}>
                     Archive

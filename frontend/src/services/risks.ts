@@ -1,13 +1,13 @@
-import { db } from '@/mocks/db'
 import type { ContractType, RiskAssessment, RiskLevel } from '@/types'
-import { analysisFor } from './contractDetails'
-import { mockDelay } from './mockApi'
+import { api } from './api'
+import { toRisk, type ApiRisk } from './mappers'
 
 /**
- * Portfolio risk service — mirrors the planned endpoints:
- *   GET   /api/v1/risks            all risks across the user's contracts (filters applied server-side in Phase 7)
- *   GET   /api/v1/risks/summary    counts for the charts
- *   PATCH /api/v1/risks/{id}       review status  → reuse updateRiskStatus() from contractDetails.ts
+ * Step 7.5 — portfolio risks on the real API:
+ *   GET   /risks            every risk across your analysed contracts that are still in use (100 per request)
+ *   GET   /risks/summary    the riskiest contracts (and counts for charts)
+ *   PATCH /risks/{id}       review status → updateRiskStatus() in contractDetails.ts
+ * The page filters, counts and cross-filters in the browser (a personal portfolio has tens of risks, not thousands).
  */
 
 export interface PortfolioRisk extends RiskAssessment {
@@ -28,27 +28,27 @@ export interface RiskyContract {
   openRisks: number
 }
 
+type ApiPortfolioRisk = ApiRisk & { contract_id: number; contract_title: string; contract_type: ContractType; document_id: number | null; clause_title: string | null }
+
+interface ApiRiskSummary {
+  riskiest_contracts: { id: number; title: string; contract_type: ContractType; risk_score: number; risk_level: RiskLevel; open_risks: number }[]
+}
+
 export async function listPortfolioRisks(): Promise<{ risks: PortfolioRisk[]; contracts: RiskyContract[] }> {
-  await mockDelay(450)
-  // Only contracts with a finished analysis that are still in use.
-  const analysed = db.contracts.filter((c) => c.riskLevel && c.riskScore !== null && !['archived', 'processing', 'draft'].includes(c.status))
-
-  const risks: PortfolioRisk[] = analysed.flatMap((c) => {
-    const a = analysisFor(c)
-    const clauseTitle = new Map(a.clauses.map((cl) => [cl.id, cl.title]))
-    return a.risks.map((r) => ({
-      ...r,
-      contractId: c.id,
-      contractTitle: c.title,
-      contractType: c.contractType,
-      documentId: a.documents[0]?.id ?? null,
-      clauseTitle: r.clauseId ? (clauseTitle.get(r.clauseId) ?? null) : null,
-    }))
-  })
-
-  const contracts: RiskyContract[] = analysed
-    .map((c) => ({ id: c.id, title: c.title, contractType: c.contractType, riskScore: c.riskScore!, riskLevel: c.riskLevel!, openRisks: c.openRisks }))
-    .sort((a, b) => b.riskScore - a.riskScore)
-
-  return { risks: structuredClone(risks), contracts }
+  type Page = { items: ApiPortfolioRisk[]; total_pages: number }
+  const get = (page: number) => api.get<Page>('/risks', { query: { page, page_size: 100 } })
+  const [first, summary] = await Promise.all([get(1), api.get<ApiRiskSummary>('/risks/summary')])
+  const rest = await Promise.all(Array.from({ length: first.total_pages - 1 }, (_, i) => get(i + 2)))
+  const risks = [first, ...rest].flatMap((p) => p.items).map((r) => ({
+    ...toRisk(r),
+    contractId: r.contract_id,
+    contractTitle: r.contract_title,
+    contractType: r.contract_type,
+    documentId: r.document_id,
+    clauseTitle: r.clause_title,
+  }))
+  const contracts = summary.riskiest_contracts.map((c) => ({
+    id: c.id, title: c.title, contractType: c.contract_type, riskScore: c.risk_score, riskLevel: c.risk_level, openRisks: c.open_risks,
+  }))
+  return { risks, contracts }
 }

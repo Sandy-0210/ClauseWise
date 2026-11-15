@@ -14,6 +14,7 @@
 export const pageLoaders = {
   '/dashboard': () => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
   '/contracts': () => import('@/pages/ContractsPage').then((m) => ({ default: m.ContractsPage })),
+  '/contracts/compare': () => import('@/pages/ComparePage').then((m) => ({ default: m.ComparePage })),
   '/contracts/:id': () => import('@/pages/ContractDetailsPage').then((m) => ({ default: m.ContractDetailsPage })),
   '/upload': () => import('@/pages/UploadPage').then((m) => ({ default: m.UploadPage })),
   '/documents': () => import('@/pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),

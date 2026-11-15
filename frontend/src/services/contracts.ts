@@ -134,3 +134,32 @@ export function statusFromDates(c: Pick<Contract, 'expiryDate'>): ContractStatus
   if (days <= 30) return 'expiring_soon'
   return 'active'
 }
+
+// ---------- compare (step 7.5) ----------
+
+export interface ComparisonRow {
+  aspect: string
+  a: string
+  b: string
+  same: boolean
+}
+
+export interface Comparison {
+  a: { id: number; title: string }
+  b: { id: number; title: string }
+  rows: ComparisonRow[]
+  /** The aspects whose values differ. */
+  differences: string[]
+}
+
+/**
+ * Two contracts side by side: the facts the analysis found (and you corrected), which kinds of clauses each has and
+ * which risks. Pure facts from the database — no AI, so it's instant and exact. `POST /contracts/compare`.
+ */
+export async function compareContracts(aId: number, bId: number): Promise<Comparison> {
+  const r = await api.post<{ contract_a: { id: number; title: string }; contract_b: { id: number; title: string }; rows: ComparisonRow[]; differences: string[] }>(
+    '/contracts/compare',
+    { contract_a_id: aId, contract_b_id: bId },
+  )
+  return { a: r.contract_a, b: r.contract_b, rows: r.rows, differences: r.differences }
+}

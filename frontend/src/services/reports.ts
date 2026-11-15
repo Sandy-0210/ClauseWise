@@ -2,7 +2,7 @@ import { db, emitDbChange } from '@/mocks/db'
 import { mockActivity } from '@/mocks/activity'
 import { daysUntil, formatDate } from '@/lib/format'
 import type { ContractReportContent, ContractType, PortfolioReportContent, Report, ReportSection, RiskLevel } from '@/types'
-import { analysisFor } from './contractDetails'
+import { analysisFor } from '@/mocks/analysis'
 import { mockDelay } from './mockApi'
 
 /**

@@ -1,7 +1,7 @@
 import { db } from '@/mocks/db'
 import { formatDate } from '@/lib/format'
 import type { ChatSource, Contract } from '@/types'
-import { analysisFor } from './contractDetails'
+import { analysisFor } from '@/mocks/analysis'
 
 /**
  * MOCK RAG — a stand-in for Phase 5, built so the UI and the data flow are already right.

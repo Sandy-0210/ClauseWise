@@ -3,7 +3,7 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Phase 6 — Advanced AI (in progress)
+### Phase 6 — Advanced AI (completed 2026-11-15)
 #### Added
 - Step 6.1: `app/analysis/types.py` (the analysis result: clauses, facts, payments, risks, contract fields, summaries, with rule/LLM origin), a stub `app/analysis/pipeline.py`, the hand annotation `eval/analysis_truth.json` and `scripts/analysis_eval.py` → `docs/analysis-evaluation.md`.
 - Step 6.2: `app/analysis/clauses.py` — clause splitting (numbered, run-in, unnumbered capital and schedule headings; title, preamble and signatures excluded) and classification by ordered heading rules (+ contract-type context), the LLM only for unmatched headings; `json_schema` option for `LLM.generate` (Ollama `format`, Gemini `responseSchema`, temperature 0); held-out evaluation on the demo contracts (`--llm` to include the fallback).

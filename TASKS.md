@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-15: **Phase 6 approved** — rules + LLM analysis of every upload (clauses, facts, payments, risks and score, summary, clause explanations with checked numbers, reminders), clause / compare / semantic search / report APIs; hand review of the AI texts; 66 endpoints, 577 pytest tests, Newman 0 failures with the whole stack. Merged into `main`, tagged `v0.6-ai-features`. Next: Phase 7 (integration), after your go-ahead. Carried over: label AI explanations "AI-written", OCR confidence warning below 85, remove the frontend mock layer; risk perspective setting; Gemini never run live.
 - 2026-11-15 (6.8): Postman 97 requests in 10 folders (new **7. Contract analysis**: analysis results, clauses, explain again, key-term verify, risk review, compare, semantic search, reports); polls wait up to 4 min because each upload is analysed with llama3 (~40–70 s). Live run with ChromaDB server + API + worker + Ollama: **0 failures, 902 assertions** (3 min 19 s). **Found live & fixed:** deleting a contract's newest version left that version's risks, payments, reminders and score on the contract → the newest remaining version is analysed again (or the analysis is cleared if none is usable). Lesson: restart the API and worker after code changes; the first run used an API started before the fix.
 - 2026-11-15 (6.7): every llama3 clause explanation and summary was read by hand (`docs/explanation-review.md`). Samples 25 → 31 of 35 correct, wrong 3 → 2; held-out demo 61/67 correct, 0 wrong. Fixes: third-person prompt, number words checked, one retry with feedback, placeholder repair, cleaner payment descriptions, indemnity risk names the sides. AI explanations are good, not guaranteed → label them "AI-written" in Phase 7. The seed no longer gives unfinished demo documents a job (the worker had failed the PrintHaus document on 2026-11-14; the row was repaired to match the seed on 2026-11-15). Live uploads through the API move to the 6.8 live run.
 - 2026-11-14 (6.6): 66 endpoints. Correction to 6.5: AI explanations were NOT marked as AI-written until 6.6 added `clauses.plain_english_source` (migration `b8ca5249048d`).
@@ -131,14 +132,14 @@ A task is marked **Completed** only after verification.
 | 6.5 | Plain English: LLM summary and clause explanations built on the extracted facts, every number checked against the source; worker `analyzing` stage; automatic reminders (expiry, renewal-notice deadline, payments) | Completed |
 | 6.6 | APIs: clauses (list / get / edit / explain again), compare two contracts, semantic search across contracts, reports as JSON snapshots (contract and portfolio) | Completed |
 | 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Completed |
-| 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Completed (Phase 6 awaiting your approval) |
+| 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Completed |
 
 ## Phases 4–10
 | Phase | Status |
 |---|---|
 | 4 — Document Processing | Completed |
 | 5 — RAG | Completed |
-| 6 — Advanced AI | In Progress |
+| 6 — Advanced AI | Completed |
 | 7 — Integration | Not Started |
 | 8 — Testing | Not Started |
 | 9 — Deployment | Not Started |

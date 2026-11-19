@@ -7,13 +7,15 @@ browser prints it to PDF.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.dates import today
 from app.core.errors import AppError
 from app.models import Contract, Report, User
-from app.models.enums import ReportKind, RiskReviewStatus
+from app.models.enums import ContractStatus, ReportKind, RiskReviewStatus
 from app.services.activity import log_activity
 from app.services.contracts import get_owned as get_contract
 from app.services.dashboard import dashboard
@@ -25,16 +27,29 @@ def _day(d) -> str | None:
     return d.isoformat() if d else None
 
 
-def contract_content(contract: Contract) -> dict:
+ALL_SECTIONS = ["summary", "key_terms", "risks", "clauses", "payments_dates"]  # the printed order
+
+
+def key_dates(contract: Contract) -> list[tuple[str, object]]:
+    """Start, the last day to give notice (or to stop the auto-renewal), the end and the next payments, in date order."""
+    dates = [("Effective date", contract.effective_date), ("Expiry date", contract.expiry_date)]
+    if contract.expiry_date and contract.notice_period_days:
+        label = "Last day to stop the auto-renewal" if contract.auto_renewal else "Last day to give notice"
+        dates.append((label, contract.expiry_date - timedelta(days=contract.notice_period_days)))
+    dates += [(f"Next: {p.description}", p.next_due_date) for p in contract.payments]
+    return sorted(((label, d) for label, d in dates if d), key=lambda x: x[1])
+
+
+def contract_content(contract: Contract, sections: list[str] | None = None) -> dict:
     risks = [r for r in contract.risks if r.review_status != RiskReviewStatus.DISMISSED]
-    dates = [(label, d) for label, d in (("Effective date", contract.effective_date), ("Expiry date", contract.expiry_date)) if d]
+    chosen = [s for s in ALL_SECTIONS if s in (sections or ALL_SECTIONS)]  # known ones, in the printed order
     return {
         "kind": "contract",
         "contract": {"id": contract.id, "title": contract.title, "contractType": contract.contract_type.value,
                      "counterparty": contract.counterparty, "status": contract.status.value, "riskScore": contract.risk_score,
                      "riskLevel": contract.risk_level.value if contract.risk_level else None,
                      "contractValue": float(contract.contract_value) if contract.contract_value is not None else None},
-        "sections": ["summary", "key_terms", "risks", "clauses", "payments_dates"],
+        "sections": chosen,
         "executiveSummary": contract.executive_summary or "",
         "detailedSummary": contract.detailed_summary or [],
         "keyTerms": [{"label": e.label, "value": e.raw_value, "page": e.page_number, "verified": e.user_verified}
@@ -46,7 +61,7 @@ def contract_content(contract: Contract) -> dict:
                    "recommendation": r.recommendation, "page": r.page_number, "reviewStatus": r.review_status.value} for r in risks],
         "payments": [{"description": p.description, "amount": float(p.amount), "frequency": p.frequency.value, "dueRule": p.due_rule,
                       "page": p.page_number} for p in contract.payments],
-        "dates": [{"label": label, "date": _day(d)} for label, d in dates],
+        "dates": [{"label": label, "date": _day(d)} for label, d in key_dates(contract)],
         "notLegalAdvice": True,
     }
 
@@ -66,21 +81,29 @@ def portfolio_content(db: Session, user: User) -> dict:
                              for row in d["risk_distribution"]],
         "riskiest": [{"title": c.title, "riskScore": c.risk_score, "riskLevel": c.risk_level.value if c.risk_level else None,
                       "openRisks": c.open_risks} for c in d["needs_attention"]],
-        "expiring": [{"title": t, "month": m["month"]} for m in d["expiry_timeline"] for t in m["titles"]][:10],
+        "expiring": [{"title": c.title, "expiryDate": _day(c.expiry_date), "autoRenewal": c.auto_renewal} for c in expiring(db, user)],
         "upcoming": [{"title": r["title"], "contractTitle": r["contract_title"], "dueDate": _day(r["due_date"])}
                      for r in d["upcoming_deadlines"]],
         "notLegalAdvice": True,
     }
 
 
-def create_report(db: Session, user: User, kind: ReportKind, contract_id: int | None) -> Report:
+def expiring(db: Session, user: User, days: int = 90) -> list[Contract]:
+    """Contracts in use that end within `days` (the printed report says "in the next 90 days"), soonest first."""
+    return list(db.scalars(
+        select(Contract).where(Contract.user_id == user.id, Contract.status.not_in([ContractStatus.ARCHIVED, ContractStatus.TERMINATED]),
+                               Contract.expiry_date >= today(), Contract.expiry_date <= today() + timedelta(days=days))
+        .order_by(Contract.expiry_date, Contract.id).limit(10)))
+
+
+def create_report(db: Session, user: User, kind: ReportKind, contract_id: int | None, sections: list[str] | None = None) -> Report:
     if kind == ReportKind.CONTRACT:
         if contract_id is None:
             raise AppError(422, "VALIDATION_ERROR", "A contract report needs a contract_id.",
                            [{"field": "contract_id", "location": "body", "message": "Required for a contract report."}])
         contract = get_contract(db, user, contract_id)
         report = Report(user_id=user.id, contract_id=contract.id, kind=kind, title=f"{contract.title} — Contract report"[:255],
-                        content=contract_content(contract))
+                        content=contract_content(contract, sections))
     else:
         if contract_id is not None:
             raise AppError(422, "VALIDATION_ERROR", "A portfolio report covers all contracts: leave contract_id empty.",

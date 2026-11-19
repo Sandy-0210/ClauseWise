@@ -20,12 +20,14 @@ const sectionLabels: Record<ReportSection, string> = {
 export function ReportsPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const [contracts] = useState(listReportableContracts)
+  const contracts = useAsync(listReportableContracts).data ?? []
   // /reports?contract=101 (from "Generate report" on a contract) pre-selects that contract.
   const linked = contracts.find((c) => c.id === Number(params.get('contract')))
 
   const [kind, setKind] = useState<ReportKind>('contract')
-  const [contractId, setContractId] = useState<number | null>(linked?.id ?? contracts[0]?.id ?? null)
+  // Your pick wins; until you pick, the contract from the link (or the first one) — the list loads from the API.
+  const [picked, setContractId] = useState<number | null>(null)
+  const contractId = picked ?? linked?.id ?? contracts[0]?.id ?? null
   const [sections, setSections] = useState<ReportSection[]>(ALL_SECTIONS)
   const [progress, setProgress] = useState<{ step: string; pct: number } | null>(null)
 

@@ -188,3 +188,17 @@ def test_deleting_the_only_analysed_version_clears_the_analysis(client: TestClie
     db.expire_all()
     contract = db.get(Contract, first["contract_id"])
     assert (contract.risk_score, contract.executive_summary, risks_of(client, owner, contract.id)) == (None, None, set())
+
+
+def test_versions_finished_in_the_same_second_are_told_apart_by_id(client: TestClient, db: Session, owner: User):
+    """Found in 7.7: MySQL keeps whole seconds, so this case made the test above fail about once in five runs."""
+    first = upload_sample(client, owner, "rental-agreement.pdf")
+    run_worker_until_idle(db)
+    upload_version(client, owner, "service-agreement-mixed.pdf", first["contract_id"])
+    run_worker_until_idle(db)
+    same = db.get(Document, first["document_id"]).processed_at
+    for d in db.get(Contract, first["contract_id"]).documents:
+        d.processed_at = same  # both finished "at the same second"
+    db.commit()
+    assert client.delete(f"{URL}/{first['document_id']}", headers=auth(owner)).status_code == 204
+    assert run_worker_until_idle(db) == 0  # the older one went; the newer one is still the source: nothing to redo

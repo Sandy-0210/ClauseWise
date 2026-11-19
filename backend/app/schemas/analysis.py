@@ -1,6 +1,6 @@
 """Schemas for the analysis APIs (step 6.6): clauses, comparison, semantic search, reports."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -60,11 +60,16 @@ class SearchResult(BaseModel):
     results: list[SearchHit]
 
 
+ReportSection = Literal["summary", "key_terms", "risks", "clauses", "payments_dates"]
+
+
 class ReportCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"kind": "contract", "contract_id": 101}]})
 
     kind: ReportKind
     contract_id: Annotated[int, Field(gt=0)] | None = Field(default=None, description="Required for a contract report; empty for portfolio")
+    sections: list[ReportSection] | None = Field(default=None, min_length=1, max_length=5,
+                                                 description="Contract report: the sections to include (default: all)")
 
 
 class ReportRow(BaseModel):
@@ -73,6 +78,7 @@ class ReportRow(BaseModel):
     title: str
     contract_id: int | None
     generated_at: UtcDateTime
+    risk_level: str | None = Field(default=None, description="A contract report's risk level when it was made")
 
 
 class ReportOut(ReportRow):

@@ -218,7 +218,7 @@ export interface ContractReportContent {
   executiveSummary: string
   detailedSummary: string[]
   keyTerms: { label: string; value: string; page: number; verified: boolean }[]
-  clauses: { title: string; clauseType: ClauseType; plainEnglish: string | null; importance: Clause['importance']; page: number }[]
+  clauses: { title: string; clauseType: ClauseType; plainEnglish: string | null; plainEnglishSource?: 'ai' | 'user' | null; importance: Clause['importance']; page: number }[]
   risks: { title: string; severity: RiskLevel; category: RiskCategory; explanation: string; recommendation: string | null; page: number; reviewStatus: RiskReviewStatus }[]
   payments: { description: string; amount: number; frequency: PaymentObligation['frequency']; dueRule: string | null; page: number }[]
   dates: { label: string; date: string }[]

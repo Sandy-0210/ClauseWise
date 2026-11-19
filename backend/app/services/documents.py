@@ -252,8 +252,13 @@ def _after_version_deleted(db: Session, contract: Contract, deleted: Document) -
     others = [x for x in contract.documents if x.id != deleted.id]
     if any(x.status in PROCESSING for x in others):
         return  # another version is on its way; it will refresh the analysis when it finishes
-    done = sorted((x for x in others if x.status == DocumentStatus.COMPLETED and x.processed_at), key=lambda x: x.processed_at)
-    if deleted.processed_at is None or (done and done[-1].processed_at > deleted.processed_at):
+    # Order by when each finished, then by id: MySQL keeps whole seconds, so two versions can finish "at the same time"
+    # (found in 7.7: the test for this failed about once in five runs); the later upload has the higher id.
+    def finished(x: Document) -> tuple:
+        return (x.processed_at, x.id)
+
+    done = sorted((x for x in others if x.status == DocumentStatus.COMPLETED and x.processed_at), key=finished)
+    if deleted.processed_at is None or (done and finished(done[-1]) > finished(deleted)):
         return  # the deleted one wasn't the source of the contract's analysis
     if done:
         _queue(db, done[-1])

@@ -105,7 +105,11 @@ function ContractBody({ c }: { c: ContractReportContent }) {
                   <span className="text-xs text-fg-subtle">{clauseTypeLabels[cl.clauseType]}{cl.importance === 'high' && ' · important'}</span>
                   <span className="ml-auto"><Page n={cl.page} /></span>
                 </p>
-                <p className="mt-0.5 text-sm text-fg-muted">{cl.plainEnglish ?? 'No plain-English explanation yet.'}</p>
+                <p className="mt-0.5 text-sm text-fg-muted">
+                  {cl.plainEnglish ?? 'No plain-English explanation yet.'}
+                  {/* On paper there's no button to check it, so the report says who wrote it (step 6.7's hand review). */}
+                  {cl.plainEnglish && cl.plainEnglishSource === 'ai' && <span className="ml-1 text-xs text-fg-subtle">(AI-written: check against p. {cl.page})</span>}
+                </p>
               </li>
             ))}
           </ol>

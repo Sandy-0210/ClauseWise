@@ -171,3 +171,34 @@ def test_portfolio_report_list_and_delete(client: TestClient, db: Session, owner
 @pytest.mark.parametrize("body", [{"kind": "contract"}, {"kind": "portfolio", "contract_id": 1}, {"kind": "weekly"}])
 def test_report_validation(client: TestClient, owner: User, body: dict):
     assert client.post(f"{API}/reports", headers=auth(owner), json=body).status_code == 422
+
+
+# ---------- step 7.7: what the Reports page needs ----------
+
+
+def test_contract_report_with_chosen_sections_and_key_dates(client: TestClient, db: Session, owner: User):
+    lease = contract_id(db, owner, "Rental agreement")
+    body = {"kind": "contract", "contract_id": lease, "sections": ["risks", "summary"]}
+    content = client.post(f"{API}/reports", headers=auth(owner), json=body).json()["content"]
+    assert content["sections"] == ["summary", "risks"]  # in the printed order, whatever order they were sent in
+    labels = [d["label"] for d in content["dates"]]
+    assert "Last day to give notice" in labels and {"label": "Expiry date", "date": "2027-01-31"} in content["dates"]
+    assert [d["date"] for d in content["dates"]] == sorted(d["date"] for d in content["dates"])
+    bad = client.post(f"{API}/reports", headers=auth(owner), json={**body, "sections": ["appendix"]})
+    assert bad.status_code == 422 and bad.json()["error"]["details"][0]["field"].startswith("sections")
+
+
+def test_report_list_shows_the_risk_level_and_portfolio_lists_what_expires(client: TestClient, db: Session, owner: User,
+                                                                           monkeypatch: pytest.MonkeyPatch):
+    from datetime import date
+
+    from app.services import reports as reports_service
+
+    monkeypatch.setattr(reports_service, "today", lambda: date(2026, 12, 1))
+    lease = contract_id(db, owner, "Rental agreement")
+    client.post(f"{API}/reports", headers=auth(owner), json={"kind": "contract", "contract_id": lease})
+    portfolio = client.post(f"{API}/reports", headers=auth(owner), json={"kind": "portfolio"}).json()["content"]
+    # the lease ends 31 Jan 2027 (within 90 days of 1 Dec 2026); the service agreement ends 31 Oct 2027 (not)
+    assert portfolio["expiring"] == [{"title": "Rental agreement", "expiryDate": "2027-01-31", "autoRenewal": False}]
+    rows = client.get(f"{API}/reports", headers=auth(owner)).json()
+    assert {r["kind"]: r["risk_level"] for r in rows} == {"portfolio": None, "contract": "high"}

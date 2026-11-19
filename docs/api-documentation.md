@@ -236,8 +236,8 @@ A report is a JSON **snapshot** in the frontend's report layout (the same keys a
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/reports` | ✅ `{kind: contract, contract_id}` or `{kind: portfolio}` → `201 {id, kind, title, contract_id, generated_at, content}`. Contract content: `contract, executiveSummary, detailedSummary, keyTerms, clauses (with plainEnglishSource), risks (not dismissed), payments, dates, notLegalAdvice`; portfolio content: `totals, byType, riskDistribution, riskiest, expiring, upcoming` (the dashboard's numbers) |
-| GET | `/reports` | ✅ My reports, newest first (without content) |
+| POST | `/reports` | ✅ `{kind: contract, contract_id, sections?}` or `{kind: portfolio}` (`sections`: any of `summary, key_terms, risks, clauses, payments_dates`, default all; stored in the printed order — step 7.7) → `201 {id, kind, title, contract_id, generated_at, content}`. Contract content: `contract, executiveSummary, detailedSummary, keyTerms, clauses (with plainEnglishSource), risks (not dismissed), payments, dates (start, last day to give notice / stop the auto-renewal, end, next payments — in date order), notLegalAdvice`; portfolio content: `totals, byType, riskDistribution, riskiest, expiring ({title, expiryDate, autoRenewal}: contracts in use ending in the next 90 days), upcoming` (the dashboard's numbers) |
+| GET | `/reports` | ✅ My reports, newest first (without content; `risk_level` = a contract report's risk level when it was made) |
 | GET | `/reports/{id}` | ✅ One report with its content (404 `REPORT_NOT_FOUND`) |
 | DELETE | `/reports/{id}` | ✅ `204` |
 

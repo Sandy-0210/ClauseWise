@@ -167,6 +167,7 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks, onExplainAgain, onSa
     )
   }
 
+  // A selected chip's count is drawn at full strength: at 70 % it failed WCAG contrast on the tinted background (4.19:1, 7.9).
   const chip = (active: boolean) =>
     cn(
       'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors',
@@ -178,11 +179,11 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks, onExplainAgain, onSa
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by clause type">
           <button className={chip(type === 'all')} aria-pressed={type === 'all'} onClick={() => setType('all')}>
-            All <span className="text-xs opacity-70">{data.clauses.length}</span>
+            All <span className={cn('text-xs', type !== 'all' && 'opacity-70')}>{data.clauses.length}</span>
           </button>
           {typeCounts.map(([t, n]) => (
             <button key={t} className={chip(type === t)} aria-pressed={type === t} onClick={() => setType(t)}>
-              {clauseTypeLabels[t]} <span className="text-xs opacity-70">{n}</span>
+              {clauseTypeLabels[t]} <span className={cn('text-xs', type !== t && 'opacity-70')}>{n}</span>
             </button>
           ))}
         </div>

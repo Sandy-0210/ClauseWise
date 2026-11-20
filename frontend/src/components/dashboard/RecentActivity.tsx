@@ -13,7 +13,7 @@ const actionMeta: Record<ActivityAction, { icon: typeof Bell; style: string }> =
   report_generated: { icon: FileBarChart, style: 'bg-surface-muted text-fg-muted' },
 }
 
-/** Vertical timeline of recent events (from the `activity_logs` table in Phase 7). */
+/** Vertical timeline of recent events (the `activity_logs` table, via GET /dashboard). */
 export function RecentActivity({ items }: { items: Activity[] }) {
   return (
     <ol className="relative space-y-4">

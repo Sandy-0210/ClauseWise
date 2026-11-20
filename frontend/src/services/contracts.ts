@@ -1,5 +1,4 @@
-import { daysUntil } from '@/lib/format'
-import type { Contract, ContractStatus, ContractType, RiskLevel } from '@/types'
+import type { Contract, ContractType, RiskLevel } from '@/types'
 import { api } from './api'
 import { emitChange } from './changes'
 import { toContract, type ApiContract } from './mappers'
@@ -122,18 +121,6 @@ export async function restoreContract(id: number): Promise<Contract> {
 
 /** For good: the API also removes the documents, files, analysis, vectors and reminders. */
 export const deleteContracts = (ids: number[]) => bulk(ids, 'delete')
-
-/**
- * Status that follows from the dates: past expiry → expired, within 30 days → expiring soon. The API computes it the
- * same way; this copy is used by the Phase 1 mock services that are still in use until steps 7.4–7.7.
- */
-export function statusFromDates(c: Pick<Contract, 'expiryDate'>): ContractStatus {
-  if (!c.expiryDate) return 'active'
-  const days = daysUntil(c.expiryDate)
-  if (days < 0) return 'expired'
-  if (days <= 30) return 'expiring_soon'
-  return 'active'
-}
 
 // ---------- compare (step 7.5) ----------
 

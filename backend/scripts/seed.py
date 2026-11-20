@@ -6,8 +6,8 @@ Run from the backend folder:
     .venv/bin/python -m scripts.seed --reset    # delete the demo user's data and seed again
     .venv/bin/python -m scripts.seed --test     # same, but in clausewise_test
 
-Data comes from seed/sample_data.json (exported from frontend/src/mocks by
-frontend/scripts/export-seed-data.mjs). Every date is shifted by (today − export day),
+Data comes from seed/sample_data.json (first exported from the Phase 1 frontend mocks; since step 7.8 the mocks are
+gone and this file is the one source of the demo data — edit it directly). Every date is shifted by (today − export day),
 so "expires in 12 days" is still true whenever you run it.
 
 Safety:

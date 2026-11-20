@@ -1,7 +1,7 @@
 /**
  * Shared TypeScript types.
- * These mirror the database design (docs/database-design.md) so that in Phase 7
- * the real API responses drop straight into the same shapes.
+ * These mirror the database design (docs/database-design.md). The API's snake_case records are converted into
+ * them in one place, services/mappers.ts (Phase 7).
  */
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical'

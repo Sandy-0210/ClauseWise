@@ -198,7 +198,7 @@ Rule-based checks complement the LLM (e.g. regex for currency amounts and dates)
 - Results recorded in `docs/testing-report.md`.
 - **As built (steps 5.3 + 5.6):** `backend/eval/rag_cases.json` (60 questions, 13 to refuse) and `backend/scripts/rag_eval.py [--answers] [--write]` → `docs/rag-evaluation.md`. Answers are judged automatically: right decision, expected page cited, expected facts quoted exactly ("ninety (90) days" may be written "90 days"), and no number that is in none of the given sources (a hallucination check).
 
-## 7. Phase 1 mock and lessons learned (implemented 2026-11-11)
+## 7. Phase 1 mock and lessons learned (implemented 2026-11-11; the mock was removed in step 7.8)
 
 The AI Assistant page already runs a **mock RAG** (`frontend/src/services/mockRag.ts`) with the same contract as the real pipeline: scope filtering → retrieval → relevance gate → answer built only from retrieved passages → numbered citations with document, page and snippet. It uses keyword overlap and a hand-written synonym list where Phase 5 will use embeddings.
 

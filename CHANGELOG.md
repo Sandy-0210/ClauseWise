@@ -3,7 +3,7 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Phase 7 — Integration (ready for approval 2026-11-20)
+### Phase 7 — Integration (completed 2026-11-22)
 #### Added
 - Step 7.1: `frontend/src/services/api.ts` — the one HTTP client (`/api/v1` through a Vite proxy, JSON, `ApiError` from the standard error shape, field errors in camelCase, one shared silent refresh on 401 and a retry; "server unreachable" never signs out); `services/mappers.ts` (API records → frontend types, decimal strings → numbers); `services/changes.ts` + `hooks/useDataVersion.ts` ("data changed → reload", decision D11). Vitest with 15 unit tests (`npm test`). Backend: `refresh_in_cookie` on login, refresh and logout read the `cw_refresh` httpOnly cookie when no body is sent (decision D10), setting `REFRESH_COOKIE_SECURE`; 7 tests.
 - Step 7.2: sign-in, registration, sign-out and Settings on the real API. The session is restored at start-up from the refresh cookie (one request, before the first render); a session the API won't renew ends with "Your session ended" on the login page. Settings: profile (the top bar updates from the API's answer), password change (says how many other devices were signed out), signed-in devices with their IP and a per-device "Sign out", preferences, data export from the API, and account deletion that asks for the password. 12 Vitest tests.

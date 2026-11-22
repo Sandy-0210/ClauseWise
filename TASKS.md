@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-22: **Phase 7 approved** — the frontend runs on the real API end to end (cookie sign-in, uploads, analysis, assistant with streaming and Stop, search by meaning, compare, reports), the mock layer is removed, and the journey, layout and accessibility checks pass. Merged into `main`, tagged `v0.7-integrated`. Next: Phase 8 (testing), after your go-ahead. Carried over: plainer end-user wording for service-down messages (Phase 9); reloading while the API is down shows the login page; "[1-5]" range markers shown as typed; Gemini never run live; risk perspective setting; clean-up of old login attempts / refresh tokens (Phase 9).
 - 2026-11-20 (7.9): the full journey through the real screens with the whole stack — register → upload (real stages, analysed) → contract page → Ask AI (cited answer) → reminder → report → delete account — all passed. 15 pages at 375 / 768 / 1280 px: nothing wider than the screen. axe-core (WCAG 2.1 AA): 0 violations on 15 app pages in light and dark, and on login / register after two contrast fixes (a selected filter chip's count; the sign-in brand panel in dark mode). Automated: 601 pytest, 60 Vitest, Newman 0 failures (827 assertions), lint, build, no migration drift.
 - 2026-11-20 (7.8): the Phase 1 mock layer is gone (`mocks/`, `mockApi`, `mockRag`, `ragEval`, the seed export script); `backend/seed/sample_data.json` is now the one source of the demo data. Error states checked by stopping real services: session ended by the server → "Your session ended" (live at last), search index down → the API's reason in the assistant and on Search, then Try again recovers, API down → every page "Couldn't load … / The server is having trouble" with Try again, still signed in, recovers. Ollama was not stopped (it's the user's app); the same 503 path was exercised with the index down. Phase 9 notes: the index-down message shows a developer command; reloading while the API is down shows the login page until it's back.
 - 2026-11-19 (7.7): Reports use the real API; the API now takes the chosen sections, adds the notice deadline and next payments to the key dates, lists expiring contracts with their real date and auto-renewal, and gives each listed report its risk level. Printed reports mark AI-written clause explanations. Every page now uses the API; the Phase 1 mock files are still in the code until 7.8 removes them.
@@ -143,7 +144,7 @@ A task is marked **Completed** only after verification.
 | 6.7 | Evaluation run on the samples and live uploads; fix what it finds; demo data left as seeded | Completed |
 | 6.8 | Postman + live run, docs, TASKS, checkpoint, your approval | Completed |
 
-## Phase 7 — Integration (plan approved 2026-11-15)
+## Phase 7 — Integration (approved 2026-11-22)
 | # | Task | Status |
 |---|---|---|
 | 7.1 | Foundation: one API client (`services/api.ts`: `/api` through a Vite proxy, JSON, the standard error shape → `ApiError`, one silent refresh + retry on 401); mappers from the API's snake_case to the frontend types (money strings, nulls); a small "data changed" signal that replaces the mock database's events. Backend: refresh token in an httpOnly cookie on login / refresh / logout (body still accepted for Postman), with tests | Completed |
@@ -154,7 +155,7 @@ A task is marked **Completed** only after verification.
 | 7.6 | AI Assistant: chat sessions and scope, streamed answers from the API (Server-Sent Events read with `fetch`) with Stop, citations opening the cited page, feedback; new **semantic search across contracts** | Completed |
 | 7.7 | Reports: generate contract and portfolio reports (API JSON snapshots), list, view, delete, print to PDF | Completed |
 | 7.8 | Remove the mock layer (`mocks/`, `mockApi`, `mockRag`, `ragEval`); loading and error states checked against real failures (API down, Ollama down → 503, slow analysis, expired session); `npm run build` + lint | Completed |
-| 7.9 | End-to-end journey in the browser with the whole stack (register → upload → analysis → questions → reminders → report → delete account) at 3 screen sizes and in dark mode, accessibility check; docs, TASKS, checkpoint, your approval | Completed (Phase 7 awaiting your approval) |
+| 7.9 | End-to-end journey in the browser with the whole stack (register → upload → analysis → questions → reminders → report → delete account) at 3 screen sizes and in dark mode, accessibility check; docs, TASKS, checkpoint, your approval | Completed |
 
 ## Phases 4–10
 | Phase | Status |
@@ -162,7 +163,7 @@ A task is marked **Completed** only after verification.
 | 4 — Document Processing | Completed |
 | 5 — RAG | Completed |
 | 6 — Advanced AI | Completed |
-| 7 — Integration | Not Started |
+| 7 — Integration | Completed |
 | 8 — Testing | Not Started |
 | 9 — Deployment | Not Started |
 | 10 — Documentation | Not Started |

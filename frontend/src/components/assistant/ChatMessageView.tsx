@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { Bot, Copy, FileText, SearchX, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { focusSnippet } from '@/lib/chat'
 import { cn } from '@/lib/utils'
 import type { ChatMessage, ChatSource } from '@/types'
 
@@ -56,7 +57,7 @@ export function MessageContent({ text, onCite, citeOk = () => true }: { text: st
 }
 
 /** The evidence list under an answer: which document, which page, and the exact passage. */
-function Sources({ messageId, sources, onOpen, highlighted }: { messageId: number; sources: ChatSource[]; onOpen: (s: ChatSource) => void; highlighted: number | null }) {
+function Sources({ messageId, answer, sources, onOpen, highlighted }: { messageId: number; answer: string; sources: ChatSource[]; onOpen: (s: ChatSource) => void; highlighted: number | null }) {
   return (
     <div className="mt-3">
       <p className="mb-1.5 text-xs font-medium text-fg-subtle">Sources</p>
@@ -76,7 +77,7 @@ function Sources({ messageId, sources, onOpen, highlighted }: { messageId: numbe
                 <span className="min-w-0 truncate font-medium text-fg">{s.contractTitle}</span>
                 <span className="ml-auto shrink-0 font-mono text-[11px] text-fg-muted">p. {s.pageNumber}</span>
               </span>
-              <span className="line-clamp-3 text-xs text-fg-muted italic">“{s.snippet}”</span>
+              <span className="line-clamp-3 text-xs text-fg-muted italic">“{focusSnippet(s.snippet, answer)}”</span>
             </button>
           </li>
         ))}
@@ -124,7 +125,7 @@ export function ChatMessageView({ message: m, highlightedSource, onCite, onOpenS
             <Square className="size-3" aria-hidden /> Stopped before finishing
           </p>
         )}
-        {m.sources.length > 0 && <Sources messageId={m.id} sources={m.sources} onOpen={onOpenSource} highlighted={highlightedSource} />}
+        {m.sources.length > 0 && <Sources messageId={m.id} answer={m.content} sources={m.sources} onOpen={onOpenSource} highlighted={highlightedSource} />}
         <div className="mt-2 flex items-center gap-1 text-fg-subtle">
           <button onClick={copy} className="cursor-pointer rounded-md p-1.5 hover:bg-surface-muted hover:text-fg" aria-label="Copy answer" title="Copy">
             <Copy className="size-3.5" />

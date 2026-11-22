@@ -5,7 +5,7 @@ import { Badge, Button, Card, CardContent, CardHeader, Input, Skeleton } from '@
 import { errorMessage, useAsync } from '@/hooks/useAsync'
 import { formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { changePassword, listLoginSessions, passwordProblems, signOutOtherSessions, ValidationError } from '@/services/settings'
+import { changePassword, listLoginSessions, passwordProblems, signOutOtherSessions, signOutSession, ValidationError } from '@/services/settings'
 
 /** Show/hide button inside a password field. aria-pressed tells screen readers its state. */
 function Reveal({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
@@ -29,6 +29,7 @@ export function SecuritySection() {
   const [saving, setSaving] = useState(false)
   const { data: sessions, setData: setSessions, error: sessionsError, retry } = useAsync(listLoginSessions)
   const [signingOut, setSigningOut] = useState(false)
+  const [endingId, setEndingId] = useState<number | null>(null)
 
   const set = (k: keyof typeof form, v: string) => {
     setForm((f) => ({ ...f, [k]: v }))
@@ -46,12 +47,14 @@ export function SecuritySection() {
     if (Object.keys(errs).length) return
     setSaving(true)
     try {
-      await changePassword(form.current, form.next)
+      const others = await changePassword(form.current, form.next)
       setForm({ current: '', next: '', confirm: '' }) // never keep passwords in memory longer than needed
-      toast.success('Password changed')
+      // For safety the API signs out every OTHER device when the password changes.
+      toast.success(others ? `Password changed. ${others} other device${others === 1 ? ' was' : 's were'} signed out.` : 'Password changed')
+      if (others) retry()
     } catch (err) {
       if (err instanceof ValidationError) setErrors({ [err.field]: err.message })
-      else toast.error('Could not change your password.')
+      else toast.error(errorMessage(err, 'Could not change your password.'))
     } finally {
       setSaving(false)
     }
@@ -161,9 +164,34 @@ export function SecuritySection() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{s.device}</p>
-                  <p className="text-xs text-fg-muted">{s.location} · {s.current ? 'Active now' : formatRelativeTime(s.lastActive)}</p>
+                  <p className="text-xs text-fg-muted">
+                    {[s.ipAddress, s.current ? 'Active now' : `Last active ${formatRelativeTime(s.lastActive ?? s.signedInAt)}`].filter(Boolean).join(' · ')}
+                  </p>
                 </div>
-                {s.current && <Badge variant="success" dot>This device</Badge>}
+                {s.current ? (
+                  <Badge variant="success" dot>This device</Badge>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    loading={endingId === s.id}
+                    aria-label={`Sign out ${s.device}`}
+                    onClick={async () => {
+                      setEndingId(s.id)
+                      try {
+                        await signOutSession(s.id)
+                        setSessions((list) => list && list.filter((x) => x.id !== s.id))
+                        toast.success(`Signed out ${s.device}`)
+                      } catch (e) {
+                        toast.error(errorMessage(e))
+                      } finally {
+                        setEndingId(null)
+                      }
+                    }}
+                  >
+                    Sign out
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

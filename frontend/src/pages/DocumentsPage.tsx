@@ -6,6 +6,8 @@ import { Button, Card, EmptyState, Input, Modal, PageHeader, Pagination, Select,
 import { DocumentPreviewModal } from '@/components/contract-details/DocumentPreviewModal'
 import { DocumentCards, DocumentTable } from '@/components/documents/DocumentList'
 import { DocumentStats } from '@/components/documents/DocumentStats'
+import { errorMessage } from '@/hooks/useAsync'
+import { useDataVersion } from '@/hooks/useDataVersion'
 import { useDebounce } from '@/hooks/useDebounce'
 import { deleteDocument, LastDocumentError, listDocuments, reprocessDocument, type DocumentRow, type DocumentRowStatus } from '@/services/documents'
 import type { ContractDocument } from '@/types'
@@ -75,6 +77,8 @@ export function DocumentsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced])
 
+  // Reload when documents change anywhere (an upload finished, a contract deleted…).
+  const changes = useDataVersion(['documents', 'contracts'])
   useEffect(() => {
     let ignore = false
     listDocuments()
@@ -87,7 +91,7 @@ export function DocumentsPage() {
     return () => {
       ignore = true
     }
-  }, [reloadKey])
+  }, [reloadKey, changes])
 
   // While anything is processing, refresh every 2 s so stages and progress move on their own.
   const anyProcessing = rows?.some((r) => r.status === 'processing') ?? false
@@ -123,12 +127,16 @@ export function DocumentsPage() {
     onPreview: (r: DocumentRow) =>
       setPreview({
         page: 1,
-        doc: { id: r.id, originalFilename: r.originalFilename, fileSizeBytes: r.fileSizeBytes, pageCount: r.pages.length || r.pageCount, isScanned: r.isScanned, status: 'completed', uploadedAt: r.uploadedAt, pages: r.pages },
+        // No pages given: the preview loads each page's text from the API when it's shown.
+        doc: { id: r.id, originalFilename: r.originalFilename, fileSizeBytes: r.fileSizeBytes, pageCount: r.pageCount, isScanned: r.isScanned, status: 'completed', uploadedAt: r.uploadedAt, pages: [] },
       }),
     onReprocess: async (r: DocumentRow) => {
-      await reprocessDocument(r.id)
-      toast.success(`Processing “${r.originalFilename}” again`)
-      setReloadKey((k) => k + 1)
+      try {
+        await reprocessDocument(r.id) // the "documents changed" signal reloads the list
+        toast.success(`Processing “${r.originalFilename}” again`)
+      } catch (e) {
+        toast.error(errorMessage(e))
+      }
     },
     onDelete: (r: DocumentRow) => setPendingDelete(r),
   }
@@ -140,9 +148,8 @@ export function DocumentsPage() {
       await deleteDocument(pendingDelete.id)
       toast.success('Document deleted')
       setPendingDelete(null)
-      setReloadKey((k) => k + 1)
     } catch (e) {
-      toast.error(e instanceof LastDocumentError ? e.message : 'Could not delete the document.')
+      toast.error(e instanceof LastDocumentError ? e.message : errorMessage(e, 'Could not delete the document.'))
     } finally {
       setDeleting(false)
     }
@@ -256,7 +263,7 @@ export function DocumentsPage() {
         description={
           pendingDelete?.ownsDraftContract
             ? `“${pendingDelete.originalFilename}” never finished processing. Deleting it also removes its empty draft contract “${pendingDelete.contractTitle}”.`
-            : `“${pendingDelete?.originalFilename}” will be removed from “${pendingDelete?.contractTitle}”, along with its extracted text and search index. This cannot be undone.`
+            : `“${pendingDelete?.originalFilename}” will be removed from “${pendingDelete?.contractTitle}”, along with its extracted text and search index. If it was the newest version, the contract is analysed again from the one before. This cannot be undone.`
         }
         footer={
           <>

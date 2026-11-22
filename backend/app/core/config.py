@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     refresh_token_remember_days: int = 30  # "Keep me signed in"
     login_lock_after_failures: int = 5  # same rule as the frontend: 5 wrong passwords in a row…
     login_lock_seconds: int = 30  # …lock that email for 30 seconds
+    # Step 7.1 (decision D10): the web app keeps the refresh token in an httpOnly cookie that page scripts can't read.
+    # "Secure" (HTTPS only) is on in production; empty = decide from APP_ENV.
+    refresh_cookie_secure: bool | None = None
 
     # ---------- uploads (step 3.6) ----------
     # Where PDFs are stored. Outside app/ and never served directly — files go out only through

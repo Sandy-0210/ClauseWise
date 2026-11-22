@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Bot, ChevronDown, Copy, FileSearch, Search, ShieldAlert } from 'lucide-react'
-import { Badge, Card, EmptyState, Input } from '@/components/ui'
+import { Bot, ChevronDown, Copy, FileSearch, Pencil, RotateCw, Search, ShieldAlert, Sparkles, UserRound } from 'lucide-react'
+import { Badge, Button, Card, EmptyState, Input, Textarea } from '@/components/ui'
 import { clauseTypeLabels } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 import type { Clause, ClauseType, ContractDetails } from '@/types'
@@ -12,12 +12,42 @@ interface Props {
   data: ContractDetails
   onOpenPage: (page: number) => void
   onGoToRisks: () => void
+  /** Ask the AI for a new explanation (resolves when saved; throws with the API's message if refused). */
+  onExplainAgain: (clauseId: number) => Promise<void>
+  /** Save your own explanation. */
+  onSaveExplanation: (clauseId: number, text: string) => Promise<void>
 }
 
 const importanceVariant = { high: 'danger', medium: 'warning', low: 'neutral' } as const
 
-function ClauseCard({ clause, contractId, riskCount, onOpenPage, onGoToRisks }: { clause: Clause; contractId: number; riskCount: number } & Omit<Props, 'data'>) {
+function ClauseCard({ clause, contractId, riskCount, onOpenPage, onGoToRisks, onExplainAgain, onSaveExplanation }: { clause: Clause; contractId: number; riskCount: number } & Omit<Props, 'data'>) {
   const [showOriginal, setShowOriginal] = useState(false)
+  const [explaining, setExplaining] = useState(false)
+  const [draft, setDraft] = useState<string | null>(null) // null = not editing
+  const [saving, setSaving] = useState(false)
+
+  const explainAgain = async () => {
+    setExplaining(true)
+    try {
+      await onExplainAgain(clause.id)
+      setShowOriginal(true) // a fresh AI text: put the clause next to it to check
+    } finally {
+      setExplaining(false)
+    }
+  }
+
+  const save = async () => {
+    if (!draft?.trim()) return
+    setSaving(true)
+    try {
+      await onSaveExplanation(clause.id, draft)
+      setDraft(null)
+    } catch {
+      /* the page already said why; the editor stays open with the text */
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const copy = async () => {
     try {
@@ -45,7 +75,33 @@ function ClauseCard({ clause, contractId, riskCount, onOpenPage, onGoToRisks }: 
 
       <h3 className="mt-3 font-semibold text-fg">{clause.title}</h3>
       {/* The plain-English explanation is the headline; the legal wording is one click away. */}
-      <p className="mt-1.5 text-sm leading-relaxed text-fg">{clause.plainEnglish}</p>
+      {draft === null ? (
+        <>
+          <p className="mt-1.5 text-sm leading-relaxed text-fg">{clause.plainEnglish ?? <span className="text-fg-muted">No plain-English explanation yet: see the original wording.</span>}</p>
+          {/* Step 6.7's hand review: AI explanations are good but not guaranteed, so they always say who wrote them. */}
+          {clause.plainEnglish && clause.plainEnglishSource === 'ai' && (
+            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+              <Sparkles className="size-3.5 text-primary" aria-hidden /> AI-written:
+              <button onClick={() => setShowOriginal(true)} className="cursor-pointer font-medium text-primary hover:underline">
+                check it against the clause
+              </button>
+            </p>
+          )}
+          {clause.plainEnglish && clause.plainEnglishSource === 'user' && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-fg-muted">
+              <UserRound className="size-3.5" aria-hidden /> Your explanation
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="mt-2 space-y-2">
+          <Textarea label="Your explanation" value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={2000} autoFocus />
+          <div className="flex gap-2">
+            <Button size="sm" loading={saving} disabled={!draft.trim()} onClick={save}>Save</Button>
+            <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>Cancel</Button>
+          </div>
+        </div>
+      )}
 
       {showOriginal && (
         <blockquote className="mt-3 rounded-lg border-l-2 border-primary bg-surface-muted px-4 py-3 text-sm leading-relaxed text-fg-muted italic">
@@ -61,6 +117,12 @@ function ClauseCard({ clause, contractId, riskCount, onOpenPage, onGoToRisks }: 
         <button onClick={copy} className="flex cursor-pointer items-center gap-1 text-fg-muted hover:text-fg">
           <Copy className="size-3.5" aria-hidden /> Copy
         </button>
+        <button onClick={explainAgain} disabled={explaining || draft !== null} aria-busy={explaining} className="flex cursor-pointer items-center gap-1 text-fg-muted hover:text-fg disabled:cursor-default disabled:opacity-60">
+          <RotateCw className={cn('size-3.5', explaining && 'animate-spin')} aria-hidden /> {explaining ? 'Explaining… (up to 20 s)' : 'Explain again'}
+        </button>
+        <button onClick={() => setDraft(clause.plainEnglish ?? '')} disabled={explaining || draft !== null} className="flex cursor-pointer items-center gap-1 text-fg-muted hover:text-fg disabled:cursor-default disabled:opacity-60">
+          <Pencil className="size-3.5" aria-hidden /> Edit
+        </button>
         <Link
           to={`/assistant?contract=${contractId}&q=${encodeURIComponent(`Explain the "${clause.title}" clause and what it means for me`)}`}
           className="flex items-center gap-1 text-fg-muted hover:text-fg"
@@ -75,7 +137,7 @@ function ClauseCard({ clause, contractId, riskCount, onOpenPage, onGoToRisks }: 
   )
 }
 
-export function ClausesTab({ data, onOpenPage, onGoToRisks }: Props) {
+export function ClausesTab({ data, onOpenPage, onGoToRisks, onExplainAgain, onSaveExplanation }: Props) {
   const [type, setType] = useState<ClauseType | 'all'>('all')
   const [search, setSearch] = useState('')
 
@@ -94,7 +156,7 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks }: Props) {
 
   const q = search.trim().toLowerCase()
   const visible = data.clauses.filter(
-    (c) => (type === 'all' || c.clauseType === type) && (!q || `${c.title} ${c.plainEnglish} ${c.originalText}`.toLowerCase().includes(q)),
+    (c) => (type === 'all' || c.clauseType === type) && (!q || `${c.title} ${c.plainEnglish ?? ''} ${c.originalText}`.toLowerCase().includes(q)),
   )
 
   if (data.clauses.length === 0) {
@@ -105,6 +167,7 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks }: Props) {
     )
   }
 
+  // A selected chip's count is drawn at full strength: at 70 % it failed WCAG contrast on the tinted background (4.19:1, 7.9).
   const chip = (active: boolean) =>
     cn(
       'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors',
@@ -116,11 +179,11 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks }: Props) {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by clause type">
           <button className={chip(type === 'all')} aria-pressed={type === 'all'} onClick={() => setType('all')}>
-            All <span className="text-xs opacity-70">{data.clauses.length}</span>
+            All <span className={cn('text-xs', type !== 'all' && 'opacity-70')}>{data.clauses.length}</span>
           </button>
           {typeCounts.map(([t, n]) => (
             <button key={t} className={chip(type === t)} aria-pressed={type === t} onClick={() => setType(t)}>
-              {clauseTypeLabels[t]} <span className="text-xs opacity-70">{n}</span>
+              {clauseTypeLabels[t]} <span className={cn('text-xs', type !== t && 'opacity-70')}>{n}</span>
             </button>
           ))}
         </div>
@@ -136,7 +199,16 @@ export function ClausesTab({ data, onOpenPage, onGoToRisks }: Props) {
       ) : (
         <div className="space-y-3">
           {visible.map((c) => (
-            <ClauseCard key={c.id} clause={c} contractId={data.contract.id} riskCount={risksByClause.get(c.id) ?? 0} onOpenPage={onOpenPage} onGoToRisks={onGoToRisks} />
+            <ClauseCard
+              key={c.id}
+              clause={c}
+              contractId={data.contract.id}
+              riskCount={risksByClause.get(c.id) ?? 0}
+              onOpenPage={onOpenPage}
+              onGoToRisks={onGoToRisks}
+              onExplainAgain={onExplainAgain}
+              onSaveExplanation={onSaveExplanation}
+            />
           ))}
         </div>
       )}

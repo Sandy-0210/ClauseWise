@@ -15,7 +15,9 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 ✅ **Phase 5 — RAG** completed and approved (2026-11-14): an AI assistant that answers from your own contracts with page citations — Sentence Transformers + ChromaDB retrieval, a local LLM through Ollama (llama3), streaming answers with Stop, follow-up questions; 59/60 evaluation questions fully correct ([docs/rag-evaluation.md](docs/rag-evaluation.md)); 56 endpoints, 438 pytest tests.
 ✅ **Phase 6 — Advanced AI** completed and approved (2026-11-15): every upload is analysed — clauses and their types, key facts (dates, notice, amounts in Indian format), payments, a red-flag checklist with a risk score, a plain-English summary and clause explanations whose numbers are checked against the contract, automatic reminders; plus compare, semantic search and JSON reports ([docs/analysis-evaluation.md](docs/analysis-evaluation.md), [docs/explanation-review.md](docs/explanation-review.md)); 66 endpoints, 577 pytest tests, Postman 97 requests.
 
-Next: Phase 7 (integration: the frontend on the real API). See [TASKS.md](TASKS.md).
+✅ **Phase 7 — Integration** completed and approved (2026-11-22): every screen runs on the real API — sign-in with an httpOnly refresh cookie, uploads with live processing, contract analysis with AI-written labels, a streaming cited assistant with Stop, search by meaning, compare, reports — and the Phase 1 mock layer is gone. Checked with the full user journey in the browser, 3 screen sizes, light and dark, and an accessibility audit (0 violations); 601 pytest and 60 Vitest tests, Postman 97 requests.
+
+Next: Phase 8 (testing). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -55,21 +57,21 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Other scripts: `npm run lint`, `npm run build`, `npm run preview`.
+Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest unit tests).
 
-**Signing in (Phase 1 mock data).** The app has no backend yet, so accounts live in the browser's memory.
-On the login page, click **"Fill in the demo account"** (shown only in development), or create an account on
-the Register page. Everyone sees the same sample workspace. The frontend switches from mock data to the real API in Phase 7.
+**Signing in.** The frontend talks to the real API (Phase 7): start the backend first (MySQL, ChromaDB, the API and the
+worker, see below). Then create an account on the Register page, or sign in as the seeded demo account
+`priya.sharma@example.com` with the password `SEED_DEMO_PASSWORD` from `backend/.env` (the login page's development box
+fills in the email). Vite forwards `/api` to `http://localhost:8000`.
 
 **Developer tools (development only, in the browser console):**
 
 | Command | What it does |
 |---|---|
-| `runRagEval()` | Runs 24 question/answer checks against the mock AI assistant |
 | `runA11y()` | Runs an axe-core accessibility audit of the current screen (WCAG 2.1 AA) |
-| `simulateFailures(true)` | Makes every mock request fail, to check error states and "Try again" (`false` turns it off) |
 
-None of these are included in the production build.
+It is not included in the production build. (The Phase 1 mock layer and its console tools `runRagEval()` and
+`simulateFailures()` were removed in step 7.8; error states are now checked by stopping a real service.)
 
 ### Backend (FastAPI + MySQL)
 Requires Python 3.11 and MySQL 8 running locally, and Tesseract for scanned PDFs (`brew install tesseract`).
@@ -127,6 +129,6 @@ npx newman@6.2.1 run postman/ClauseWise.postman_collection.json -e postman/Claus
 | `alembic check` | Fails if the models and the database differ |
 | `alembic -x db=test …` | Run any of these against `clausewise_test` instead |
 
-**Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). After changing the frontend mocks, refresh the file with `node scripts/export-seed-data.mjs` in `frontend/`.
+**Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). The file was first exported from the Phase 1 frontend mocks; since step 7.8 (mocks removed) it is the one source of the demo data: edit it directly.
 
 `check_db` should print `✓ Connected to MySQL … as clausewise_app@localhost`. If it can't connect, it says why (wrong password, database missing, or MySQL not running).

@@ -16,7 +16,8 @@ export function AuthLayout() {
   const { resolvedTheme, toggleTheme } = useTheme()
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-fg lg:flex">
+      {/* A fixed indigo in both themes (7.9): dark mode's lighter --primary (#818cf8) left the white text at 1.9–2.3:1 contrast. */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#4338ca] p-12 text-white lg:flex">
         {/* Soft decorative circles (purely visual, hidden from screen readers). */}
         <span className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-white/10" aria-hidden />
         <span className="pointer-events-none absolute -bottom-32 -left-16 size-96 rounded-full bg-white/5" aria-hidden />
@@ -38,13 +39,13 @@ export function AuthLayout() {
                 </span>
                 <span>
                   <span className="block font-medium">{title}</span>
-                  <span className="block text-sm text-white/75">{body}</span>
+                  <span className="block text-sm text-white/85">{body}</span>
                 </span>
               </li>
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/60">AI assistance only — not legal advice.</p>
+        <p className="relative text-xs text-white/80">AI assistance only — not legal advice.</p>
       </aside>
 
       <main className="relative flex flex-col items-center justify-center px-4 py-10 sm:px-8">

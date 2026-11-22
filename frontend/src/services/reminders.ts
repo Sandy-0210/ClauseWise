@@ -1,17 +1,20 @@
-import { db, emitDbChange } from '@/mocks/db'
-import { addDays, daysUntil } from '@/lib/format'
 import type { Priority, Reminder, ReminderType } from '@/types'
-import { mockDelay } from './mockApi'
+import { api } from './api'
+import { emitChange } from './changes'
+import { listAllContracts } from './contracts'
+import { toReminder, type ApiReminder } from './mappers'
 
 /**
- * Reminders service — the ONE place that changes reminders (mirrors /api/v1/reminders).
- * Every write calls emitDbChange() so the sidebar badge and other open views update.
+ * Step 7.3 — reminders on the real API (moved here from 7.5: the dashboard, the sidebar badge and the bell all
+ * show reminders, so they had to be real together). The ONE place that changes reminders; every change calls
+ * emitChange('reminders') so the badge, bell, dashboard and Reminders page reload.
  *
  *   GET    /reminders                 listReminders
+ *   GET    /reminders/badge           reminderBadgeCount
  *   POST   /reminders                 createReminder
- *   PATCH  /reminders/{id}            updateReminder / snoozeReminder / reopenReminder
- *   POST   /reminders/{id}/complete   completeReminder
- *   DELETE /reminders/{id}            deleteReminder
+ *   PATCH  /reminders/{id}            updateReminder
+ *   POST   /reminders/{id}/complete · /reopen · /snooze · /restore
+ *   DELETE /reminders/{id}            deleteReminder (a soft delete, so Undo can bring it back)
  */
 
 export interface ReminderRow extends Reminder {
@@ -26,80 +29,70 @@ export interface ReminderInput {
   contractId: number | null
 }
 
-const nextId = () => Math.max(0, ...db.reminders.map((r) => r.id)) + 1
+type ApiReminderRow = ApiReminder & { contract_title: string | null }
 
-function find(id: number): Reminder {
-  const r = db.reminders.find((x) => x.id === id)
-  if (!r) throw new Error('Reminder not found')
-  return r
+const toRow = (r: ApiReminderRow): ReminderRow => ({ ...toReminder(r), contractTitle: r.contract_title })
+
+function toBody(input: Partial<ReminderInput>) {
+  return Object.fromEntries(
+    Object.entries({
+      title: input.title,
+      due_date: input.dueDate,
+      reminder_type: input.reminderType,
+      priority: input.priority,
+      contract_id: input.contractId,
+    }).filter(([, v]) => v !== undefined),
+  )
+}
+
+async function change<T>(request: Promise<T>): Promise<T> {
+  const result = await request
+  emitChange('reminders')
+  return result
 }
 
 export async function listReminders(): Promise<ReminderRow[]> {
-  await mockDelay(350)
-  const titles = new Map(db.contracts.map((c) => [c.id, c.title]))
-  return db.reminders
-    .filter((r) => r.status !== 'dismissed')
-    .map((r) => ({ ...r, contractTitle: r.contractId ? (titles.get(r.contractId) ?? null) : null }))
+  const rows = await api.get<ApiReminderRow[]>('/reminders')
+  return rows.filter((r) => r.status !== 'dismissed').map(toRow)
 }
 
-/** Contracts a reminder can be linked to (for the form's dropdown). */
-export function listReminderContracts(): { id: number; title: string }[] {
-  return db.contracts.filter((c) => c.status !== 'archived').map((c) => ({ id: c.id, title: c.title }))
+/** Contracts a reminder can be linked to (for the form's dropdown): everything not archived. */
+export async function listReminderContracts(): Promise<{ id: number; title: string }[]> {
+  return (await listAllContracts({ status: 'all', sortBy: 'title', order: 'asc' })).map((c) => ({ id: c.id, title: c.title }))
 }
 
 export async function createReminder(input: ReminderInput): Promise<Reminder> {
-  await mockDelay(300)
-  const reminder: Reminder = { ...input, id: nextId(), status: 'pending', source: 'manual' }
-  db.reminders.push(reminder)
-  emitDbChange()
-  return { ...reminder }
+  return change(api.post<ApiReminderRow>('/reminders', toBody(input)).then(toReminder))
 }
 
 export async function updateReminder(id: number, patch: Partial<ReminderInput>): Promise<void> {
-  await mockDelay(250)
-  Object.assign(find(id), patch)
-  emitDbChange()
+  await change(api.patch(`/reminders/${id}`, toBody(patch)))
 }
 
 export async function completeReminder(id: number): Promise<void> {
-  await mockDelay(250)
-  find(id).status = 'completed'
-  emitDbChange()
+  await change(api.post(`/reminders/${id}/complete`))
 }
 
 export async function reopenReminder(id: number): Promise<void> {
-  await mockDelay(200)
-  find(id).status = 'pending'
-  emitDbChange()
+  await change(api.post(`/reminders/${id}/reopen`))
 }
 
-/** Push the due date forward. Overdue reminders snooze from TODAY, others from their due date. */
+/** Push the due date forward (the API snoozes overdue reminders from TODAY, others from their due date). → new date */
 export async function snoozeReminder(id: number, days: number): Promise<string> {
-  await mockDelay(200)
-  const r = find(id)
-  const from = daysUntil(r.dueDate) < 0 ? addDays(r.dueDate, -daysUntil(r.dueDate)) : r.dueDate
-  r.dueDate = addDays(from, days)
-  r.status = 'pending'
-  emitDbChange()
-  return r.dueDate
+  return (await change(api.post<ApiReminderRow>(`/reminders/${id}/snooze`, { days }))).due_date
 }
 
-export async function deleteReminder(id: number): Promise<Reminder> {
-  await mockDelay(250)
-  const r = find(id)
-  db.reminders = db.reminders.filter((x) => x.id !== id)
-  emitDbChange()
-  return { ...r }
+/** A soft delete: the reminder can come back with restoreReminder(id) (the Undo button). */
+export async function deleteReminder(id: number): Promise<void> {
+  await change(api.delete(`/reminders/${id}`))
 }
 
-/** Put a deleted reminder back exactly as it was (for Undo). */
-export async function restoreReminder(r: Reminder): Promise<void> {
-  await mockDelay(150)
-  db.reminders.push(r)
-  emitDbChange()
+/** Undo a delete. */
+export async function restoreReminder(id: number): Promise<void> {
+  await change(api.post(`/reminders/${id}/restore`))
 }
 
-/** Badge number: pending reminders that are overdue or due within 7 days. Synchronous — read by useSyncExternalStore. */
-export function urgentReminderCount(): number {
-  return db.reminders.filter((r) => r.status === 'pending' && daysUntil(r.dueDate) <= 7).length
+/** Badge number: pending reminders that are overdue or due within 7 days (counted by the API). */
+export async function reminderBadgeCount(): Promise<number> {
+  return (await api.get<{ count: number }>('/reminders/badge')).count
 }

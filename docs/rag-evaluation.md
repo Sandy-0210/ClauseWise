@@ -52,6 +52,8 @@ Every question through the full pipeline (retrieval with the chosen gates → pr
 | samples | How much notice do I need to give to resign? | p. 1 | right page | ninety (90) days | — | During probation, either party may end the employment with fifteen (15) days' notice [3]. |
 | samples | Does the maintenance agreement renew automatically? | p. 1 | right page | sixty (60) days | — | Yes, the agreement renews automatically for one (1) year at a time [1]. |
 
+**Re-run 2026-11-15 (step 7.6, after adding `correct_citations`):** llama3 **59/60**, right page cited **43/43** (was 42/43: "Does the agreement renew automatically?" now cites the right page), facts exact 24/25 (the training-bond answer left out "Rs. 2,00,000": model wording, which the citation step never changes), refusals 13/13, uncited 0, unsupported numbers 0, median 2.9 s / slowest 6.9 s. The tables in this section are from 2026-11-14.
+
 ### llama3: not fully correct
 
 | Corpus | Question | Expected | Verdict | Missing facts | Unsupported | Answer |

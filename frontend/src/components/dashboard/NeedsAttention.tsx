@@ -58,7 +58,7 @@ export function NeedsAttention({ contracts }: { contracts: Contract[] }) {
                 <td className="max-w-72 px-5 py-3">
                   <p className="truncate font-medium text-fg">{c.title}</p>
                   <p className="truncate text-xs text-fg-muted">
-                    {contractTypeLabels[c.contractType]} · {c.counterparty}
+                    {[contractTypeLabels[c.contractType], c.counterparty].filter(Boolean).join(' · ')}
                   </p>
                 </td>
                 <td className="px-3 py-3">{c.riskLevel && <RiskBadge level={c.riskLevel} short />}</td>

@@ -13,8 +13,8 @@ const PIPELINE = [
 export function PipelineSteps({ status, scanned }: { status: ProcessingStatus; scanned: boolean }) {
   const failed = status.stage === 'failed'
   const done = status.stage === 'completed'
-  // When failed, the job stopped at the stage matching its progress; for this mock that is always extraction.
-  const currentIndex = done ? PIPELINE.length : failed ? 0 : PIPELINE.findIndex((p) => p.stage === status.stage)
+  // When failed, the API says which step it stopped at.
+  const currentIndex = done ? PIPELINE.length : failed ? Math.max(0, PIPELINE.findIndex((p) => p.stage === status.failedAt)) : PIPELINE.findIndex((p) => p.stage === status.stage)
 
   return (
     <div>

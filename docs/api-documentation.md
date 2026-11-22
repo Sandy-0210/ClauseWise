@@ -62,9 +62,9 @@ Every response carries an `X-Request-ID` header (send your own to trace a reques
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/auth/register` | ✅ `{full_name, email, password, organization?}` | `201 {user}` · `409 EMAIL_TAKEN` · `422 VALIDATION_ERROR` |
-| POST | `/auth/login` | ✅ `{email, password, remember_me?}` | `200 {access_token, token_type, expires_in, refresh_token, refresh_expires_at, user}` · `401 INVALID_CREDENTIALS` · `429 TOO_MANY_ATTEMPTS` + `Retry-After` |
-| POST | `/auth/refresh` | ✅ `{refresh_token}` | `200` new pair (old one revoked; same expiry) · `401 INVALID_REFRESH_TOKEN` |
-| POST | `/auth/logout` | ✅ `{refresh_token}` | `204` (also for unknown/already revoked tokens) |
+| POST | `/auth/login` | ✅ `{email, password, remember_me?, refresh_in_cookie?}` | `200 {access_token, token_type, expires_in, refresh_token, refresh_expires_at, user}` (with `refresh_in_cookie: true`: `refresh_token` is `null` and the token is set as the `cw_refresh` httpOnly cookie instead) · `401 INVALID_CREDENTIALS` · `429 TOO_MANY_ATTEMPTS` + `Retry-After` |
+| POST | `/auth/refresh` | ✅ `{refresh_token}`, or no body to use the `cw_refresh` cookie | `200` new pair (old one revoked; same expiry; a cookie in → a cookie out) · `401 INVALID_REFRESH_TOKEN` |
+| POST | `/auth/logout` | ✅ `{refresh_token}`, or no body to use the cookie | `204` (also for unknown/already revoked tokens); the cookie is always removed |
 | POST | `/auth/forgot-password` | `{email}` | `202` always, whether or not the account exists (no account enumeration) |
 | POST | `/auth/reset-password` | `{token, new_password}` | `204` |
 | GET | `/auth/me` | ✅ `Authorization: Bearer <access_token>` | `200 {user}` · `401 NOT_AUTHENTICATED / INVALID_TOKEN / TOKEN_EXPIRED` + `WWW-Authenticate: Bearer` |
@@ -98,6 +98,7 @@ A body that isn't JSON → `422 INVALID_JSON`. Times are UTC ISO-8601 ending in 
 | Refresh | 64 random characters | 8 h, or 30 days with `remember_me` | SHA-256 hash in `refresh_tokens` (device, IP, last used) |
 
 - On `401 TOKEN_EXPIRED`, call `/auth/refresh` and retry. Each refresh returns a **new** refresh token and revokes the old one; presenting a revoked token again revokes **all** of the user's sessions (stolen-token signal).
+- **Web app (step 7.1, decision D10):** login with `refresh_in_cookie: true` → the refresh token lives only in the `cw_refresh` cookie: `HttpOnly` (page scripts can't read it), `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production (`APP_ENV=production`, or `REFRESH_COOKIE_SECURE`), `Max-Age` only with `remember_me` (otherwise it ends when the browser closes). A refused cookie refresh answers `401` and deletes the cookie. API clients that send tokens in the body (Postman) are unaffected.
 - Wrong password, unknown email and disabled account all return the same `401 INVALID_CREDENTIALS` in the same time.
 - 5 failed attempts in a row for an email (existing or not) → `429` for 30 s, even with the right password.
 
@@ -235,8 +236,8 @@ A report is a JSON **snapshot** in the frontend's report layout (the same keys a
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/reports` | ✅ `{kind: contract, contract_id}` or `{kind: portfolio}` → `201 {id, kind, title, contract_id, generated_at, content}`. Contract content: `contract, executiveSummary, detailedSummary, keyTerms, clauses (with plainEnglishSource), risks (not dismissed), payments, dates, notLegalAdvice`; portfolio content: `totals, byType, riskDistribution, riskiest, expiring, upcoming` (the dashboard's numbers) |
-| GET | `/reports` | ✅ My reports, newest first (without content) |
+| POST | `/reports` | ✅ `{kind: contract, contract_id, sections?}` or `{kind: portfolio}` (`sections`: any of `summary, key_terms, risks, clauses, payments_dates`, default all; stored in the printed order — step 7.7) → `201 {id, kind, title, contract_id, generated_at, content}`. Contract content: `contract, executiveSummary, detailedSummary, keyTerms, clauses (with plainEnglishSource), risks (not dismissed), payments, dates (start, last day to give notice / stop the auto-renewal, end, next payments — in date order), notLegalAdvice`; portfolio content: `totals, byType, riskDistribution, riskiest, expiring ({title, expiryDate, autoRenewal}: contracts in use ending in the next 90 days), upcoming` (the dashboard's numbers) |
+| GET | `/reports` | ✅ My reports, newest first (without content; `risk_level` = a contract report's risk level when it was made) |
 | GET | `/reports/{id}` | ✅ One report with its content (404 `REPORT_NOT_FOUND`) |
 | DELETE | `/reports/{id}` | ✅ `204` |
 

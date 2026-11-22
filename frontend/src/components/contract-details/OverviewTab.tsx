@@ -123,7 +123,7 @@ export function OverviewTab({ data, onOpenPage, onVerifyEntity, onAddReminder, o
                   <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{p.description}</p>
-                      <p className="text-xs text-fg-muted">{p.dueRule}</p>
+                      {p.dueRule && <p className="text-xs text-fg-muted">{p.dueRule}</p>}
                     </div>
                     <Badge>{frequencyLabels[p.frequency]}</Badge>
                     <div className="text-right">

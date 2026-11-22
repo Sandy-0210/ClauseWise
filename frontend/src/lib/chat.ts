@@ -36,3 +36,26 @@ export function titleFromQuestion(q: string) {
   const t = q.trim().replace(/\s+/g, ' ')
   return t.length > 60 ? `${t.slice(0, 57)}…` : t
 }
+
+const STOP_WORDS = new Set(['the', 'and', 'for', 'are', 'was', 'not', 'any', 'can', 'who', 'how', 'our', 'its', 'you', 'that', 'this', 'with', 'from', 'shall', 'will', 'have', 'been', 'which', 'their', 'there', 'other', 'party', 'agreement', 'such', 'into', 'than', 'your', 'they', 'them', 'were', 'what', 'when', 'must', 'before', 'after', 'about', 'does', 'contracts', 'contract'])
+
+/** The words of a text that carry its meaning (3+ letters, common words left out). */
+export const keyWords = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !STOP_WORDS.has(w)))
+
+/**
+ * A cited passage can be long, and the source card shows only its first lines. Start it at the sentence that shares
+ * the most words with the answer (found live in 7.6: a notice-period answer's card began with the maintenance
+ * charges). The whole passage is still on the cited page.
+ */
+export function focusSnippet(snippet: string, answer: string): string {
+  const sentences = snippet.match(/[^.!?\n]+(?:[.!?]+|\n|$)/g)?.map((s) => s.trim()).filter(Boolean) ?? []
+  if (sentences.length < 2) return snippet
+  const wanted = keyWords(answer)
+  let best = 0
+  let bestScore = 0
+  sentences.forEach((s, i) => {
+    const score = [...keyWords(s)].filter((w) => wanted.has(w)).length
+    if (score > bestScore) [best, bestScore] = [i, score]
+  })
+  return best === 0 ? snippet : `… ${sentences.slice(best).join(' ')}`
+}

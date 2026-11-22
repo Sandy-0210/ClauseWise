@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { db, onDbChange, type Session } from '@/mocks/db'
+import { getSession, subscribeSession, type Session } from '@/services/auth'
 
-/** The current sign-in session (null = signed out). Live, like the reminders badge. Phase 7: AuthContext + /auth/me. */
+/** The current sign-in session (null = signed out). Live: every component re-renders when you sign in or out. */
 export function useSession(): Session | null {
-  return useSyncExternalStore(onDbChange, () => db.session)
+  return useSyncExternalStore(subscribeSession, getSession)
 }

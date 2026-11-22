@@ -7,6 +7,7 @@ import { ReminderCalendar } from '@/components/reminders/ReminderCalendar'
 import { ReminderFormModal } from '@/components/reminders/ReminderFormModal'
 import { ReminderList } from '@/components/reminders/ReminderList'
 import { errorMessage, useAsync } from '@/hooks/useAsync'
+import { useDataVersion } from '@/hooks/useDataVersion'
 import { daysUntil, formatDate, isoDate } from '@/lib/format'
 import { reminderTypeLabels } from '@/lib/labels'
 import { cn } from '@/lib/utils'
@@ -61,8 +62,10 @@ export function RemindersPage() {
     [setParams],
   )
 
-  const { data: rows, setData: setRows, error, retry: reload } = useAsync(listReminders)
-  const [contracts] = useState(listReminderContracts)
+  // Reload when reminders change anywhere (the dashboard, a contract page, an upload's analysis).
+  const changes = useDataVersion(['reminders'])
+  const { data: rows, setData: setRows, error, retry: reload } = useAsync(listReminders, [changes])
+  const contracts = useAsync(listReminderContracts).data ?? []
   const [form, setForm] = useState<{ mode: 'create' | 'edit'; id?: number; initial: ReminderInput; key: number } | null>(null)
 
 
@@ -139,8 +142,8 @@ export function RemindersPage() {
       const before = rows
       setRows((rs) => rs && rs.filter((x) => x.id !== r.id)) // optimistic
       return safely(async () => {
-        const removed = await deleteReminder(r.id)
-        undoToast('Reminder deleted', () => restoreReminder(removed))
+        await deleteReminder(r.id)
+        undoToast('Reminder deleted', () => restoreReminder(r.id))
       }, before)
     },
   }

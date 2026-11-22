@@ -1,7 +1,7 @@
 /**
  * Shared TypeScript types.
- * These mirror the database design (docs/database-design.md) so that in Phase 7
- * the real API responses drop straight into the same shapes.
+ * These mirror the database design (docs/database-design.md). The API's snake_case records are converted into
+ * them in one place, services/mappers.ts (Phase 7).
  */
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
@@ -23,8 +23,8 @@ export interface Contract {
   title: string
   contractType: ContractType
   status: ContractStatus
-  counterparty: string
-  effectiveDate: string
+  counterparty: string | null
+  effectiveDate: string | null
   expiryDate: string | null
   autoRenewal: boolean | null
   noticePeriodDays: number | null
@@ -79,8 +79,10 @@ export interface Clause {
   title: string
   /** Exact wording from the PDF. */
   originalText: string
-  /** AI explanation in simple English. */
-  plainEnglish: string
+  /** Explanation in simple English; null when none was written yet. */
+  plainEnglish: string | null
+  /** Who wrote plainEnglish: 'ai' (check it against the clause) or 'user' (your own correction). */
+  plainEnglishSource?: 'ai' | 'user' | null
   pageNumber: number
   importance: 'low' | 'medium' | 'high'
   /** 0–1: how sure the AI is about the classification. */
@@ -99,7 +101,7 @@ export interface RiskAssessment {
   severity: RiskLevel
   explanation: string
   /** Suggested action or question to ask the other party. */
-  recommendation: string
+  recommendation: string | null
   pageNumber: number
   reviewStatus: RiskReviewStatus
 }
@@ -130,7 +132,7 @@ export interface PaymentObligation {
   currency: string
   frequency: 'one_time' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly' | 'milestone' | 'other'
   nextDueDate: string | null
-  dueRule: string
+  dueRule: string | null
   pageNumber: number
 }
 
@@ -167,7 +169,8 @@ export interface ContractDetails {
 export interface ChatSource {
   /** The number shown in the answer, e.g. [1]. */
   index: number
-  contractId: number
+  /** null if the contract was deleted after the answer (the citation itself is kept). */
+  contractId: number | null
   contractTitle: string
   documentId: number | null
   fileName: string
@@ -210,14 +213,14 @@ export type ReportSection = 'summary' | 'key_terms' | 'clauses' | 'risks' | 'pay
 /** A contract report frozen at generation time — later edits to the contract don't change it. */
 export interface ContractReportContent {
   kind: 'contract'
-  contract: { id: number; title: string; contractType: ContractType; counterparty: string; status: ContractStatus; riskScore: number | null; riskLevel: RiskLevel | null; contractValue: number | null }
+  contract: { id: number; title: string; contractType: ContractType; counterparty: string | null; status: ContractStatus; riskScore: number | null; riskLevel: RiskLevel | null; contractValue: number | null }
   sections: ReportSection[]
   executiveSummary: string
   detailedSummary: string[]
   keyTerms: { label: string; value: string; page: number; verified: boolean }[]
-  clauses: { title: string; clauseType: ClauseType; plainEnglish: string; importance: Clause['importance']; page: number }[]
-  risks: { title: string; severity: RiskLevel; category: RiskCategory; explanation: string; recommendation: string; page: number; reviewStatus: RiskReviewStatus }[]
-  payments: { description: string; amount: number; frequency: PaymentObligation['frequency']; dueRule: string; page: number }[]
+  clauses: { title: string; clauseType: ClauseType; plainEnglish: string | null; plainEnglishSource?: 'ai' | 'user' | null; importance: Clause['importance']; page: number }[]
+  risks: { title: string; severity: RiskLevel; category: RiskCategory; explanation: string; recommendation: string | null; page: number; reviewStatus: RiskReviewStatus }[]
+  payments: { description: string; amount: number; frequency: PaymentObligation['frequency']; dueRule: string | null; page: number }[]
   dates: { label: string; date: string }[]
 }
 

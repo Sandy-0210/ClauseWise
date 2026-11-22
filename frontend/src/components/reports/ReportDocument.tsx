@@ -30,7 +30,7 @@ function ContractBody({ c }: { c: ContractReportContent }) {
       <dl className="mb-8 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl bg-surface-muted p-4 text-sm sm:grid-cols-4 print:bg-transparent print:p-0">
         {[
           ['Type', contractTypeLabels[c.contract.contractType]],
-          ['Other party', c.contract.counterparty],
+          ['Other party', c.contract.counterparty ?? '—'],
           ['Value', c.contract.contractValue !== null ? formatCompactINR(c.contract.contractValue) : '—'],
           ['Risk score', c.contract.riskScore !== null ? `${c.contract.riskScore} / 100` : '—'],
         ].map(([k, v]) => (
@@ -87,7 +87,7 @@ function ContractBody({ c }: { c: ContractReportContent }) {
                   </div>
                   <p className="mt-1 font-medium">{r.title}</p>
                   <p className="mt-0.5 text-sm text-fg-muted">{r.explanation}</p>
-                  <p className="mt-1 text-sm"><span className="font-medium">Suggestion: </span><span className="text-fg-muted">{r.recommendation}</span></p>
+                  {r.recommendation && <p className="mt-1 text-sm"><span className="font-medium">Suggestion: </span><span className="text-fg-muted">{r.recommendation}</span></p>}
                 </li>
               ))}
             </ol>
@@ -105,7 +105,11 @@ function ContractBody({ c }: { c: ContractReportContent }) {
                   <span className="text-xs text-fg-subtle">{clauseTypeLabels[cl.clauseType]}{cl.importance === 'high' && ' · important'}</span>
                   <span className="ml-auto"><Page n={cl.page} /></span>
                 </p>
-                <p className="mt-0.5 text-sm text-fg-muted">{cl.plainEnglish}</p>
+                <p className="mt-0.5 text-sm text-fg-muted">
+                  {cl.plainEnglish ?? 'No plain-English explanation yet.'}
+                  {/* On paper there's no button to check it, so the report says who wrote it (step 6.7's hand review). */}
+                  {cl.plainEnglish && cl.plainEnglishSource === 'ai' && <span className="ml-1 text-xs text-fg-subtle">(AI-written: check against p. {cl.page})</span>}
+                </p>
               </li>
             ))}
           </ol>
@@ -126,7 +130,7 @@ function ContractBody({ c }: { c: ContractReportContent }) {
               <tbody className="divide-y divide-border">
                 {c.payments.map((p) => (
                   <tr key={p.description} className="break-inside-avoid">
-                    <td className="py-2 pr-3">{p.description}<span className="block text-xs text-fg-subtle">{p.dueRule} · p. {p.page}</span></td>
+                    <td className="py-2 pr-3">{p.description}<span className="block text-xs text-fg-subtle">{[p.dueRule, `p. ${p.page}`].filter(Boolean).join(' · ')}</span></td>
                     <td className="py-2 pr-3 text-fg-muted">{frequencyLabels[p.frequency]}</td>
                     <td className="py-2 text-right font-medium tabular-nums">{inr(p.amount)}</td>
                   </tr>

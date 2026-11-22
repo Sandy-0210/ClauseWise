@@ -14,6 +14,8 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 const DashboardPage = lazy(pageLoaders['/dashboard'])
 const ContractsPage = lazy(pageLoaders['/contracts'])
 const ContractDetailsPage = lazy(pageLoaders['/contracts/:id'])
+const ComparePage = lazy(pageLoaders['/contracts/compare'])
+const SearchPage = lazy(pageLoaders['/search'])
 const UploadPage = lazy(pageLoaders['/upload'])
 const DocumentsPage = lazy(pageLoaders['/documents'])
 const AssistantPage = lazy(pageLoaders['/assistant'])
@@ -89,6 +91,8 @@ const router = createBrowserRouter([
         element: navPages[item.path] ?? <NotFoundPage />,
       })),
       // `:id` is a URL parameter: /contracts/101 matches with id = "101".
+      { path: 'contracts/compare', element: <ComparePage /> },
+      { path: 'search', element: <SearchPage /> },
       { path: 'contracts/:id', element: <ContractDetailsPage /> },
       { path: 'reports/:reportId', element: <ReportViewPage /> },
       { path: 'ui-kit', element: <UiKitPage /> },

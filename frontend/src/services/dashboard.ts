@@ -1,18 +1,10 @@
-import { mockActivity } from '@/mocks/activity'
-import { db } from '@/mocks/db'
-import { daysUntil, parseDate } from '@/lib/format'
 import type { Activity, Contract, ContractType, Reminder, RiskLevel } from '@/types'
-import { advanceJobs } from './documents'
-import { mockDelay } from './mockApi'
+import { api } from './api'
+import { decimal, toActivity, toContract, toReminder, type ApiActivity, type ApiContract, type ApiReminder } from './mappers'
 
 /**
- * Dashboard service.
- * ------------------
- * Pages never touch mock data directly — they call these functions.
- * Phase 1: compute everything from mock data (like the backend will).
- * Phase 7: replace the body of each function with a fetch to
- *          GET /api/v1/dashboard/stats, /dashboard/charts, /dashboard/activity, /reminders/upcoming.
- * The page code stays exactly the same.
+ * Step 7.3 — the Dashboard on the real API: ONE request, `GET /dashboard`, returns everything the page shows
+ * (one loading state, one error state). The server does the counting; this file only renames fields.
  */
 
 export interface DashboardStats {
@@ -37,65 +29,54 @@ export interface DashboardData {
   recentActivity: Activity[]
 }
 
-const RISK_ORDER: RiskLevel[] = ['critical', 'high', 'medium', 'low']
-
-export async function getDashboard(): Promise<DashboardData> {
-  await mockDelay()
-  advanceJobs()
-  const contracts = db.contracts.filter((c) => c.status !== 'archived')
-  const live = contracts.filter((c) => c.status !== 'expired' && c.status !== 'terminated' && c.status !== 'archived')
-  const titleById = new Map(contracts.map((c) => [c.id, c.title]))
-
-  const stats: DashboardStats = {
-    totalContracts: contracts.length,
-    activeContracts: contracts.filter((c) => c.status === 'active' || c.status === 'expiring_soon').length,
-    expiringIn30Days: live.filter((c) => c.expiryDate && daysUntil(c.expiryDate) >= 0 && daysUntil(c.expiryDate) <= 30).length,
-    highRiskContracts: live.filter((c) => c.riskLevel === 'high' || c.riskLevel === 'critical').length,
-    openRisks: live.reduce((sum, c) => sum + c.openRisks, 0),
-    portfolioValue: live.reduce((sum, c) => sum + (c.contractValue ?? 0), 0),
+interface ApiDashboard {
+  stats: {
+    total_contracts: number
+    active_contracts: number
+    expiring_in_30_days: number
+    high_risk_contracts: number
+    open_risks: number
+    portfolio_value: string
   }
-
-  const riskDistribution = RISK_ORDER.map((level) => ({
-    level,
-    count: live.filter((c) => c.riskLevel === level).length,
-  }))
-
-  const typeCounts = new Map<ContractType, number>()
-  for (const c of contracts) typeCounts.set(c.contractType, (typeCounts.get(c.contractType) ?? 0) + 1)
-  const contractsByType = [...typeCounts].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count)
-
-  // Bucket expiry dates into the next 12 calendar months.
-  const now = new Date()
-  const expiryTimeline = Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
-    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    const expiring = live.filter((c) => c.expiryDate?.startsWith(month) && daysUntil(c.expiryDate) >= 0)
-    return {
-      month,
-      label: d.toLocaleDateString('en-IN', { month: 'short' }),
-      count: expiring.length,
-      titles: expiring.map((c) => c.title),
-    }
-  })
-
-  const upcomingDeadlines = db.reminders
-    .filter((r) => r.status === 'pending' && daysUntil(r.dueDate) <= 30)
-    .sort((a, b) => parseDate(a.dueDate).getTime() - parseDate(b.dueDate).getTime())
-    .map((r) => ({ ...r, contractTitle: r.contractId ? (titleById.get(r.contractId) ?? null) : null }))
-
-  const needsAttention = live
-    .filter((c) => c.riskScore !== null)
-    .sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0))
-    .slice(0, 5)
-
-  return {
-    stats,
-    riskDistribution,
-    contractsByType,
-    expiryTimeline,
-    upcomingDeadlines,
-    needsAttention,
-    recentActivity: mockActivity,
-  }
+  risk_distribution: { level: RiskLevel; count: number }[]
+  contracts_by_type: { type: ContractType; count: number }[]
+  expiry_timeline: { month: string; count: number; titles: string[] }[]
+  upcoming_deadlines: (ApiReminder & { contract_title: string | null })[]
+  needs_attention: ApiContract[]
+  recent_activity: ApiActivity[]
 }
 
+/** "2027-01" → "Jan" (the API sends the month; the reader's language decides how it looks). */
+function monthLabel(month: string): string {
+  const [year, m] = month.split('-').map(Number)
+  return new Date(year!, m! - 1, 1).toLocaleDateString('en-IN', { month: 'short' })
+}
+
+// Several parts of the screen want the dashboard at the same moment (the page, the notifications bell): while one
+// request is on its way, the others share it instead of asking again.
+let inFlight: Promise<DashboardData> | null = null
+
+export function getDashboard(): Promise<DashboardData> {
+  inFlight ??= api
+    .get<ApiDashboard>('/dashboard')
+    .then((d) => ({
+      stats: {
+        totalContracts: d.stats.total_contracts,
+        activeContracts: d.stats.active_contracts,
+        expiringIn30Days: d.stats.expiring_in_30_days,
+        highRiskContracts: d.stats.high_risk_contracts,
+        openRisks: d.stats.open_risks,
+        portfolioValue: decimal(d.stats.portfolio_value) ?? 0,
+      },
+      riskDistribution: d.risk_distribution,
+      contractsByType: d.contracts_by_type,
+      expiryTimeline: d.expiry_timeline.map((e) => ({ ...e, label: monthLabel(e.month) })),
+      upcomingDeadlines: d.upcoming_deadlines.map((r) => ({ ...toReminder(r), contractTitle: r.contract_title })),
+      needsAttention: d.needs_attention.map(toContract),
+      recentActivity: d.recent_activity.map(toActivity).filter((a): a is Activity => a !== null),
+    }))
+    .finally(() => {
+      inFlight = null
+    })
+  return inFlight
+}

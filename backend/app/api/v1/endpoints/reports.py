@@ -24,7 +24,7 @@ ReportId = Annotated[int, Path(gt=0)]
 
 @router.post("", response_model=ReportOut, status_code=status.HTTP_201_CREATED, summary="Make a report")
 def create_report(body: ReportCreate, user: CurrentUser, db: DbSession):
-    return service.create_report(db, user, body.kind, body.contract_id)
+    return service.create_report(db, user, body.kind, body.contract_id, body.sections)
 
 
 @router.get("", response_model=list[ReportRow], summary="My reports")

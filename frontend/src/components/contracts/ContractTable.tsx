@@ -98,7 +98,7 @@ export function ContractTable({ contracts, selected, onToggleSelect, onToggleSel
                     {c.title}
                   </Link>
                   <p className="max-w-44 truncate text-xs text-fg-muted xl:max-w-80">
-                    {contractTypeLabels[c.contractType]} · {c.counterparty}
+                    {[contractTypeLabels[c.contractType], c.counterparty].filter(Boolean).join(' · ')}
                   </p>
                 </td>
                 <td className="px-2 py-3 xl:px-3">

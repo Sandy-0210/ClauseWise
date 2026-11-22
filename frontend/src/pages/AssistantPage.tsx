@@ -151,8 +151,10 @@ export function AssistantPage() {
           controller.signal,
         )
         setSession((cur) => (cur && cur.id === sid ? { ...cur, messages: assistant ? [...cur.messages, user, assistant] : [...cur.messages, user] } : cur))
-      } catch {
-        toast.error('Something went wrong while answering. Please try again.')
+      } catch (e) {
+        // Nothing was saved (e.g. Ollama or the search index isn't running): say why and give the question back.
+        setInput((current) => current || question)
+        toast.error(errorMessage(e, 'Something went wrong while answering. Please try again.'), { duration: 6000 })
       } finally {
         abortRef.current = null
         setPending(null)
@@ -225,6 +227,7 @@ export function AssistantPage() {
   }
 
   const openSource = async (src: ChatSource) => {
+    if (src.contractId === null) return toast.error('That contract was deleted after this answer; the quoted passage is all that is left.')
     const details = await getContractDetails(src.contractId).catch(() => null)
     const doc = details?.documents.find((d) => d.id === src.documentId) ?? details?.documents[0]
     if (!doc) return toast.error('That document is no longer available.')

@@ -60,9 +60,18 @@ export function DetailsHeader({ contract: c, onToggleFavorite, onEdit, onAddRemi
             {c.riskLevel && <RiskBadge level={c.riskLevel} />}
           </div>
           <p className="mt-2 text-sm text-fg-muted">
-            With <span className="font-medium text-fg">{c.counterparty}</span>
-            {c.contractValue !== null && <> · {formatCompactINR(c.contractValue)}</>}
-            {c.expiryDate && <> · Ends {formatDate(c.expiryDate)}</>}
+            {[
+              c.counterparty && <>With <span className="font-medium text-fg">{c.counterparty}</span></>,
+              c.contractValue !== null && formatCompactINR(c.contractValue),
+              c.expiryDate && `Ends ${formatDate(c.expiryDate)}`,
+            ]
+              .filter(Boolean)
+              .map((part, i) => (
+                <span key={i}>
+                  {i > 0 && ' · '}
+                  {part}
+                </span>
+              ))}
           </p>
         </div>
 

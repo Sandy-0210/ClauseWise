@@ -16,10 +16,11 @@ import type { TimelineEvent } from '@/lib/timeline'
 import { errorMessage } from '@/hooks/useAsync'
 import { useContractDetails } from '@/hooks/useContractDetails'
 import { cn } from '@/lib/utils'
-import { deleteContracts, restoreContract, setContractsStatus, toggleFavorite } from '@/services/contracts'
-import { updateContract, updateRiskStatus, verifyEntity, type ContractPatch } from '@/services/contractDetails'
+import { archiveContracts, deleteContracts, restoreContract, toggleFavorite } from '@/services/contracts'
+import { analysedDocument, explainClauseAgain, saveClauseExplanation, updateContract, updateRiskStatus, verifyEntity, type ContractPatch } from '@/services/contractDetails'
+import { reprocessDocument } from '@/services/documents'
 import { createReminder, type ReminderInput } from '@/services/reminders'
-import type { ContractDetails, RiskReviewStatus } from '@/types'
+import type { Clause, ContractDetails, ContractDocument, RiskReviewStatus } from '@/types'
 
 type TabValue = 'overview' | 'clauses' | 'risks' | 'documents' | 'timeline'
 const TABS: TabValue[] = ['overview', 'clauses', 'risks', 'documents', 'timeline']
@@ -42,22 +43,29 @@ function DetailsSkeleton() {
   )
 }
 
-/** Shown while a freshly uploaded contract is still being analysed (FR-2.4 processing stages). */
-function ProcessingCard() {
-  const stages = ['Uploaded', 'Extracting text', 'Splitting into chunks', 'Creating embeddings', 'AI analysis']
-  const current = 3
+const STAGES: { status: ContractDocument['status']; label: string }[] = [
+  { status: 'uploaded', label: 'Uploaded' },
+  { status: 'extracting', label: 'Extracting text' },
+  { status: 'chunking', label: 'Splitting into passages' },
+  { status: 'embedding', label: 'Indexing for search' },
+  { status: 'analyzing', label: 'AI analysis' },
+]
+
+/** Shown while a freshly uploaded contract is still being analysed (FR-2.4): the document's real stage, from the API. */
+function ProcessingCard({ document: doc }: { document: ContractDocument | null }) {
+  const current = Math.max(0, STAGES.findIndex((s) => s.status === doc?.status))
   return (
     <Card className="p-6">
       <div className="flex items-center gap-3">
         <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
         <div>
           <h2 className="font-semibold">Analysing this contract…</h2>
-          <p className="text-sm text-fg-muted">This usually takes under a minute. You can leave this page — we'll keep working.</p>
+          <p className="text-sm text-fg-muted">This usually takes about a minute. You can leave this page — we'll keep working.</p>
         </div>
       </div>
       <ol className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-5">
-        {stages.map((s, i) => (
-          <li key={s} className="flex items-center gap-2 sm:flex-col sm:items-start">
+        {STAGES.map((s, i) => (
+          <li key={s.status} className="flex items-center gap-2 sm:flex-col sm:items-start">
             <span
               className={cn(
                 'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
@@ -67,7 +75,7 @@ function ProcessingCard() {
               {i < current ? <Check className="size-3.5" aria-hidden /> : i + 1}
             </span>
             <span className={cn('text-sm', i <= current ? 'text-fg' : 'text-fg-subtle')}>
-              {s}
+              {s.label}
               {i === current && <span className="sr-only"> (in progress)</span>}
             </span>
           </li>
@@ -106,6 +114,14 @@ export function ContractDetailsPage() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
+  // While the contract is being analysed, look again every 3 s; the full analysis appears when it's done.
+  const isProcessing = state.status === 'ready' && state.data.contract.status === 'processing'
+  useEffect(() => {
+    if (!isProcessing) return
+    const timer = setInterval(reload, 3000)
+    return () => clearInterval(timer)
+  }, [isProcessing, reload])
+
   if (state.status === 'loading') return <DetailsSkeleton />
 
   if (state.status === 'not_found') {
@@ -137,10 +153,11 @@ export function ContractDetailsPage() {
   const c = data.contract
   const processing = c.status === 'processing'
   const failed = c.status === 'draft'
-  const firstDoc = data.documents[0]
+  // "p. 3" chips open the document the analysis came from (the newest finished version).
+  const sourceDoc = analysedDocument(data)
 
   // ---------- actions ----------
-  const openPage = (page: number) => firstDoc && setPreview({ docId: firstDoc.id, page })
+  const openPage = (page: number) => sourceDoc && setPreview({ docId: sourceDoc.id, page })
 
   const openReminder = (event?: TimelineEvent) =>
     setReminder({
@@ -193,7 +210,7 @@ export function ContractDetailsPage() {
     setVerified(true) // optimistic
     return attempt(
       async () => {
-        await verifyEntity(c.id, entityId)
+        await verifyEntity(entityId)
         toast.success('Marked as correct')
       },
       () => setVerified(was),
@@ -206,12 +223,43 @@ export function ContractDetailsPage() {
     setStatus(status) // optimistic
     return attempt(
       async () => {
-        await updateRiskStatus(c.id, riskId, status)
+        const open = await updateRiskStatus(riskId, status)
+        patch((d) => ({ ...d, contract: { ...d.contract, openRisks: open } }))
         toast.success(status === 'open' ? 'Risk reopened' : `Risk marked ${status}`)
       },
       () => setStatus(was),
     )
   }
+
+  const replaceClause = (updated: Clause) => patch((d) => ({ ...d, clauses: d.clauses.map((x) => (x.id === updated.id ? updated : x)) }))
+
+  const onExplainAgain = async (clauseId: number) => {
+    try {
+      replaceClause(await explainClauseAgain(clauseId))
+      toast.success('New explanation written — check it against the clause')
+    } catch (e) {
+      // e.g. EXPLANATION_FAILED: the AI's text had a number that isn't in the clause, so it wasn't kept.
+      toast.error(errorMessage(e), { duration: 6000 })
+    }
+  }
+
+  const onSaveExplanation = async (clauseId: number, text: string) => {
+    try {
+      replaceClause(await saveClauseExplanation(clauseId, text))
+      toast.success('Your explanation was saved')
+    } catch (e) {
+      toast.error(errorMessage(e))
+      throw e // keep the editor open with the text
+    }
+  }
+
+  const onRetryProcessing = () =>
+    attempt(async () => {
+      if (!sourceDoc) return
+      await reprocessDocument(sourceDoc.id)
+      reload()
+      toast.success('Processing again')
+    })
 
   const onCreateReminder = async (draft: ReminderInput) => {
     let created
@@ -228,9 +276,9 @@ export function ContractDetailsPage() {
 
   const onArchive = () =>
     attempt(async () => {
-      const previous = await setContractsStatus([c.id], 'archived')
+      await archiveContracts([c.id])
       patch((d) => ({ ...d, contract: { ...d.contract, status: 'archived' } }))
-      toast.success(`Archived (was ${previous[c.id]?.replace('_', ' ')})`)
+      toast.success('Contract archived')
     })
 
   const onRestore = () =>
@@ -280,16 +328,21 @@ export function ContractDetailsPage() {
       {processing || failed ? (
         <div className="space-y-4">
           {processing ? (
-            <ProcessingCard />
+            <ProcessingCard document={data.documents.find((d) => !['completed', 'failed'].includes(d.status)) ?? sourceDoc} />
           ) : (
             <Card className="flex flex-col gap-3 border-danger/30 p-6 sm:flex-row sm:items-center">
               <AlertTriangle className="size-5 shrink-0 text-danger-soft-fg" aria-hidden />
               <div className="flex-1">
                 <h2 className="font-semibold">We couldn't analyse this document</h2>
-                <p className="text-sm text-fg-muted">The PDF may be damaged. Export it again from the original app and upload the new file.</p>
+                <p className="text-sm text-fg-muted">
+                  The text couldn't be read (it may be an image-only or damaged PDF). Try again, or export it again from the original app and upload the new file.
+                </p>
               </div>
-              <Link to={`/upload?contract=${c.id}`}>
-                <Button variant="outline">Upload again</Button>
+              <Button variant="outline" onClick={onRetryProcessing}>
+                Try again
+              </Button>
+              <Link to="/documents?status=failed">
+                <Button variant="ghost">See why</Button>
               </Link>
             </Card>
           )}
@@ -312,7 +365,9 @@ export function ContractDetailsPage() {
           {tab === 'overview' && (
             <OverviewTab data={data} onOpenPage={openPage} onVerifyEntity={onVerify} onAddReminder={() => openReminder()} onGoToRisks={() => setTab('risks')} />
           )}
-          {tab === 'clauses' && <ClausesTab data={data} onOpenPage={openPage} onGoToRisks={() => setTab('risks')} />}
+          {tab === 'clauses' && (
+            <ClausesTab data={data} onOpenPage={openPage} onGoToRisks={() => setTab('risks')} onExplainAgain={onExplainAgain} onSaveExplanation={onSaveExplanation} />
+          )}
           {tab === 'risks' && <RisksTab data={data} onOpenPage={openPage} onChangeStatus={onRiskStatus} />}
           {tab === 'documents' && <DocumentsTab data={data} onPreview={(docId) => setPreview({ docId, page: 1 })} />}
           {tab === 'timeline' && <TimelineTab data={data} onRemind={openReminder} />}

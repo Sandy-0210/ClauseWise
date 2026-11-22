@@ -1,60 +1,35 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, Eye, EyeOff, MailCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Info, KeyRound } from 'lucide-react'
 import { Button, Checkbox, Input } from '@/components/ui'
-import { DEMO_PASSWORD, mockUser } from '@/mocks/user'
-import { LockedError, login, requestPasswordReset } from '@/services/auth'
+import { lastSignOutReason, LockedError, login } from '@/services/auth'
 import { EMAIL_PATTERN, ValidationError } from '@/services/settings'
 
-function ForgotPassword({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
-  const [email, setEmail] = useState(initialEmail)
-  const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      await requestPasswordReset(email)
-      setSent(true)
-    } catch (err) {
-      setError(err instanceof ValidationError ? err.message : 'Something went wrong.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+/**
+ * "Forgot password?" — honest for now: there is no email service in this project yet (no SMTP account, nothing that
+ * could send a reset link), so instead of pretending "we've sent you an email", say what to do.
+ */
+function ForgotPassword({ onBack }: { onBack: () => void }) {
   return (
     <div>
       <button onClick={onBack} className="mb-6 inline-flex cursor-pointer items-center gap-1.5 text-sm text-fg-muted hover:text-fg">
         <ArrowLeft className="size-4" aria-hidden /> Back to sign in
       </button>
-      {sent ? (
-        <div role="status">
-          <MailCheck className="mb-4 size-10 text-success" aria-hidden />
-          <h1 className="text-2xl font-semibold tracking-tight">Check your email</h1>
-          {/* Same message whether or not the account exists (no account enumeration). */}
-          <p className="mt-2 text-sm text-fg-muted">
-            If an account exists for <span className="font-medium text-fg">{email.trim()}</span>, we've sent a link to reset the password. It expires in 30 minutes.
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={submit} noValidate>
-          <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
-          <p className="mt-2 mb-6 text-sm text-fg-muted">Enter your email and we'll send you a reset link.</p>
-          <Input label="Email" type="email" autoComplete="email" value={email} onChange={(e) => {
-              setEmail(e.target.value)
-              setError(null)
-            }} error={error ?? undefined} autoFocus />
-          <Button type="submit" className="mt-5 w-full" loading={busy}>
-            Send reset link
-          </Button>
-        </form>
-      )}
+      <div role="status">
+        <KeyRound className="mb-4 size-10 text-fg-subtle" aria-hidden />
+        <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
+        <p className="mt-2 text-sm text-fg-muted">
+          Password reset by email isn't available yet. If you're signed in on another device, change the password in{' '}
+          <span className="font-medium text-fg">Settings → Security</span>. Otherwise, ask the person who runs this ClauseWise
+          installation to reset it for you.
+        </p>
+      </div>
     </div>
   )
 }
+
+/** The account `python -m scripts.seed` creates (backend/seed/sample_data.json). Its password is never in frontend code. */
+const DEMO_EMAIL = 'priya.sharma@example.com'
 
 export function LoginPage() {
   const location = useLocation()
@@ -82,7 +57,7 @@ export function LoginPage() {
     document.title = 'Sign in · ClauseWise'
   }, [])
 
-  if (forgot) return <ForgotPassword initialEmail={email} onBack={() => setForgot(false)} />
+  if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -111,6 +86,14 @@ export function LoginPage() {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
       <p className="mt-2 text-sm text-fg-muted">{cameFrom ? 'Sign in to continue where you left off.' : 'Sign in to your ClauseWise account.'}</p>
+
+      {/* The session ended on its own (expired, signed out on another device, password changed elsewhere). */}
+      {lastSignOutReason === 'expired' && !errors.form && lockedFor === 0 && (
+        <p role="status" className="mt-6 flex gap-2 rounded-lg bg-surface-muted px-3 py-2.5 text-sm text-fg-muted">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Your session ended. Please sign in again.
+        </p>
+      )}
 
       {(errors.form || lockedFor > 0) && (
         <p role="alert" className="mt-6 flex gap-2 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger-soft-fg">
@@ -167,17 +150,18 @@ export function LoginPage() {
       {import.meta.env.DEV && (
         <div className="mt-8 rounded-xl border border-dashed border-border-strong p-4 text-xs text-fg-muted">
           <p className="font-medium text-fg">Demo account (development only)</p>
-          <p className="mt-1">{mockUser.email}</p>
+          <p className="mt-1">
+            {DEMO_EMAIL} · the password is <code className="font-mono">SEED_DEMO_PASSWORD</code> in <code className="font-mono">backend/.env</code>
+          </p>
           <button
             type="button"
             onClick={() => {
-              setEmail(mockUser.email)
-              setPassword(DEMO_PASSWORD)
+              setEmail(DEMO_EMAIL)
               setErrors({})
             }}
             className="mt-2 cursor-pointer font-medium text-primary hover:underline"
           >
-            Fill in the demo account
+            Fill in the demo email
           </button>
         </div>
       )}

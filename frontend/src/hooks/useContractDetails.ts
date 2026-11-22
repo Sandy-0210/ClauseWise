@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useDataVersion } from '@/hooks/useDataVersion'
 import { getContractDetails, NotFoundError } from '@/services/contractDetails'
 import type { ContractDetails } from '@/types'
 
@@ -16,7 +17,9 @@ type State =
 export function useContractDetails(id: number) {
   const [result, setResult] = useState<{ key: string; state: State } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const key = `${id}#${reloadKey}`
+  // Also reload when its documents or reminders change elsewhere (an upload finished, a reminder completed).
+  const changes = useDataVersion(['documents', 'reminders'])
+  const key = `${id}#${reloadKey}#${changes}`
 
   useEffect(() => {
     let ignore = false

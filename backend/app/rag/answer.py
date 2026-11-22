@@ -17,6 +17,7 @@ close its own fence and pretend to be the system.
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 from collections.abc import Iterator
@@ -27,6 +28,8 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.rag.llm import LLM, get_llm
 from app.rag.retrieval import Retrieval, Source, retrieve
+
+logger = logging.getLogger(__name__)
 
 NOT_FOUND_ANSWER = ("I couldn't find this in your selected documents. Try rephrasing the question, or check that the right "
                     "contracts are selected.")
@@ -63,6 +66,8 @@ REFUSAL_PHRASES = ("not_in_documents", "not in documents", "the sources do not",
                    "does not specify", "do not specify")
 NUMBER = re.compile(r"\d[\d,.]*\d|\d")
 ATTRIBUTION_COVERAGE = 0.7  # share of the answer's key words that must be in ONE source to cite it for the model
+# A cited sentence is moved to another source only if that source covers clearly more of the sentence (step 7.6).
+CORRECTION_MARGIN = 0.2
 
 
 @dataclass
@@ -75,6 +80,7 @@ class Answer:
     llm: str | None = None
     latency_ms: int = 0
     citation_added: bool = False  # the model forgot to cite; ClauseWise matched the answer to one source and added [n]
+    citations_moved: int = 0  # markers the model put on the wrong passage, moved to the one the sentence came from
 
     @property
     def grounded(self) -> bool:
@@ -97,6 +103,13 @@ def is_refusal(text: str) -> bool:
     return SENTINEL.lower() in lowered.replace(" ", "_") or (not CITATION.search(text) and any(p in lowered for p in REFUSAL_PHRASES))
 
 
+def could_be_refusal(text: str) -> bool:
+    """The text so far is the refusal code, or could still become it ("NOT_IN_DO…"). Found live in 7.6: those letters were
+    streamed to the screen, and a Stop at that moment saved them as the answer."""
+    t = text.strip().upper().replace(" ", "_")
+    return bool(t) and (SENTINEL.startswith(t) or t.startswith(SENTINEL))
+
+
 def cite(text: str, sources: list[Source]) -> tuple[str, list[tuple[int, Source]]]:
     """Keep only citation numbers that exist; return the text with invalid markers removed and the cited sources in order."""
     used: list[int] = []
@@ -108,6 +121,48 @@ def cite(text: str, sources: list[Source]) -> tuple[str, list[tuple[int, Source]
 
     cleaned = re.sub(r"[ \t]+([.,;:])", r"\1", CITATION.sub(keep, text)).strip()
     return cleaned, [(n, sources[n - 1]) for n in sorted(used)]
+
+
+def _support(sentence: str, source: Source) -> float:
+    """How well one source backs one sentence: -1 if a number in the sentence is missing from it, else the share of
+    the sentence's key words it contains."""
+    from app.rag.retrieval import coverage
+
+    if not set(NUMBER.findall(sentence)) <= set(NUMBER.findall(source.content)):
+        return -1.0
+    return coverage(sentence, [source.content])
+
+
+def correct_citations(text: str, sources: list[Source]) -> tuple[str, int]:
+    """
+    Found live in 7.6: llama3 quoted "two (2) months' written notice" word for word from one passage but put the [2] of
+    the passage next to it, so the evidence card showed the lock-in clause. For each sentence with ONE marker: if the
+    cited source doesn't back it (a number missing, or few of its words) and another source clearly does — all its
+    numbers and at least CORRECTION_MARGIN more of its words — the marker moves there. The text itself never changes.
+    → (text, how many markers moved)
+    """
+    moved = 0
+
+    def fix(match: re.Match) -> str:
+        nonlocal moved
+        if "," in match.group(1):
+            return match.group(0)  # [1, 2]: the model says the sentence uses both; leave it
+        end = match.start()
+        while end > 0 and text[end - 1] in " .!?":  # "notice. [2]": the sentence is the one before the marker
+            end -= 1
+        start = max(text.rfind(c, 0, end) for c in ".!?\n") + 1
+        sentence = CITATION.sub("", text[start:end])
+        n = int(match.group(1))
+        if len(sentence.split()) < 4 or not 1 <= n <= len(sources):
+            return match.group(0)
+        current = _support(sentence, sources[n - 1])
+        best, best_score = max(((i, _support(sentence, s)) for i, s in enumerate(sources, 1)), key=lambda x: x[1])
+        if best != n and best_score >= ATTRIBUTION_COVERAGE and best_score >= current + CORRECTION_MARGIN:
+            moved += 1
+            return f"[{best}]"
+        return match.group(0)
+
+    return CITATION.sub(fix, text), moved
 
 
 def attribute(text: str, sources: list[Source]) -> int | None:
@@ -136,7 +191,11 @@ def finish(question: str, text: str, retrieval: Retrieval, llm: LLM, started: fl
         return Answer(question, NOT_FOUND_ANSWER, "not_found", [], retrieval, llm.name, latency)
     cleaned, cited = cite(text, retrieval.sources)
     if cited:
-        return Answer(question, cleaned, "answered", cited, retrieval, llm.name, latency)
+        cleaned, moved = correct_citations(cleaned, retrieval.sources)
+        if moved:
+            cleaned, cited = cite(cleaned, retrieval.sources)
+            logger.info("Moved %d citation(s) to the passage the sentence came from", moved)
+        return Answer(question, cleaned, "answered", cited, retrieval, llm.name, latency, citations_moved=moved)
     number = attribute(cleaned, retrieval.sources)
     if number is None:
         return Answer(question, cleaned, "uncited", [], retrieval, llm.name, latency)
@@ -179,7 +238,17 @@ def stream_answer(db: Session, user_id: int, question: str, contract_ids: list[i
         return
     model = llm or get_llm(s)
     pieces: list[str] = []
+    sent = 0  # characters already streamed to the client
     for piece in model.stream(SYSTEM_PROMPT, build_prompt(question, retrieval.sources, history)):
         pieces.append(piece)
-        yield "token", piece
-    yield "done", finish(question, "".join(pieces), retrieval, model, started)
+        so_far = "".join(pieces)
+        if could_be_refusal(so_far):
+            continue  # hold back "NOT_IN_DOCUMENTS" (or its beginning): the reader gets the friendly sentence instead
+        yield "token", so_far[sent:]
+        sent = len(so_far)
+    result = finish(question, "".join(pieces), retrieval, model, started)
+    if result.status == "not_found" and sent == 0:
+        yield "token", result.text
+    elif sent < len("".join(pieces)) and result.status != "not_found":
+        yield "token", "".join(pieces)[sent:]  # held back, but it turned out to be an answer after all
+    yield "done", result

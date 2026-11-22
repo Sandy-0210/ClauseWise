@@ -253,3 +253,70 @@ def test_every_endpoint_requires_sign_in_except_the_public_list(client: TestClie
     unprotected = {key for key, op in operations.items() if not op.get("security")}
     assert unprotected == PUBLIC_ENDPOINTS
     assert len(operations) > len(PUBLIC_ENDPOINTS)
+
+
+# ---------- step 7.1: the refresh token in an httpOnly cookie (decision D10) ----------
+
+
+def refresh_cookie_header(response) -> str:
+    return next(v for k, v in response.headers.multi_items() if k == "set-cookie" and v.startswith("cw_refresh="))
+
+
+@pytest.mark.parametrize("remember, persistent", [(False, False), (True, True)])
+def test_cookie_login_hides_the_refresh_token_from_scripts(client: TestClient, user_id: int, remember: bool, persistent: bool):
+    response = login(client, refresh_in_cookie=True, remember_me=remember)
+    assert response.status_code == 200 and response.json()["refresh_token"] is None  # not in the JSON a script can read
+    cookie = refresh_cookie_header(response).lower()
+    assert all(part in cookie for part in ("httponly", "samesite=strict", "path=/api/v1/auth"))
+    assert "secure" not in cookie  # development and tests run on http://
+    assert ("max-age=" in cookie) is persistent  # a normal sign-in ends when the browser closes
+
+
+def test_cookie_refresh_rotates_the_cookie(client: TestClient, db: Session, user_id: int):
+    login(client, refresh_in_cookie=True)
+    first = client.cookies.get("cw_refresh")
+    response = client.post(f"{AUTH}/refresh")  # no body: the browser sends the cookie by itself
+    assert response.status_code == 200 and response.json()["refresh_token"] is None
+    assert client.get(f"{AUTH}/me", headers=bearer(response.json()["access_token"])).status_code == 200
+    second = client.cookies.get("cw_refresh")
+    assert second and second != first
+    assert db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(first))).revoked_at is not None
+
+
+def test_a_dead_cookie_is_removed(client: TestClient, user_id: int):
+    client.cookies.set("cw_refresh", "x" * 43, domain="testserver.local", path="/api/v1/auth")
+    response = client.post(f"{AUTH}/refresh")
+    assert "cw_refresh=" in response.request.headers.get("cookie", "")  # the dead cookie was really sent
+    assert response.status_code == 401 and response.json()["error"]["code"] == "INVALID_REFRESH_TOKEN"
+    assert "max-age=0" in refresh_cookie_header(response).lower()  # the browser deletes it
+    assert response.headers.get("x-request-id")
+    nothing = client.post(f"{AUTH}/refresh")
+    assert nothing.status_code == 401
+
+
+def test_cookie_logout_revokes_and_clears(client: TestClient, user_id: int):
+    login(client, refresh_in_cookie=True)
+    token = client.cookies.get("cw_refresh")
+    response = client.post(f"{AUTH}/logout")
+    assert response.status_code == 204 and "max-age=0" in refresh_cookie_header(response).lower()
+    client.cookies.clear()
+    client.cookies.set("cw_refresh", token, domain="testserver.local", path="/api/v1/auth")
+    again = client.post(f"{AUTH}/refresh")
+    assert again.request.headers.get("cookie") == f"cw_refresh={token}"
+    assert again.status_code == 401  # signed out for real, not just a forgotten cookie
+
+
+def test_body_tokens_still_work_and_win_over_the_cookie(client: TestClient, user_id: int):
+    """Postman and other API clients keep the Phase 3 behaviour."""
+    plain = login(client).json()
+    assert plain["refresh_token"] and "cw_refresh" not in client.cookies
+    login(client, refresh_in_cookie=True)
+    rotated = client.post(f"{AUTH}/refresh", json={"refresh_token": plain["refresh_token"]})
+    assert rotated.status_code == 200 and rotated.json()["refresh_token"]  # body in → body out
+    assert client.post(f"{AUTH}/logout", json={"refresh_token": rotated.json()["refresh_token"]}).status_code == 204
+
+
+def test_the_cookie_is_https_only_in_production(client: TestClient, user_id: int, monkeypatch: pytest.MonkeyPatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    assert "; secure" in refresh_cookie_header(login(client, refresh_in_cookie=True)).lower()

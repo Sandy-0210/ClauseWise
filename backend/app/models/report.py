@@ -30,6 +30,12 @@ class Report(Base):
     file_path: Mapped[str | None] = mapped_column(String(255))  # if a PDF is stored server-side later
     generated_at: Mapped[datetime] = mapped_column(UtcDateTime, server_default=CURRENT_TIMESTAMP, nullable=False)
 
+    @property
+    def risk_level(self) -> str | None:
+        """A contract report's risk level when it was made (for the reports list, step 7.7)."""
+        contract = (self.content or {}).get("contract") or {}
+        return contract.get("riskLevel")
+
 
 class ActivityLog(Base):
     """Powers the Dashboard's "Recent activity" and the AI-result notifications."""

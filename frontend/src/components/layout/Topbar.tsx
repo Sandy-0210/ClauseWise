@@ -230,7 +230,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                 <button
                   onClick={() => {
                     closeMenu()
-                    logout('user') // RequireAuth then redirects to a fresh /login (Phase 7: also POST /auth/logout)
+                    logout('user') // tells the API (POST /auth/logout, cookie); RequireAuth then redirects to a fresh /login
                     toast.success('Signed out')
                   }}
                   className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger-soft-fg hover:bg-danger-soft"

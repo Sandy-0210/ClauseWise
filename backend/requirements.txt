@@ -36,5 +36,6 @@ PyJWT==2.15.1              # signs and checks JSON Web Tokens (login sessions)
 
 # Testing and code quality
 pytest==9.2.0
+pytest-cov==7.1.0         # coverage: which lines the tests run (step 8.1)
 fpdf2==2.9.0               # writes the sample contract PDFs (scripts/make_samples.py) and test PDFs
 ruff==0.17.5               # linter: unused imports, undefined names, common bugs

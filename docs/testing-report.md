@@ -4,6 +4,7 @@
 |---|---|---|
 | 0.2 | Phase 1 frontend tested manually and with automated audits (see log) | 2026-11-13 |
 | 0.3 | Phase 2: automated database test suite (pytest, 46 tests) | 2026-11-13 |
+| 0.4 | Phase 8.1: coverage measured, strategy test cases traced to real tests, gap list (§3) | 2026-11-24 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -47,7 +48,7 @@ Many fast unit tests, fewer integration tests, a handful of end-to-end tests.
 | T-SEC-01 | User B requests User A's contract by ID | 404 |
 | T-SEC-02 | User B asks chat question; retrieval returns only B's chunks | No A chunks in sources |
 | T-DOC-01 | Upload `.exe` renamed to `.pdf` | 400 (magic-byte check) |
-| T-DOC-02 | Upload 25 MB PDF | 413 |
+| T-DOC-02 | Upload a PDF over the size limit (`MAX_UPLOAD_MB`, 20 MB) | 413 |
 | T-DOC-03 | Scanned PDF | OCR used; text extracted; `is_scanned = true` |
 | T-RAG-01 | "What is the monthly rent?" on sample rental agreement | Correct amount, cites correct page |
 | T-RAG-02 | "What is the CEO's salary?" on rental agreement | "Documents do not specify this" |
@@ -60,11 +61,12 @@ Many fast unit tests, fewer integration tests, a handful of end-to-end tests.
 ### 1.5 Commands
 ```bash
 # frontend
-cd frontend && npm run lint && npm run test && npm run build
+cd frontend && npm run lint && npm test && npm run build
+npm run test:coverage          # step 8.1: coverage of src/
 # backend
-cd backend && source .venv/bin/activate && pytest -v --cov=app
+cd backend && source .venv/bin/activate && pytest -q --cov   # coverage settings in pyproject.toml (step 8.1)
 # RAG evaluation
-python -m tests.rag_eval.run
+python -m scripts.rag_eval --answers --llm llama3
 ```
 
 ## 2. Test Execution Log
@@ -156,3 +158,54 @@ python -m tests.rag_eval.run
 | 2026-11-19 | 7.7 (reports) | `npm test`; `npm run build`; `npm run lint`; `pytest -q` ×12 (5 in a row after the fix); `ruff check .`; live in the browser with a throw-away account (rental + service agreement analysed; account deleted at the end) | ✅ after fix | Vitest 60 passed (+2: what is sent for a contract report with sections and for a portfolio report, list with risk levels, missing report → null). Backend 601 passed (+3: chosen sections kept in printed order and an unknown one refused, key dates incl. notice deadline in date order, list risk level + portfolio expiring with real dates ("today" pinned), versions finished in the same second). **Live:** /reports?contract=… pre-selected the lease after the list loaded; a report without Key terms showed exactly Summary / Risks (4 open) / Clauses / Payments and dates, 8 "AI-written: check against p. N" notes, dates incl. "Last day to give notice 2 Dec 2026" (31 Jan 2027 − 60 days) and "Next: monthly rent 5 Dec 2026"; Save as PDF called the browser's print with the sidebar and top bar hidden in print; Regenerate → a new report (15 → 16) with the same sections; portfolio report listed the lease under "Expiring in the next 90 days" with 31 Jan 2027; the list showed both contract reports with "High"; delete via the dialog; a missing report showed "Report not found"; console clean. **Found & fixed:** `test_deleting_an_older_version_keeps_the_analysis` (6.8) failed 1 in 5 runs — two versions finishing in the same second looked equally new → tie-break by id; afterwards 5/5 full runs green. Note: MySQL had stopped and was started by the user; an orphaned Vite server from an earlier preview held port 5173 and was stopped. Afterwards: 1 user (demo), demo data as seeded, 0 uploaded files, index in step |
 | 2026-11-20 | 7.8 (mock layer removed, error states) | `tsc -b`; `npm test`; `npm run lint`; `npm run build` + grep of `dist/`; live in the browser with a throw-away account (one analysed NDA; deleted at the end), stopping real services | ✅ | Typecheck, 60 Vitest, lint and build clean after deleting the mock layer; main chunk 240 kB / 75 kB gzipped; `dist/` has no mock data, no `mockDelay` / `answerQuestion` / `simulateFailures`, no old demo password (the only hit was the upload form's "e.g. Prestige Estates" placeholder). **Live:** (1) session ended by the server (cookie sign-out + an invalid access token on the app's own client) → login page with "Your session ended. Please sign in again." and "continue where you left off"; signing in returned to /contracts — the 7.2 gap, now verified; (2) ChromaDB stopped → assistant toast with the API's reason and the question given back, Search "Search isn't available right now"; ChromaDB restarted → Try again showed the NDA (59 %); (3) API stopped → Contracts, Dashboard, Documents, Reminders, Risk Analysis and Reports each "Couldn't load … — The server is having trouble right now. Please try again in a moment." with Try again, still signed in, 0 console errors; API restarted → Try again recovered. Not done: stopping Ollama (the user's app). Notes for Phase 9: the index-down message names a shell command; a reload while the API is down shows the login page. Afterwards: 1 user (demo), demo data as seeded, 0 uploaded files, index in step |
 | 2026-11-20 | 7.9 (Phase 7 final check) | `ruff check .`; `alembic check` (dev + `-x db=test`); `pip check`; `pytest -q`; `tsc -b`; `npm test`; `npm run lint`; `npm run build`; Newman full collection with the whole stack; the full user journey in the browser; overflow check of 15 pages at 375 / 768 / 1280 px; axe-core audit (`runA11y`) in light and dark | ✅ after fixes | Lint clean; no model/database drift on either database; no broken requirements; 601 passed; 0 type errors; 60 Vitest; build ✓; **Newman 0 failures (230 requests incl. polls, 827 assertions, 2 min 52 s)**. **Journey (real screens, throw-away account):** register → empty dashboard → upload "my-flat-lease.pdf" (title and type guessed; Reading text → AI analysis → "“My flat lease” is analysed", bell 1 unread) → View analysis: high risk, 12 clauses, 4 risks, summary → Ask AI: "Rs. 1,50,000 … within thirty (30) days after you hand over the Premises …" [1] My flat lease p. 1 in 11 s → Reminders: 2 automatic + 1 created through the form (badge 1) → Reports: contract report with 5 sections and the not-legal-advice note → Settings: account deleted with the password → login page. **Layout:** 15 pages × 3 widths, nothing wider than the screen; phone screenshots of the Risks tab and a chat read well; light mode screenshots fine. **Accessibility:** 15 app pages 0 violations in dark and light after one fix (selected chip count 4.19:1 in light); login / register 4 violations each (brand panel in dark mode 1.91–2.33:1) → fixed → 0 in both themes. Afterwards: 1 user (demo), demo data as seeded (15 contracts, 67 clauses, 17 risks, 2 chats, 2 reports), 0 uploaded files, index in step, staged test file removed; 1 failed-login row from Newman removed |
+| 2026-11-24 | 8.1 (baseline and coverage) | `pytest -q --cov` (pytest-cov 7.1.0, line + branch); `npm run test:coverage` (@vitest/coverage-v8 4.1.12); `pip check`; grep of the test suite for each strategy test case | ✅ | 601 pytest passed (72 s), backend coverage **97%** (lines 4,770 / 4,895, branches 847 / 918); 60 Vitest passed, frontend `services/` 81% of lines, components / pages / hooks 0% (no component tests yet). 10 strategy test cases: 8 have automated tests, 2 (T-RAG-01/02 answers) are checked by the evaluation script with llama3, not by pytest. Gap list in §3.3 |
+
+## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
+
+**Coverage** says which lines of code ran at least once during the tests. A high number does not prove the code is right (a line can run without its result being checked), but a low number shows exactly where nothing is checked at all.
+
+### 3.1 Coverage today
+
+| Part | Tests | Lines covered | Notes |
+|---|---|---|---|
+| Backend `app/` (all) | 601 pytest | **97%** (4,770 / 4,895 lines; 847 / 918 branches) | line + branch coverage |
+| `api/` endpoints, `models/`, `schemas/` | | 99% | |
+| `services/` | | 98% | |
+| `analysis/`, `processing/` | | 97% / 96% | |
+| `core/` | | 96% | |
+| `rag/` | | 95% | Gemini streaming / timeouts, ChromaDB server unreachable |
+| `workers/` | | 86% | the main loop's error paths; the child process (see 3.3) |
+| `db/session.py` | | 67% | `get_db` is replaced by the test database in every test |
+| Frontend `services/` | 60 Vitest | 81% | the API client 97%; `reminders` 47%, `notifications` 52%, `settings` 61% |
+| Frontend `lib/` | | 12% | `chat.ts` 70%; `format`, `timeline`, `csv`, `pdf` untested |
+| Frontend `components/`, `pages/`, `hooks/` | | **0%** | no component tests yet → step 8.4; whole screens → Playwright in 8.8 |
+
+### 3.2 Strategy test cases → the tests that check them
+
+| ID | Case | Checked by | Status |
+|---|---|---|---|
+| T-AUTH-01 | Register with an existing email → 409 | `tests/api/test_register.py::test_same_email_is_409_even_with_different_case`, `::test_simultaneous_signups_get_409_not_500` | ✅ automated |
+| T-AUTH-02 | Expired token → 401 | `tests/api/test_auth.py::test_expired_token_says_so` (code `TOKEN_EXPIRED`), `::test_bad_tokens_are_rejected` (tampered, other secret, `alg: none`) | ✅ automated |
+| T-SEC-01 | User B asks for user A's contract → 404 | `tests/api/test_contracts.py::test_someone_elses_contract_is_404_like_a_missing_one` + one test per resource (documents, chunks, reminders, chats, sessions) | ✅ per resource; a sweep over **every** endpoint → 8.5 |
+| T-SEC-02 | B's question never retrieves A's passages | `tests/test_retrieval.py::test_never_returns_another_users_passages`, `tests/api/test_chat.py::test_other_users_cannot_see_or_use_a_chat` | ✅ automated; re-run with the real index in 8.7 |
+| T-DOC-01 | `.exe` renamed to `.pdf` → 400 | `tests/api/test_documents.py::test_bad_files_are_refused_and_nothing_is_kept` (also HTML, damaged, empty, password-protected) | ✅ automated |
+| T-DOC-02 | PDF over the size limit → 413 | `tests/api/test_documents.py::test_too_large` (limit lowered to 1 KB to stay fast), `::test_size_guard_rejects_by_content_length_before_reading` | ✅ automated; a real 20 MB file → 8.5 |
+| T-DOC-03 | Scanned PDF → OCR used | `tests/test_extract.py::test_scanned_pdf_is_read_with_ocr`, `tests/test_worker.py::test_scanned_pdf_marks_ocr`, `tests/api/test_processing.py::test_scanned_upload_reports_ocr` | ✅ automated |
+| T-RAG-01 | "What is the monthly rent?" → right amount, right page | retrieval: `tests/test_retrieval.py` (right page, Rs. 27,000); answer: `scripts.rag_eval --answers --llm llama3` | ⚠️ the answer is checked by the evaluation (a real model), not by pytest → re-run in 8.7 |
+| T-RAG-02 | "What is the CEO's salary?" → refused | `eval/rag_cases.json` (refuse, both corpora) in the evaluation; the retrieval gates in `tests/test_retrieval.py` | ⚠️ as above → 8.7 |
+| T-DB-01 | Delete a contract → documents, clauses, risks, chunks, vectors removed | `tests/test_cascades.py`, `tests/test_vector_store.py::test_deleting_a_document_contract_or_account_removes_its_vectors` | ✅ automated; re-checked on a clean database in 8.3 |
+
+Strategy rows with **no** automated test yet: frontend components (8.4), cross-user sweep, upload abuse beyond the cases above, SQL injection, stored script text, `pip-audit` / `npm audit`, secrets in git history (8.5), rate limits (they don't exist yet → 8.6), end-to-end journeys (8.8), performance (8.9).
+
+### 3.3 Gap list (what 8.2 will close)
+
+| # | Where | What is never run by a test | Plan |
+|---|---|---|---|
+| G1 | `workers/processor.py` | the analysis failing after the text was saved ("The text is ready, but the analysis could not be completed"); no LLM available for the analysis; the database going away during the loop (retry after a pause); a cancelled job hitting an error | tests in 8.2 |
+| G2 | `rag/llm.py` (Gemini) | streamed answers, timeouts and connection errors (Gemini has never run live) | fake-server tests in 8.2 |
+| G3 | `rag/vector_store.py` | the ChromaDB server unreachable when the client is created | test in 8.2 |
+| G4 | `services/account.py` | two people taking the same new email at the same moment (profile change) | test in 8.2 (the same case at sign-up is tested) |
+| G5 | `services/chat.py` | saving a stopped answer fails (logged, the server doesn't crash) | test in 8.2 |
+| G6 | `core/storage.py`, `core/security.py` | a stored file that can't be deleted (logged); a damaged password hash (→ "wrong password", not a crash) | tests in 8.2 |
+| G7 | frontend `services/` | reminders, notifications, settings, reports error paths | Vitest in 8.2 |
+| — | `workers/isolated.py` child, `processor.main()`, `db/session.get_db`, Chroma `HttpClient` | the child process runs in another process, which coverage doesn't follow (it **is** tested: `test_isolated_extraction_*`); `main()` is the command-line start; `get_db` is replaced by the test database | accepted, not counted as gaps |

@@ -3,6 +3,12 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 8 — Testing (in progress)
+#### Added
+- Step 8.1: coverage tools (dev only): `pytest-cov` 7.1.0 (`pytest -q --cov`, line + branch, settings in `backend/pyproject.toml`) and `@vitest/coverage-v8` 4.1.12 (`npm run test:coverage`). Baseline: backend 97%, frontend services 81%, components / pages 0%. Each strategy test case is traced to the tests that check it, with a gap list (`docs/testing-report.md` §3).
+#### Changed
+- `docs/testing-report.md`: T-DOC-02 uses the real upload limit (20 MB, not 25 MB) and the commands match the project (`scripts.rag_eval`, coverage commands).
+
 ### Phase 7 — Integration (completed 2026-11-22)
 #### Added
 - Step 7.1: `frontend/src/services/api.ts` — the one HTTP client (`/api/v1` through a Vite proxy, JSON, `ApiError` from the standard error shape, field errors in camelCase, one shared silent refresh on 401 and a retry; "server unreachable" never signs out); `services/mappers.ts` (API records → frontend types, decimal strings → numbers); `services/changes.ts` + `hooks/useDataVersion.ts` ("data changed → reload", decision D11). Vitest with 15 unit tests (`npm test`). Backend: `refresh_in_cookie` on login, refresh and logout read the `cw_refresh` httpOnly cookie when no body is sent (decision D10), setting `REFRESH_COOKIE_SECURE`; 7 tests.

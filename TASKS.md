@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-24 (8.1): coverage measured — backend **97%** (601 pytest, line + branch), frontend services 81% but components / pages / hooks 0% (60 Vitest). 8 of the 10 strategy test cases have automated tests; T-RAG-01/02 answers are checked only by the llama3 evaluation. Gaps for 8.2: worker error paths, Gemini streaming, ChromaDB unreachable, two race / failure paths, frontend service error paths (`docs/testing-report.md` §3).
 - 2026-11-22: **Phase 7 approved** — the frontend runs on the real API end to end (cookie sign-in, uploads, analysis, assistant with streaming and Stop, search by meaning, compare, reports), the mock layer is removed, and the journey, layout and accessibility checks pass. Merged into `main`, tagged `v0.7-integrated`. Next: Phase 8 (testing), after your go-ahead. Carried over: plainer end-user wording for service-down messages (Phase 9); reloading while the API is down shows the login page; "[1-5]" range markers shown as typed; Gemini never run live; risk perspective setting; clean-up of old login attempts / refresh tokens (Phase 9).
 - 2026-11-20 (7.9): the full journey through the real screens with the whole stack — register → upload (real stages, analysed) → contract page → Ask AI (cited answer) → reminder → report → delete account — all passed. 15 pages at 375 / 768 / 1280 px: nothing wider than the screen. axe-core (WCAG 2.1 AA): 0 violations on 15 app pages in light and dark, and on login / register after two contrast fixes (a selected filter chip's count; the sign-in brand panel in dark mode). Automated: 601 pytest, 60 Vitest, Newman 0 failures (827 assertions), lint, build, no migration drift.
 - 2026-11-20 (7.8): the Phase 1 mock layer is gone (`mocks/`, `mockApi`, `mockRag`, `ragEval`, the seed export script); `backend/seed/sample_data.json` is now the one source of the demo data. Error states checked by stopping real services: session ended by the server → "Your session ended" (live at last), search index down → the API's reason in the assistant and on Search, then Try again recovers, API down → every page "Couldn't load … / The server is having trouble" with Try again, still signed in, recovers. Ollama was not stopped (it's the user's app); the same 503 path was exercised with the index down. Phase 9 notes: the index-down message shows a developer command; reloading while the API is down shows the login page until it's back.
@@ -157,6 +158,19 @@ A task is marked **Completed** only after verification.
 | 7.8 | Remove the mock layer (`mocks/`, `mockApi`, `mockRag`, `ragEval`); loading and error states checked against real failures (API down, Ollama down → 503, slow analysis, expired session); `npm run build` + lint | Completed |
 | 7.9 | End-to-end journey in the browser with the whole stack (register → upload → analysis → questions → reminders → report → delete account) at 3 screen sizes and in dark mode, accessibility check; docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 8 — Testing (plan approved 2026-11-24)
+| # | Task | Status |
+|---|---|---|
+| 8.1 | Baseline and coverage: `pytest-cov` and Vitest coverage (dev only); measure today's coverage; link each strategy test case (T-AUTH-01 … T-DB-01) to the test that checks it; gap list | Completed |
+| 8.2 | Backend gaps: unit and integration tests for the weakly covered code and error paths from 8.1; fix what they find | Not Started |
+| 8.3 | Database: every migration up and down on an empty MySQL; constraints and cascades re-checked, incl. T-DB-01 (deleting a contract removes its vectors) | Not Started |
+| 8.4 | React component tests (`@testing-library/react` + `jsdom`, dev only): login / register forms, contract filters, citations in answers, upload stages, empty and error states | Not Started |
+| 8.5 | Security testing: cross-user access on every endpoint, tampered / expired tokens, SQL injection in search and filters, upload abuse, stored script text (XSS), lockout, secrets in git history, `pip-audit` + `npm audit`; fix critical and high | Not Started |
+| 8.6 | Rate limits per IP on register, refresh, upload and AI chat (in-app, no new service); 429 with a clear message shown by the frontend; tests | Not Started |
+| 8.7 | AI evaluation re-run on the final code: RAG answers, analysis, user isolation (T-SEC-02); compared with earlier phases | Not Started |
+| 8.8 | Playwright end-to-end journeys against the full stack: full journey, session ended, service down, mobile width | Not Started |
+| 8.9 | Light performance (20-page PDF per stage, API p95, first answer word); final regression run; testing report; checkpoint, your approval | Not Started |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
@@ -164,7 +178,7 @@ A task is marked **Completed** only after verification.
 | 5 — RAG | Completed |
 | 6 — Advanced AI | Completed |
 | 7 — Integration | Completed |
-| 8 — Testing | Not Started |
+| 8 — Testing | In Progress |
 | 9 — Deployment | Not Started |
 | 10 — Documentation | Not Started |
 

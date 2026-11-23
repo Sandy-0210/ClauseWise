@@ -20,7 +20,12 @@ export default defineConfig({
   },
   preview: { proxy: { '/api': { target: 'http://localhost:8000', changeOrigin: false } } },
   // Unit tests (step 7.1): `npm test`. Plain Node is enough for the API client; files next to the code as *.test.ts.
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+    // Step 8.1: `npm run test:coverage` — which lines of src/ the tests run (report in coverage/, not committed).
+    coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'], exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'], reporter: ['text', 'json-summary'] },
+  },
   build: {
     // Pages are code-split (src/lib/pageLoaders.ts). The main chunk is now mostly framework code
     // (react-dom, react-router, framer-motion) at ~540 kB raw / ~175 kB gzipped. The limit sits just

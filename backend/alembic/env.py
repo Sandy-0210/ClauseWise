@@ -9,6 +9,8 @@ It connects Alembic to two things:
 
 Choose the database with -x:   alembic upgrade head            → clausewise (default)
                                alembic -x db=test upgrade head  → clausewise_test
+                               alembic -x db=migrations …       → clausewise_migrations (step 8.3: kept empty,
+                                                                  for tests/test_migrations.py)
 """
 
 from logging.config import fileConfig
@@ -27,8 +29,8 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-use_test_db = context.get_x_argument(as_dictionary=True).get("db") == "test"
-db_url = get_settings().database_url(test=use_test_db)
+target_db = context.get_x_argument(as_dictionary=True).get("db")
+db_url = get_settings().database_url(test=target_db == "test", migrations=target_db == "migrations")
 
 # Options shared by online and offline mode.
 COMPARE_OPTIONS = dict(

@@ -7,6 +7,9 @@ All notable changes to ClauseWise are recorded here. Format based on [Keep a Cha
 #### Added
 - Step 8.1: coverage tools (dev only): `pytest-cov` 7.1.0 (`pytest -q --cov`, line + branch, settings in `backend/pyproject.toml`) and `@vitest/coverage-v8` 4.1.12 (`npm run test:coverage`). Baseline: backend 97%, frontend services 81%, components / pages 0%. Each strategy test case is traced to the tests that check it, with a gap list (`docs/testing-report.md` §3).
 - Step 8.2: 24 backend tests (worker error paths, Gemini / Ollama network failures, ChromaDB unreachable, a same-moment email change, Stop edge cases, 0-page PDF, undeletable files, damaged password hash) and 14 frontend service tests (reminders, notifications, settings, reports). Backend coverage 98%, frontend services 89%. No app bug found.
+- Step 8.3: `tests/test_migrations.py` runs every migration up and down on an empty database (`clausewise_migrations`, setting `DB_MIGRATIONS_NAME`, `alembic -x db=migrations`) and checks data survives the upgrades; a test that account deletion removes the account's rows in all 22 tables and nobody else's.
+#### Fixed (8.3)
+- Clause explanations written before step 6.6 (the 67 in the demo workspace) had no `plain_english_source`, so the contract page and reports showed them with no label at all. Data migration `0788ae8caae0` marks them `ai` (only the analysis could write them then); the seed sets it too.
 #### Changed
 - `docs/testing-report.md`: T-DOC-02 uses the real upload limit (20 MB, not 25 MB) and the commands match the project (`scripts.rag_eval`, coverage commands).
 

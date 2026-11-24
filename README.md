@@ -128,6 +128,7 @@ npx newman@6.2.1 run postman/ClauseWise.postman_collection.json -e postman/Claus
 | `alembic revision --autogenerate -m "…"` | Write a new migration from model changes (always review it!) |
 | `alembic check` | Fails if the models and the database differ |
 | `alembic -x db=test …` | Run any of these against `clausewise_test` instead |
+| `alembic -x db=migrations …` | … or against `clausewise_migrations`, the empty database where `tests/test_migrations.py` runs every migration up and down (step 8.3) |
 
 **Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). The file was first exported from the Phase 1 frontend mocks; since step 7.8 (mocks removed) it is the one source of the demo data: edit it directly.
 

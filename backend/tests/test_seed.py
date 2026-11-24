@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.dates import today
-from app.models import Contract, RiskAssessment, User
+from app.models import Clause, Contract, RiskAssessment, User
 from scripts.seed import DATA_FILE, DateShifter, seed
 
 DATA = json.loads(DATA_FILE.read_text(encoding="utf-8"))
@@ -78,3 +78,10 @@ def test_the_worker_leaves_demo_documents_alone(db: Session, seeded: User):
     assert db.scalar(select(func.count()).select_from(ProcessingJob).where(ProcessingJob.document_id == pending.id)) == 0
     status = processing_status(db, seeded, pending.id)
     assert (status["status"], status["stage"], status["progress"], status["job_status"]) == ("embedding", "embedding", 85, None)
+
+
+def test_demo_explanations_carry_the_ai_label(db: Session, seeded: User):
+    """Step 8.3: the demo's 67 explanations had no source, so the app showed them with no label at all."""
+    sources = db.scalars(select(Clause.plain_english_source).join(Contract).where(Contract.user_id == seeded.id,
+                                                                                    Clause.plain_english.is_not(None))).all()
+    assert sources and set(sources) == {"ai"}

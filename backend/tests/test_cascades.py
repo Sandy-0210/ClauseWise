@@ -93,3 +93,91 @@ def test_deleting_a_user_removes_all_their_data_and_nobody_elses(db: Session):
         assert count(db, table, "user_id = :u", u=alice.id) == 0, table
     assert count(db, "contracts", "user_id = :u", u=bob.id) == 1
     assert count(db, "reminders", "user_id = :u", u=bob.id) == 2
+
+
+# ---------- step 8.3: account deletion reaches EVERY table ----------
+
+
+def _owned_rows(db: Session, user_id: int) -> dict[str, set[tuple]]:
+    """Primary keys of every row that hangs off this user through ON DELETE CASCADE (worked out from the models,
+    so a table added later is checked too)."""
+    from sqlalchemy import bindparam
+
+    from app.models import Base
+
+    owned: dict[str, set[tuple]] = {"users": {(user_id,)}}
+    changed = True
+    while changed:
+        changed = False
+        for table in Base.metadata.sorted_tables:
+            pk = [c.name for c in table.primary_key.columns]
+            for fk in table.foreign_keys:
+                ref = fk.column.table.name
+                if fk.ondelete != "CASCADE" or not owned.get(ref):
+                    continue
+                ids = [key[0] for key in owned[ref]]  # every referenced table has a single `id` key
+                rows = db.execute(text(f"SELECT {', '.join(pk)} FROM {table.name} WHERE {fk.parent.name} IN :ids")
+                                  .bindparams(bindparam("ids", expanding=True)), {"ids": ids}).all()
+                new = {tuple(r) for r in rows} - owned.get(table.name, set())
+                if new:
+                    owned.setdefault(table.name, set()).update(new)
+                    changed = True
+    return owned
+
+
+def test_deleting_an_account_removes_its_rows_in_every_table_and_nobody_elses(db: Session, tmp_path, monkeypatch):
+    import json
+    from datetime import datetime, timedelta
+
+    from app.core import storage
+    from app.models import Base, DocumentChunk, LoginAttempt, NotificationRead, PasswordResetToken, RefreshToken, User, UserSettings
+    from app.models.chat import chat_session_contracts
+    from app.schemas.account import AccountDeletion
+    from app.services.account import delete_account
+    from scripts.seed import DATA_FILE, seed
+
+    monkeypatch.setattr(storage, "upload_root", lambda: tmp_path)
+    data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    db.execute(text("DELETE FROM users WHERE email = :e"), {"e": data["user"]["email"]})
+    seed(db, data, "a-test-only-password")  # the full demo workspace: contracts, documents, analysis, chats, reports…
+    demo = db.query(User).filter_by(email=data["user"]["email"]).one()
+
+    # The demo has no rows in a few tables: add one to each, for the demo AND for a second user who must keep theirs.
+    other = make_user(db)
+    soon = datetime.now() + timedelta(days=1)
+    for i, user in enumerate((demo, other)):
+        contract = make_contract(db, user)
+        document = make_document(db, contract)
+        session = ChatSession(user_id=user.id, title="Chat")
+        db.add(session)
+        db.flush()
+        db.execute(chat_session_contracts.insert().values(session_id=session.id, contract_id=contract.id))
+        db.add_all([
+            DocumentChunk(document_id=document.id, chunk_index=0, page_start=1, page_end=1, content="Rent.", token_count=2,
+                          vector_id=f"v-{i}-{user.id}"),
+            RefreshToken(user_id=user.id, token_hash=f"{i}" * 64, expires_at=soon),
+            PasswordResetToken(user_id=user.id, token_hash=f"{i + 2}" * 64, expires_at=soon),
+            NotificationRead(user_id=user.id, notification_key="rem-1-2026-11-20"),
+            LoginAttempt(email=user.email, success=False),
+            ChatMessage(session_id=session.id, role="user", content="Rent?"),
+        ])
+        db.merge(UserSettings(user_id=user.id))
+        make_reminder(db, user)
+    db.flush()
+
+    owned = _owned_rows(db, demo.id)
+    cascading = {t.name for t in Base.metadata.sorted_tables
+                 if any(fk.ondelete == "CASCADE" for fk in t.foreign_keys)} | {"users"}
+    assert cascading - owned.keys() == set(), "the demo account must have rows in every table that cascades"
+    before = {t.name: count(db, t.name) for t in Base.metadata.sorted_tables}
+    others_before = _owned_rows(db, other.id)
+
+    delete_account(db, demo, AccountDeletion(confirm_email=demo.email, password="a-test-only-password"))
+
+    for table in Base.metadata.sorted_tables:
+        expected = before[table.name] - len(owned.get(table.name, ()))
+        if table.name == "login_attempts":  # no foreign key on purpose (see the model); deleted by email
+            expected = before[table.name] - 1
+        assert count(db, table.name) == expected, table.name
+    assert _owned_rows(db, other.id) == others_before  # the other user's rows are all still there
+    assert count(db, "login_attempts", "email = :e", e=other.email) == 1

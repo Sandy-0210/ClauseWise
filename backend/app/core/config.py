@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     db_port: int = 3306
     db_name: str = "clausewise"
     db_test_name: str = "clausewise_test"
+    db_migrations_name: str = "clausewise_migrations"  # step 8.3: an empty database where every migration is run up and down
     db_user: str = "clausewise_app"
     # No default: the app must not start without a real password.
     db_password: SecretStr
@@ -129,7 +130,7 @@ class Settings(BaseSettings):
     # If empty, the seed generates one and saves it to backend/.env.
     seed_demo_password: SecretStr | None = None
 
-    def database_url(self, *, test: bool = False) -> URL:
+    def database_url(self, *, test: bool = False, migrations: bool = False) -> URL:
         """URL.create() escapes special characters in the password safely (no string formatting)."""
         return URL.create(
             drivername="mysql+pymysql",
@@ -137,7 +138,7 @@ class Settings(BaseSettings):
             password=self.db_password.get_secret_value(),
             host=self.db_host,
             port=self.db_port,
-            database=self.db_test_name if test else self.db_name,
+            database=self.db_migrations_name if migrations else self.db_test_name if test else self.db_name,
             query={"charset": "utf8mb4"},  # full Unicode: ₹, Hindi/Tamil text, emojis
         )
 

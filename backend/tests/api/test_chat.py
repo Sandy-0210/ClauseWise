@@ -402,3 +402,36 @@ def test_stop_during_a_refusal_never_saves_the_code(db: Session, client: TestCli
     stream.close()
     answer = db.scalars(select(ChatMessage).where(ChatMessage.session_id == chat["id"]).order_by(ChatMessage.id)).all()[-1]
     assert answer.stopped and "NOT_IN_DOCUMENTS" not in answer.content
+
+
+# ---------- step 8.2: the remaining failure paths ----------
+
+
+@pytest.mark.parametrize("rewrite", ["", "NOT_IN_DOCUMENTS", "x" * 301])
+def test_a_useless_rewrite_falls_back_to_the_users_question(client: TestClient, owner: User, llm: FakeLLM, rewrite: str):
+    chat = new_chat(client, owner)
+    ask(client, owner, chat["id"], NOTICE)
+    llm.answers = [rewrite, "The security deposit is Rs. 1,50,000 [1]."]
+    assert ask(client, owner, chat["id"], "And the deposit?").json()["standalone_question"] == "And the deposit?"
+
+
+def test_stop_after_the_chat_was_deleted_saves_nothing(db: Session, client: TestClient, owner: User):
+    chat = new_chat(client, owner)
+    stream = chat_service.ask_stream(db, owner, chat["id"], NOTICE, llm=FakeLLM([NOTICE_ANSWER]),
+                                     session_factory=lambda: Session(bind=db.get_bind(), join_transaction_mode="create_savepoint"))
+    next(stream), next(stream)
+    assert client.delete(f"{URL}/{chat['id']}", headers=auth(owner)).status_code == 204  # deleted in another tab
+    stream.close()  # no crash
+    assert db.scalars(select(ChatMessage).where(ChatMessage.session_id == chat["id"])).all() == []
+
+
+def test_a_stopped_answer_that_cant_be_saved_is_logged_not_raised(db: Session, client: TestClient, owner: User,
+                                                                  caplog: pytest.LogCaptureFixture):
+    def database_gone():
+        raise RuntimeError("Lost connection to MySQL server")
+
+    chat = new_chat(client, owner)
+    stream = chat_service.ask_stream(db, owner, chat["id"], NOTICE, llm=FakeLLM([NOTICE_ANSWER]), session_factory=database_gone)
+    next(stream), next(stream)
+    stream.close()  # must not raise inside the server
+    assert f"Could not save a stopped answer in chat {chat['id']}" in caplog.text

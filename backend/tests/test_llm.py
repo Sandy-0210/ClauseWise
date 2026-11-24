@@ -129,6 +129,42 @@ def test_gemini_errors(status: int, code: str):
     assert err.value.code == code
 
 
+def _refused(request):
+    raise httpx.ConnectError("Connection refused")
+
+
+def _slow(request):
+    raise httpx.ReadTimeout("timed out")
+
+
+@pytest.mark.parametrize("call", ["generate", "stream"])
+def test_network_failures_give_a_clear_code_for_both_calls(call: str):
+    """Step 8.2: every network failure becomes LLM_UNAVAILABLE / LLM_TIMEOUT, for both providers and both calls."""
+    run = (lambda llm: llm.generate(SYSTEM, MESSAGES)) if call == "generate" else (lambda llm: list(llm.stream(SYSTEM, MESSAGES)))
+    for make in (ollama, gemini):
+        for handler, code in ((_refused, "LLM_UNAVAILABLE"), (_slow, "LLM_TIMEOUT")):
+            with pytest.raises(LLMError) as err:
+                run(make(handler))
+            assert err.value.code == code, (make.__name__, handler.__name__)
+    with pytest.raises(LLMError) as err:
+        run(gemini(_refused))
+    assert "ollama" not in err.value.message.lower()  # a Gemini user isn't told to start Ollama
+
+
+@pytest.mark.parametrize(("status", "code"), [(403, "LLM_NOT_CONFIGURED"), (429, "LLM_BUSY"), (500, "LLM_ERROR")])
+def test_gemini_stream_errors_are_read_before_streaming(status: int, code: str):
+    pieces = []
+    with pytest.raises(LLMError) as err:
+        for p in gemini(lambda request: httpx.Response(status, text="details")).stream(SYSTEM, MESSAGES):
+            pieces.append(p)
+    assert err.value.code == code and pieces == []
+
+
+def test_gemini_stream_skips_empty_and_non_data_lines():
+    body = ': keep-alive\r\n\r\ndata: {"candidates": []}\r\n\r\ndata: {"candidates": [{"content": {"parts": [{"text": "Yes"}]}}]}\r\n\r\n'
+    assert list(gemini(lambda request: httpx.Response(200, content=body.encode())).stream(SYSTEM, MESSAGES)) == ["Yes"]
+
+
 def test_gemini_needs_a_key():
     with pytest.raises(LLMError) as err:
         GeminiLLM(settings(gemini_api_key=None))

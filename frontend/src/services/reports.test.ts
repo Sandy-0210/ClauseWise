@@ -40,4 +40,14 @@ describe('reports', () => {
     expect((await reports.listReports()).map((r) => [r.id, r.riskLevel])).toEqual([[2, null], [1, 'high']])
     expect(await reports.getReport(99)).toBeNull()
   })
+
+  it('a server error while opening a report is shown, not treated as "missing"; deleting tells the list', async () => {
+    vi.stubGlobal('fetch', async () => json(500, { error: { code: 'INTERNAL_ERROR', message: 'Something went wrong.' } }))
+    await expect(reports.getReport(1)).rejects.toMatchObject({ status: 500 })
+    vi.stubGlobal('fetch', async () => json(204))
+    const heard = vi.fn()
+    changes.onChange(['reports'], heard)
+    await reports.deleteReport(1)
+    expect(heard).toHaveBeenCalledOnce()
+  })
 })

@@ -91,8 +91,10 @@ cp .env.example .env               # then put your real MySQL app password in .e
 **Run the API** (from the project root):
 
 ```bash
-backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
+backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000 --no-proxy-headers
 ```
+
+`--no-proxy-headers`: there is no reverse proxy in development, so the API must not believe an `X-Forwarded-For` header. Anyone can type one, and it would get around the rate limits (step 8.6). In production the proxy sets that header and uvicorn trusts only the proxy (`docs/deployment.md`).
 
 **Run the vector index (ChromaDB server)** in its own terminal — the API, the worker and the scripts all use it (decision D7):
 

@@ -18,6 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.rate_limit import rate_limit
 from app.models.enums import ClauseType
 from app.schemas.analysis import ClauseUpdate, CompareRequest, CompareResult, SearchResult
 from app.schemas.contract import ClauseOut
@@ -60,6 +61,7 @@ def update_clause(clause_id: Id, body: ClauseUpdate, user: CurrentUser, db: DbSe
 
 
 @router.post("/clauses/{clause_id}/explain", response_model=ClauseOut, summary="Explain a clause again (AI)",
+             dependencies=[rate_limit("ai")],
              responses={422: {"description": "EXPLANATION_FAILED: the AI's text didn't match the clause's numbers"},
                         503: {"description": "The AI model isn't available"}})
 def explain_clause(clause_id: Id, user: CurrentUser, db: DbSession):

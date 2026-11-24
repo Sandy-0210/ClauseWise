@@ -38,7 +38,7 @@
 | 409 | Conflict (email already registered, duplicate file) |
 | 413 | File too large |
 | 422 | Validation error (Pydantic) |
-| 429 | Too many requests (rate limit; e.g. 5 failed logins per email → 30 s lock) |
+| 429 | Too many requests: `TOO_MANY_ATTEMPTS` (5 failed logins per email → 30 s lock) or `RATE_LIMITED` (too many requests from one IP address, step 8.6). Both send `Retry-After` and `details.retry_after_seconds` |
 | 500 | Server error (logged with request ID) |
 
 ## 2. Endpoints
@@ -101,6 +101,15 @@ A body that isn't JSON → `422 INVALID_JSON`. Times are UTC ISO-8601 ending in 
 - **Web app (step 7.1, decision D10):** login with `refresh_in_cookie: true` → the refresh token lives only in the `cw_refresh` cookie: `HttpOnly` (page scripts can't read it), `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production (`APP_ENV=production`, or `REFRESH_COOKIE_SECURE`), `Max-Age` only with `remember_me` (otherwise it ends when the browser closes). A refused cookie refresh answers `401` and deletes the cookie. API clients that send tokens in the body (Postman) are unaffected.
 - Wrong password, unknown email and disabled account all return the same `401 INVALID_CREDENTIALS` in the same time.
 - 5 failed attempts in a row for an email (existing or not) → `429` for 30 s, even with the right password.
+- **Rate limits per IP address** (step 8.6, `app/core/rate_limit.py`). Every request counts, whatever its answer. Over the limit → `429 RATE_LIMITED` with `Retry-After`, `details: {retry_after_seconds, limit, window_seconds}` and a message saying how long to wait:
+
+  | Rule | Endpoints | Limit |
+  |---|---|---|
+  | login | `POST /auth/login` | 10 a minute |
+  | register | `POST /auth/register` | 5 an hour |
+  | refresh | `POST /auth/refresh` | 30 a minute |
+  | upload | `POST /documents/upload` | 30 an hour |
+  | ai | `POST /chat/sessions/{id}/messages` (+ `/stream`), `POST /clauses/{id}/explain`, shared | 20 a minute |
 
 ```http
 POST /api/v1/auth/login

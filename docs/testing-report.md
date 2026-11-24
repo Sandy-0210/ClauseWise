@@ -9,6 +9,7 @@
 | 0.6 | Phase 8.3: migrations up and down on an empty database, account deletion across every table (§3.5) | 2026-11-24 |
 | 0.7 | Phase 8.4: React component tests (§3.6) | 2026-11-24 |
 | 0.8 | Phase 8.5: security testing, findings and fixes (§3.7) | 2026-11-24 |
+| 0.9 | Phase 8.6: rate limits (§3.8) | 2026-11-24 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -167,6 +168,7 @@ python -m scripts.rag_eval --answers --llm llama3
 | 2026-11-24 | 8.3 (database) | `pytest -q tests/test_migrations.py` (new, on the empty `clausewise_migrations`), once with a `downgrade()` broken on purpose; `alembic upgrade head` (dev) + `alembic check` (dev + test); `scripts.reindex --check` (live ChromaDB server); `pytest -q`; `ruff check .`; `pip check` | ✅ after fix | **629 pytest passed** (+4), 0 skipped. Every migration (5) up and down twice with the schema compared at each step; the broken downgrade was caught. **Found & fixed:** the 67 demo clause explanations had no `plain_english_source`, so the contract page and reports showed them with no label at all → data migration `0788ae8caae0` + seed fix (both databases now 67 × `ai`). Account deletion removes the account's rows in all 22 tables (20 by cascade, login attempts by email) and none of another user's. Live index in step with MySQL: 14 documents, nothing missing, no leftovers |
 | 2026-11-24 | 8.4 (React component tests) | `npm test` (now two groups: `unit` in Node, `ui` in jsdom); the `ui` group again with 5 bugs put in on purpose, one at a time; `npm run test:coverage`; `tsc -b`; `npm run lint`; `npm run build`; `npm audit` | ✅ | **113 Vitest passed** (+39 component tests in 4 files), 0 type errors, lint clean, build ✓, 0 vulnerabilities. Each bug put in on purpose was caught: open redirect after sign-in allowed, a made-up citation [7] made clickable, pipeline stages off by one (3 tests), unknown filter values from the URL trusted, lockout applied to every email. Frontend coverage of lines 15% → **28%** (774 / 2,814); the tested screens 82–100% (sign-in 96%, sign-up 98%, filters 100%, answer view 95%, upload card 82%, stages 100%). No app bug found. Details in §3.6 |
 | 2026-11-24 | 8.5 (security) | `pytest -q tests/api/test_security.py` (new), then 7 holes put in on purpose (3 ownership checks, LIKE escaping in 3 searches, one raw-HTML file); `pip-audit` 2.10.1 (in a throw-away environment) on the installed and the pinned packages; `npm audit`; a pattern scan of the whole git history (91 commits); a harmless request to the live ChromaDB server; `pytest -q`; `ruff check .`; `npm test`; `tsc -b`; `npm run lint`; the live API's headers with curl; in the browser with a throw-away account (deleted) | ✅ after fix, 1 accepted | **676 pytest** (+47), **114 Vitest** (+1). Every endpoint that takes an id (35 by path, 11 by body or query) refuses another user's id exactly like a missing one, and not one of the demo account's rows changed. The 7 holes put in on purpose were each caught. **Found:** (1) chromadb 1.5.9 has 5 advisories with no fix, 1 critical (CVE-2026-45829, code execution without signing in), and our server, though on localhost only, accepted a POST without a Content-Type of the kind a web page can send → **accepted for development by your decision**, documented, Phase 9 moves it to a private network; (2) no security headers on API answers (Medium) → **fixed**; (3) the lockout allows about 10 guesses a minute per email (Medium) → step 8.6; (4) CSV cells starting with a tab or CR aren't neutralised (Low) → open. No secrets in git history (the Phase 1 mock password is there, but neither database accepts it). npm audit 0. Live: headers on every answer; sign-up → reload → session restored from the cookie → Contracts; no console errors except the expected 401s. Afterwards: 1 user (demo), 0 uploaded files, index in step (the probe collection was deleted) |
+| 2026-11-24 | 8.6 (rate limits) | `pytest -q tests/api/test_rate_limits.py` (new), then 4 bugs put in on purpose; `pytest -q`; `ruff check .`; `alembic check`; `pip check`; `npm test`; `tsc -b`; `npm run lint`; `npm run build`; live with curl against the running API; the sign-in page in the browser | ✅ after fix | **688 pytest** (+12), **117 Vitest** (+3). Limits per IP address on sign-in (10/min), sign-up (5/h), session renewal (30/min), upload (30/h) and AI questions (20/min, shared by chat, streamed chat and "explain again"). All existing tests pass with the limits on. The 4 bugs put in on purpose were each caught (a route left unlimited ×2, trusting X-Forwarded-For, one request too many). **Found & fixed live:** uvicorn believed a typed `X-Forwarded-For` from localhost (its default), so every typed address got a fresh allowance → the API now runs with `--no-proxy-headers` in development (README, `.claude/launch.json`); re-checked: 11th request 429 whatever the header. Sign-in page: "Too many sign-in attempts from your connection. Please wait 31 seconds and try again." Afterwards: 1 user (demo), 21 test sign-in records removed |
 
 ## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
 
@@ -296,7 +298,34 @@ New: `backend/tests/api/test_security.py` (47 tests) and `frontend/src/test/noRa
 |---|---|---|---|
 | S1 | Critical (in the library) | chromadb 1.5.9 (the newest release): CVE-2026-45829, code execution without signing in through the create-collection endpoint, plus 3 advisories about access between tenants. No fixed version exists. Our server listens only on `localhost` (`[::1]:8001`). A harmless probe showed it refuses `text/plain` (415) but **accepts a POST without a Content-Type**, which a web page can send without asking the server first. The probe collection was deleted | **Accepted for development** (your decision, 2026-11-24): documented in the README, `.env.example` and `docs/deployment.md` (localhost only, stop it when not developing, refuse any "local network access" prompt). Phase 9: a private Docker network with no published port. `pip-audit` again in 8.9 and before release; upgrade when a fix is released |
 | S2 | Medium | No security headers on API answers | **Fixed** |
-| S3 | Medium | The lockout (5 failures → 30 s, per email) still allows about 10 guesses a minute, every minute | → step 8.6 (rate limits) |
+| S3 | Medium | The lockout (5 failures → 30 s, per email) still allows about 10 guesses a minute, every minute | Reduced in 8.6: one address gets at most 10 sign-in attempts a minute, whatever the emails (§3.8). Guesses spread over many addresses are still only slowed by the lockout |
 | S4 | Low | The CSV export neutralises cells starting with `= + - @` but not with a tab or CR | Open (not chosen for this step) |
 | S5 | Low, by design | An access token keeps working for up to 15 minutes after sign-out (it is checked by its signature alone); the refresh token ends at once | Accepted: short lifetime, tested |
+
+### 3.8 Rate limits (step 8.6)
+
+**What a rate limit is:** at most N requests in the last W seconds from one address. It slows down password guessing, mass sign-ups and someone keeping the AI model busy for everyone else.
+
+**How it works:** `app/core/rate_limit.py`, inside the app with no new package or service. For each rule and address it keeps the times of the recent requests (a "sliding window log"). A request over the limit gets `429 RATE_LIMITED` with `Retry-After`. The message says how long to wait, and the frontend shows that message where the request was made: the sign-in or sign-up form, the upload card, or the assistant's error toast. A rate-limited session renewal never signs you out; it counts like "server unreachable". The limits are on in every test, and each test starts with empty counts.
+
+| Check | Test | Result |
+|---|---|---|
+| Each rule at its limit, then 429 with the wait | `test_sign_in_…`, `test_sign_up_…` (nothing is created for the 6th), `test_session_renewal_…`, `test_uploads_…`, `test_ai_questions_…_shared_by_chat_stream_and_explain` | ✅ |
+| Another address is not affected; the window moves; the wait counts down | `other_address` client; a fake clock (no real waiting) | ✅ |
+| A typed `X-Forwarded-For` gives no fresh allowance | `test_x_forwarded_for_…` (app) + live with curl (server) | ❌ → ✅ live, uvicorn's default trusted it from localhost; the API now runs with `--no-proxy-headers` |
+| Can be switched off (`RATE_LIMITS_ENABLED=false`, only for measuring); a typo in a rule name fails at start-up; the security headers are on the 429 too; idle addresses are forgotten | 4 tests | ✅ |
+| Frontend | `AuthPages.test.tsx` (sign-in and sign-up show the limit's message, not "wrong password"); `api.test.ts` (a 429 on renewal keeps the session) | ✅ |
+
+**The tests can fail:** 4 bugs were put in on purpose, one at a time, and then removed. Each made at least one test fail:
+- sign-in left without a limit;
+- the streamed chat left without a limit;
+- the address taken from `X-Forwarded-For`;
+- one request too many allowed.
+
+While undoing them I first used `git checkout`, which also threw away my unfinished changes in two files. They were put back, and all 4 were checked again with the code complete.
+
+**Known limits (written down in `app/core/rate_limit.py` and `docs/deployment.md`):**
+- The counts live in the API process's memory, so a restart forgets them, and several processes would each count on their own.
+- Behind a proxy, uvicorn must trust only that proxy, and the proxy must overwrite `X-Forwarded-For`.
+- Guessing spread over many addresses is still only slowed by the per-email lockout (S3).
 

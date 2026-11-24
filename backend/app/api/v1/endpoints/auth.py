@@ -22,6 +22,7 @@ from fastapi import APIRouter, Body, Cookie, Response, status
 from app.api.deps import Client, CurrentUser, DbSession
 from app.core.config import get_settings
 from app.core.errors import AppError, error_response
+from app.core.rate_limit import rate_limit
 from app.schemas.auth import LoginRequest, LogoutRequest, RefreshRequest, TokenResponse
 from app.schemas.user import RegisterRequest, UserOut
 from app.services.auth import INVALID_REFRESH, IssuedTokens, authenticate, issue_tokens, refresh_session, revoke_refresh_token
@@ -75,6 +76,7 @@ def _token_response(issued: IssuedTokens, response: Response, *, in_cookie: bool
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
     summary="Create an account",
+    dependencies=[rate_limit("register")],
     responses={
         409: {"description": "Email already registered", **_example("EMAIL_TAKEN", "An account with this email already exists.")},
         422: {"description": "Invalid fields (see error.details)"},
@@ -96,6 +98,7 @@ def register(body: RegisterRequest, db: DbSession) -> UserOut:
     "/login",
     response_model=TokenResponse,
     summary="Sign in and get tokens",
+    dependencies=[rate_limit("login")],
     responses={
         401: {"description": "Wrong email or password", **_example("INVALID_CREDENTIALS", "Email or password is incorrect.")},
         429: {"description": "Locked after 5 failed attempts (see Retry-After)",
@@ -126,6 +129,7 @@ def me(user: CurrentUser) -> UserOut:
     "/refresh",
     response_model=TokenResponse,
     summary="Swap a refresh token for a new token pair",
+    dependencies=[rate_limit("refresh")],
     responses={401: {"description": "Unknown, expired, revoked or reused refresh token",
                      **_example("INVALID_REFRESH_TOKEN", "Your session has ended. Please sign in again.")}},
 )

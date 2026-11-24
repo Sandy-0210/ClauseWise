@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     refresh_token_remember_days: int = 30  # "Keep me signed in"
     login_lock_after_failures: int = 5  # same rule as the frontend: 5 wrong passwords in a row…
     login_lock_seconds: int = 30  # …lock that email for 30 seconds
+    rate_limits_enabled: bool = True  # step 8.6: requests per IP address (app/core/rate_limit.py); off only to measure
     # Step 7.1 (decision D10): the web app keeps the refresh token in an httpOnly cookie that page scripts can't read.
     # "Secure" (HTTPS only) is on in production; empty = decide from APP_ENV.
     refresh_cookie_secure: bool | None = None

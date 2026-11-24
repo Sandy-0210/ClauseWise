@@ -126,6 +126,18 @@ describe('sign-in form', () => {
     expect(calls).toHaveLength(1)
   })
 
+  it("shows the rate limit's own message, not \"wrong password\" (step 8.6)", async () => {
+    const message = 'Too many sign-in attempts from your connection. Please wait 42 seconds and try again.'
+    fakeApi(() => apiError(429, 'RATE_LIMITED', message, { retry_after_seconds: 42 }))
+    const user = userEvent.setup()
+    show('/login')
+    await user.type(email(), 'asha@example.com')
+    await user.type(password(), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect((await screen.findByRole('alert')).textContent).toContain(message)
+    expect(screen.queryByText('Email or password is incorrect.')).toBeNull()
+  })
+
   it('says so when the API cannot be reached', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
     const user = userEvent.setup()
@@ -198,6 +210,17 @@ describe('sign-up form', () => {
     expect(await screen.findByText('Dashboard page')).toBeTruthy()
     expect(calls.map((c) => c.path)).toEqual(['/auth/register', '/auth/login'])
     expect(calls[0]!.body).toEqual({ full_name: 'Asha Rao', email: 'asha@example.com', password: PASSWORD })
+  })
+
+  it('shows the rate limit message when too many accounts were made from this connection (step 8.6)', async () => {
+    const message = 'Too many new accounts from your connection. Please wait 60 minutes and try again.'
+    fakeApi(() => apiError(429, 'RATE_LIMITED', message, { retry_after_seconds: 3600 }))
+    const user = userEvent.setup()
+    show('/register')
+    await fill(user, { name: 'Asha Rao', email: 'asha@example.com', password: PASSWORD, confirm: PASSWORD })
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+    expect((await screen.findByRole('alert')).textContent).toContain(message)
   })
 
   it('puts the server\'s "email taken" answer under the email field, with a way to sign in instead', async () => {

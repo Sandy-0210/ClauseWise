@@ -94,3 +94,13 @@ def no_real_llm(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "llm_provider", "fake")
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits() -> Iterator[None]:
+    """Step 8.6: the limits stay ON in every test (as in real use), but each test starts with empty counts."""
+    from app.core.rate_limit import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()

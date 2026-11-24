@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
+from app.core.rate_limit import rate_limit
 from app.models.enums import ContractType
 from app.schemas.document import ChunkPage, DocumentPage, DocumentRow, DocumentTab, PageText, ProcessingStatus, UploadAccepted
 from app.services import documents as service
@@ -36,6 +37,7 @@ DocId = Annotated[int, Path(gt=0)]
     response_model=UploadAccepted,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Upload a contract PDF",
+    dependencies=[rate_limit("upload")],
     responses={
         400: {"description": "Not a PDF, damaged, password-protected, empty or no pages"},
         404: {"description": "contract_id isn't one of your (non-archived) contracts"},

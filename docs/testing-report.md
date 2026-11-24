@@ -7,6 +7,7 @@
 | 0.4 | Phase 8.1: coverage measured, strategy test cases traced to real tests, gap list (§3) | 2026-11-24 |
 | 0.5 | Phase 8.2: gaps G1–G7 closed (§3.4) | 2026-11-24 |
 | 0.6 | Phase 8.3: migrations up and down on an empty database, account deletion across every table (§3.5) | 2026-11-24 |
+| 0.7 | Phase 8.4: React component tests (§3.6) | 2026-11-24 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -163,6 +164,7 @@ python -m scripts.rag_eval --answers --llm llama3
 | 2026-11-24 | 8.1 (baseline and coverage) | `pytest -q --cov` (pytest-cov 7.1.0, line + branch); `npm run test:coverage` (@vitest/coverage-v8 4.1.12); `pip check`; grep of the test suite for each strategy test case | ✅ | 601 pytest passed (72 s), backend coverage **97%** (lines 4,770 / 4,895, branches 847 / 918); 60 Vitest passed, frontend `services/` 81% of lines, components / pages / hooks 0% (no component tests yet). 10 strategy test cases: 8 have automated tests, 2 (T-RAG-01/02 answers) are checked by the evaluation script with llama3, not by pytest. Gap list in §3.3 |
 | 2026-11-24 | 8.2 (backend and service gaps) | `pytest -q --cov`, then `pytest -q` again; `ruff check .`; `pip check`; `npm run test:coverage`; `tsc -b`; `npm run lint` | ✅ | **625 pytest passed** (+24), coverage 97% → **98%** (lines 4,813 / 4,895, branches 858 / 918); **74 Vitest passed** (+14), `services/` 81% → 89% of lines. No app bug found: every new test passed against the existing code (one test's own setup was wrong and was fixed). Details in §3.4 |
 | 2026-11-24 | 8.3 (database) | `pytest -q tests/test_migrations.py` (new, on the empty `clausewise_migrations`), once with a `downgrade()` broken on purpose; `alembic upgrade head` (dev) + `alembic check` (dev + test); `scripts.reindex --check` (live ChromaDB server); `pytest -q`; `ruff check .`; `pip check` | ✅ after fix | **629 pytest passed** (+4), 0 skipped. Every migration (5) up and down twice with the schema compared at each step; the broken downgrade was caught. **Found & fixed:** the 67 demo clause explanations had no `plain_english_source`, so the contract page and reports showed them with no label at all → data migration `0788ae8caae0` + seed fix (both databases now 67 × `ai`). Account deletion removes the account's rows in all 22 tables (20 by cascade, login attempts by email) and none of another user's. Live index in step with MySQL: 14 documents, nothing missing, no leftovers |
+| 2026-11-24 | 8.4 (React component tests) | `npm test` (now two groups: `unit` in Node, `ui` in jsdom); the `ui` group again with 5 bugs put in on purpose, one at a time; `npm run test:coverage`; `tsc -b`; `npm run lint`; `npm run build`; `npm audit` | ✅ | **113 Vitest passed** (+39 component tests in 4 files), 0 type errors, lint clean, build ✓, 0 vulnerabilities. Each bug put in on purpose was caught: open redirect after sign-in allowed, a made-up citation [7] made clickable, pipeline stages off by one (3 tests), unknown filter values from the URL trusted, lockout applied to every email. Frontend coverage of lines 15% → **28%** (774 / 2,814); the tested screens 82–100% (sign-in 96%, sign-up 98%, filters 100%, answer view 95%, upload card 82%, stages 100%). No app bug found. Details in §3.6 |
 
 ## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
 
@@ -243,3 +245,23 @@ Strategy rows with **no** automated test yet: frontend components (8.4), cross-u
 | Schema rules | `tests/test_schema.py`, `tests/test_constraints.py` (since Phase 2) | ✅ 24 CASCADE + 5 SET NULL foreign keys, CHECK rules enforced, InnoDB + utf8mb4, strict mode, UTC |
 
 Not checked: the browser view of the relabelled demo explanations (it needs the demo password, which stays in `backend/.env`). The API sends `plain_english_source` and the contract page shows "AI-written" for `ai`; both are covered by tests since 6.6 / 7.5.
+
+### 3.6 React component tests (step 8.4)
+
+**What a component test is:** the real React screen is drawn in **jsdom** (a fake browser page made of JavaScript, no real browser) and used the way a person would, by typing and clicking with `@testing-library/user-event`. Elements are found by their role and name, as a screen reader would ("the button called Sign in"), so the tests also check the labels. The real services run; only `fetch` is replaced (`src/test/fakeApi.ts`), so each test also checks what the screen sent to the API.
+
+New dev-only packages: `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.13, `jsdom` 29.1.1. jsdom 30 and 31 need Node 24.15 and this machine has 24.11, so 29.1.1 was chosen. `@testing-library/jest-dom` was left out because its current version needs Vitest 5. `npm test` now runs two groups (`vite.config.ts`): `unit` (`*.test.ts`, Node) and `ui` (`*.test.tsx`, jsdom, `src/test/setup.ts` cleans up after each test).
+
+| File | Tests | What they prove |
+|---|---|---|
+| `src/pages/AuthPages.test.tsx` | 12 | sign-in and sign-up check their fields before calling the API (nothing is sent); signing in sends the remember-me choice and lands on the dashboard, or back on the page you wanted, but never on another site (`//evil.example`); a wrong password shows one message and empties the field; the lockout counts down and blocks only the locked email; "server unreachable" is said; show / hide password; the honest password-reset panel; the password rules tick off as you type; every sign-up problem is listed at once; the server's "email taken" goes under the email field with "Sign in instead" |
+| `src/pages/ContractsPage.test.tsx` | 8 | skeleton, then rows and the count on each tab; filters read from a link, and unknown values (`type=<script>`, `sort=drop table`, `page=-4`) are ignored; search waits until you stop typing (one request, not one per key); every filter goes to the API and into the URL and goes back to page 1; Clear filters; **empty states:** new account → Upload, no search results → the search text + Clear filters, empty tab → View all; **error state:** the reason + Try again, which loads again |
+| `src/components/assistant/ChatMessageView.test.tsx` | 9 | `[1]` becomes a "Source 1" button, a number with no source (`[7]`) stays plain text; the source card shows contract, page and passage, highlighted when cited, and opens on click; bullets and bold; **`<img onerror>` and `<script>` in an answer are shown as text, never run**; no sources for an answer without evidence; "Stopped before finishing"; feedback toggles; Copy gives plain text with the `[n]` markers; the user's own question is shown exactly as typed |
+| `src/components/upload/UploadItemCard.test.tsx` | 10 | each upload status drawn: the ready form (and "new version of" hiding the new-contract fields), Scanned · OCR, a refused file, an exact duplicate linking to its contract, the upload bar with Cancel, the four server stages (done / active / waiting, "Reading text (OCR)"), a failure marked at the stage it stopped with Try again, finished with its note and "View analysis" |
+
+**The tests can fail:** 5 bugs were put into the app code one at a time and then removed (git shows no change). Each was caught: open redirect allowed (1 test failed), made-up citation clickable (1), stages off by one (3), URL values not checked (1), lockout for every email (1).
+
+**Coverage after 8.4** (`npm run test:coverage`, lines): the whole frontend 15% → **28%** (774 / 2,814); `services/` 89%; `LoginPage` 96%, `RegisterPage` 98%, `ContractFilters` 100%, `useContractQuery` 100%, `ChatMessageView` 95%, `UploadItemCard` 82%, `PipelineSteps` 100%, `ContractsPage` 47% (its bulk actions and dialogs aren't covered). The other screens have no component tests. Whole journeys through them are the job of the Playwright tests in 8.8.
+
+Not covered by these tests: the real browser's layout and styles (jsdom draws no pixels), and the real API. Both are covered in 8.8.
+

@@ -19,12 +19,16 @@ export default defineConfig({
     proxy: { '/api': { target: 'http://localhost:8000', changeOrigin: false } },
   },
   preview: { proxy: { '/api': { target: 'http://localhost:8000', changeOrigin: false } } },
-  // Unit tests (step 7.1): `npm test`. Plain Node is enough for the API client; files next to the code as *.test.ts.
+  // `npm test` runs two groups, files next to the code:
+  //   unit (step 7.1)  *.test.ts   plain Node — enough for the services and the API client;
+  //   ui   (step 8.4)  *.test.tsx  React components in jsdom, a fake browser page made of JavaScript (no real browser).
   test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts'],
+    projects: [
+      { extends: true, test: { name: 'unit', environment: 'node', include: ['src/**/*.test.ts'] } },
+      { extends: true, test: { name: 'ui', environment: 'jsdom', include: ['src/**/*.test.tsx'], setupFiles: ['src/test/setup.ts'] } },
+    ],
     // Step 8.1: `npm run test:coverage` — which lines of src/ the tests run (report in coverage/, not committed).
-    coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'], exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'], reporter: ['text', 'json-summary'] },
+    coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'], exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/**/*.d.ts'], reporter: ['text', 'json-summary'] },
   },
   build: {
     // Pages are code-split (src/lib/pageLoaders.ts). The main chunk is now mostly framework code

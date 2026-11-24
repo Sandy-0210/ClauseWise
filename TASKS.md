@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-24 (8.4): 39 React component tests (jsdom) for sign-in / sign-up, Contracts filters + empty and error states, answer citations, upload stages; 5 bugs put in on purpose were all caught. 113 Vitest, frontend line coverage 15% → 28%. No app bug found. jsdom 29.1.1, because 30+ needs Node 24.15 (this machine: 24.11).
 - 2026-11-24 (8.3): every migration now runs up and down on an empty database with each run (`clausewise_migrations`, created once by MySQL root); account deletion is checked across all 22 tables. **Found & fixed:** the 67 demo clause explanations showed no "AI-written" label (no source saved before 6.6) → data migration `0788ae8caae0` + seed. 629 pytest.
 - 2026-11-24 (8.2): gaps G1–G7 closed — 625 pytest (+24), backend coverage 98%; 74 Vitest (+14), frontend services 89%. No app bug found; one 8.1 gap (failed analysis) turned out to be tested already.
 - 2026-11-24 (8.1): coverage measured — backend **97%** (601 pytest, line + branch), frontend services 81% but components / pages / hooks 0% (60 Vitest). 8 of the 10 strategy test cases have automated tests; T-RAG-01/02 answers are checked only by the llama3 evaluation. Gaps for 8.2: worker error paths, Gemini streaming, ChromaDB unreachable, two race / failure paths, frontend service error paths (`docs/testing-report.md` §3).
@@ -166,7 +167,7 @@ A task is marked **Completed** only after verification.
 | 8.1 | Baseline and coverage: `pytest-cov` and Vitest coverage (dev only); measure today's coverage; link each strategy test case (T-AUTH-01 … T-DB-01) to the test that checks it; gap list | Completed |
 | 8.2 | Backend gaps: unit and integration tests for the weakly covered code and error paths from 8.1; fix what they find | Completed |
 | 8.3 | Database: every migration up and down on an empty MySQL; constraints and cascades re-checked, incl. T-DB-01 (deleting a contract removes its vectors) | Completed |
-| 8.4 | React component tests (`@testing-library/react` + `jsdom`, dev only): login / register forms, contract filters, citations in answers, upload stages, empty and error states | Not Started |
+| 8.4 | React component tests (`@testing-library/react` + `jsdom`, dev only): login / register forms, contract filters, citations in answers, upload stages, empty and error states | Completed |
 | 8.5 | Security testing: cross-user access on every endpoint, tampered / expired tokens, SQL injection in search and filters, upload abuse, stored script text (XSS), lockout, secrets in git history, `pip-audit` + `npm audit`; fix critical and high | Not Started |
 | 8.6 | Rate limits per IP on register, refresh, upload and AI chat (in-app, no new service); 429 with a clear message shown by the frontend; tests | Not Started |
 | 8.7 | AI evaluation re-run on the final code: RAG answers, analysis, user isolation (T-SEC-02); compared with earlier phases | Not Started |

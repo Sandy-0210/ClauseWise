@@ -57,7 +57,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest unit tests).
+Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest: service unit tests in Node and React component tests in jsdom), `npm run test:coverage`.
 
 **Signing in.** The frontend talks to the real API (Phase 7): start the backend first (MySQL, ChromaDB, the API and the
 worker, see below). Then create an account on the Register page, or sign in as the seeded demo account

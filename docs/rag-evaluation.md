@@ -41,6 +41,8 @@ Every question through the full pipeline (retrieval with the chosen gates → pr
 
 **Decision (D1, 2026-11-14): llama3 (8B) is the default LLM.** It got 59/60 fully correct with every expected fact exact; llama3.2 (3B) is about twice as fast but left out details (a 15-day deadline, the 90-day notice after probation) and refused two answerable questions. For contracts a missing deadline costs more than two seconds. Set `LLM_MODEL=llama3.2` for speed. Neither model stated a number that wasn't in its sources, and both refused all 13 unanswerable questions (incl. the joining bonus, the CEO's salary and a non-compete in the NDA, which retrieval alone let through).
 
+**Re-run 2026-11-25 (step 8.7, the final Phase 8 code, MiniLM + llama3):** retrieval unchanged: hit@1 98%, MRR 0.99, 57/60 correct decisions at 0.20 / 0.25, 5 ms. Answers: llama3 **59/60**, right page cited **43/43**, facts exact 24/25, refusals 13/13, uncited 0, citations added 4, unsupported numbers 0, median 3.0 s / slowest 8.1 s. These are the same numbers as the 7.6 re-run. The one answer not fully correct is the same: the training-bond answer leaves out "Rs. 2,00,000". llama3.2 and bge-small were not re-run, because neither is used.
+
 ### llama3.2: not fully correct
 
 | Corpus | Question | Expected | Verdict | Missing facts | Unsupported | Answer |

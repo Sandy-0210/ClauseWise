@@ -10,6 +10,7 @@
 | 0.7 | Phase 8.4: React component tests (§3.6) | 2026-11-24 |
 | 0.8 | Phase 8.5: security testing, findings and fixes (§3.7) | 2026-11-24 |
 | 0.9 | Phase 8.6: rate limits (§3.8) | 2026-11-24 |
+| 0.10 | Phase 8.7: AI evaluation re-run (§3.9) | 2026-11-25 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -169,6 +170,7 @@ python -m scripts.rag_eval --answers --llm llama3
 | 2026-11-24 | 8.4 (React component tests) | `npm test` (now two groups: `unit` in Node, `ui` in jsdom); the `ui` group again with 5 bugs put in on purpose, one at a time; `npm run test:coverage`; `tsc -b`; `npm run lint`; `npm run build`; `npm audit` | ✅ | **113 Vitest passed** (+39 component tests in 4 files), 0 type errors, lint clean, build ✓, 0 vulnerabilities. Each bug put in on purpose was caught: open redirect after sign-in allowed, a made-up citation [7] made clickable, pipeline stages off by one (3 tests), unknown filter values from the URL trusted, lockout applied to every email. Frontend coverage of lines 15% → **28%** (774 / 2,814); the tested screens 82–100% (sign-in 96%, sign-up 98%, filters 100%, answer view 95%, upload card 82%, stages 100%). No app bug found. Details in §3.6 |
 | 2026-11-24 | 8.5 (security) | `pytest -q tests/api/test_security.py` (new), then 7 holes put in on purpose (3 ownership checks, LIKE escaping in 3 searches, one raw-HTML file); `pip-audit` 2.10.1 (in a throw-away environment) on the installed and the pinned packages; `npm audit`; a pattern scan of the whole git history (91 commits); a harmless request to the live ChromaDB server; `pytest -q`; `ruff check .`; `npm test`; `tsc -b`; `npm run lint`; the live API's headers with curl; in the browser with a throw-away account (deleted) | ✅ after fix, 1 accepted | **676 pytest** (+47), **114 Vitest** (+1). Every endpoint that takes an id (35 by path, 11 by body or query) refuses another user's id exactly like a missing one, and not one of the demo account's rows changed. The 7 holes put in on purpose were each caught. **Found:** (1) chromadb 1.5.9 has 5 advisories with no fix, 1 critical (CVE-2026-45829, code execution without signing in), and our server, though on localhost only, accepted a POST without a Content-Type of the kind a web page can send → **accepted for development by your decision**, documented, Phase 9 moves it to a private network; (2) no security headers on API answers (Medium) → **fixed**; (3) the lockout allows about 10 guesses a minute per email (Medium) → step 8.6; (4) CSV cells starting with a tab or CR aren't neutralised (Low) → open. No secrets in git history (the Phase 1 mock password is there, but neither database accepts it). npm audit 0. Live: headers on every answer; sign-up → reload → session restored from the cookie → Contracts; no console errors except the expected 401s. Afterwards: 1 user (demo), 0 uploaded files, index in step (the probe collection was deleted) |
 | 2026-11-24 | 8.6 (rate limits) | `pytest -q tests/api/test_rate_limits.py` (new), then 4 bugs put in on purpose; `pytest -q`; `ruff check .`; `alembic check`; `pip check`; `npm test`; `tsc -b`; `npm run lint`; `npm run build`; live with curl against the running API; the sign-in page in the browser | ✅ after fix | **688 pytest** (+12), **117 Vitest** (+3). Limits per IP address on sign-in (10/min), sign-up (5/h), session renewal (30/min), upload (30/h) and AI questions (20/min, shared by chat, streamed chat and "explain again"). All existing tests pass with the limits on. The 4 bugs put in on purpose were each caught (a route left unlimited ×2, trusting X-Forwarded-For, one request too many). **Found & fixed live:** uvicorn believed a typed `X-Forwarded-For` from localhost (its default), so every typed address got a fresh allowance → the API now runs with `--no-proxy-headers` in development (README, `.claude/launch.json`); re-checked: 11th request 429 whatever the header. Sign-in page: "Too many sign-in attempts from your connection. Please wait 31 seconds and try again." Afterwards: 1 user (demo), 21 test sign-in records removed |
+| 2026-11-25 | 8.7 (AI evaluation re-run) | `python -m scripts.rag_eval --model sentence-transformers/all-MiniLM-L6-v2 --answers --llm llama3`; `python -m scripts.analysis_eval` and `--llm`; a read-only check of the live index (ChromaDB server + development database) | ✅ | **Same as before, no regression.** Retrieval: hit@1 98%, MRR 0.99, 57/60 decisions. Answers (llama3): 59/60 fully correct, 43/43 right page cited, 13/13 refused, 0 uncited, 0 unsupported numbers, median 3.0 s, the same one miss as in 7.6 (training bond amount left out). Analysis, rules only: identical to the report. With llama3: samples 100%, demo types 96% ("Survival" → confidentiality ×2, as in 6.2). **T-SEC-02 on the real index:** 90 vectors, every one labelled with its contract's owner; the demo finds its own passages for all 24 demo questions; another user gets 0 from the index and 0 from the full retrieval, even when it asks for the demo's contract ids; the same question without the user filter returns 8, so the filter is what stops it. No files changed, nothing written to the databases |
 
 ## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
 
@@ -328,4 +330,28 @@ While undoing them I first used `git checkout`, which also threw away my unfinis
 - The counts live in the API process's memory, so a restart forgets them, and several processes would each count on their own.
 - Behind a proxy, uvicorn must trust only that proxy, and the proxy must overwrite `X-Forwarded-For`.
 - Guessing spread over many addresses is still only slowed by the per-email lockout (S3).
+
+### 3.9 AI evaluation re-run (step 8.7, 2026-11-25)
+
+Run on the final Phase 8 code with the settings in use (MiniLM, threshold 0.20, coverage 0.25, llama3), and compared with the earlier runs.
+
+| What | Earlier | 8.7 | Verdict |
+|---|---|---|---|
+| Retrieval (60 questions): hit@1 / MRR / correct decisions | 98% / 0.99 / 57/60 (5.3) | 98% / 0.99 / 57/60 | same |
+| **T-RAG-01** "What is the monthly rent?" (demo and sample lease) | right amount, right page (5.6, 7.6) | right amount, right page | ✅ |
+| **T-RAG-02** "What is the CEO's salary?" and 12 other unanswerable questions | 13/13 refused (5.6, 7.6) | 13/13 refused | ✅ |
+| Answers fully correct | 59/60 (5.6 and 7.6) | **59/60** | same, the same one miss: the training-bond answer leaves out "Rs. 2,00,000" |
+| Right page cited / uncited / unsupported numbers | 43/43 / 0 / 0 (7.6) | 43/43 / 0 / 0 | same |
+| Median / slowest answer | 2.9 s / 6.9 s (7.6) | 3.0 s / 8.1 s | about the same |
+| Analysis, rules only (samples; demo) | 100%; types 99%, risks 13/17 (6.4) | identical | same |
+| Analysis with llama3 | 6.2: demo types 94% before two rules were added; "Survival" → confidentiality | samples 100%; demo types 96%, the same "Survival" labels | no regression |
+| **T-SEC-02** on the real index | pytest only (two users, identical contract) | see below | ✅ |
+
+**T-SEC-02 on the live index** (read-only; the development database and the ChromaDB server):
+- All 90 vectors are labelled with the owner of their contract, and none is mislabelled.
+- The demo account finds its own passages for all 24 of its questions.
+- Another account gets **0** passages from the index and **0** from the full retrieval, even when it names the demo's contract ids.
+- Control: the same question without the user filter returns 8 passages, so the filter is what keeps them apart.
+
+**Not re-run:** llama3.2 and bge-small (not used), and Gemini (no key; never run live, as noted since Phase 5).
 

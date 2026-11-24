@@ -100,6 +100,8 @@ backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
 ```
 
+> ⚠️ **Known risk (step 8.5):** chromadb 1.5.9, the newest release, has an unpatched advisory (CVE-2026-45829): anyone who can send requests to the ChromaDB server can run code on it. The server listens on `localhost` only. Never add `--host 0.0.0.0` and never expose port 8001. Stop it when you're not developing, because a web page open in your browser could still send it requests. If a site asks to "access devices on your local network", say no. Phase 9 puts it on a private Docker network that no browser can reach. Run `pip-audit` again and upgrade as soon as a fixed version is released. Details: `docs/testing-report.md` §3.7.
+
 **The AI assistant** uses a local model through [Ollama](https://ollama.com) (decision D1): install it, then `ollama pull llama3` once; it runs in the background. (Or set `LLM_PROVIDER=gemini` and your own `GEMINI_API_KEY` in `.env`.)
 
 **Run the document worker** in another terminal. It reads uploaded PDFs, runs OCR on scanned pages, and saves page text and chunks. Without it, uploads stay "processing". Scanned PDFs need Tesseract (`brew install tesseract`).

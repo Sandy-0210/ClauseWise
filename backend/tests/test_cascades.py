@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models import ChatMessage, ChatMessageSource, ChatSession, Report
-from tests.factories import make_clause, make_contract, make_document, make_reminder, make_risk, make_user
+from tests.factories import make_clause, make_contract, make_document, make_reminder, make_risk, make_user, owned_rows
 
 
 def count(db: Session, table: str, where: str = "1", **params) -> int:
@@ -98,33 +98,6 @@ def test_deleting_a_user_removes_all_their_data_and_nobody_elses(db: Session):
 # ---------- step 8.3: account deletion reaches EVERY table ----------
 
 
-def _owned_rows(db: Session, user_id: int) -> dict[str, set[tuple]]:
-    """Primary keys of every row that hangs off this user through ON DELETE CASCADE (worked out from the models,
-    so a table added later is checked too)."""
-    from sqlalchemy import bindparam
-
-    from app.models import Base
-
-    owned: dict[str, set[tuple]] = {"users": {(user_id,)}}
-    changed = True
-    while changed:
-        changed = False
-        for table in Base.metadata.sorted_tables:
-            pk = [c.name for c in table.primary_key.columns]
-            for fk in table.foreign_keys:
-                ref = fk.column.table.name
-                if fk.ondelete != "CASCADE" or not owned.get(ref):
-                    continue
-                ids = [key[0] for key in owned[ref]]  # every referenced table has a single `id` key
-                rows = db.execute(text(f"SELECT {', '.join(pk)} FROM {table.name} WHERE {fk.parent.name} IN :ids")
-                                  .bindparams(bindparam("ids", expanding=True)), {"ids": ids}).all()
-                new = {tuple(r) for r in rows} - owned.get(table.name, set())
-                if new:
-                    owned.setdefault(table.name, set()).update(new)
-                    changed = True
-    return owned
-
-
 def test_deleting_an_account_removes_its_rows_in_every_table_and_nobody_elses(db: Session, tmp_path, monkeypatch):
     import json
     from datetime import datetime, timedelta
@@ -165,12 +138,12 @@ def test_deleting_an_account_removes_its_rows_in_every_table_and_nobody_elses(db
         make_reminder(db, user)
     db.flush()
 
-    owned = _owned_rows(db, demo.id)
+    owned = owned_rows(db, demo.id)
     cascading = {t.name for t in Base.metadata.sorted_tables
                  if any(fk.ondelete == "CASCADE" for fk in t.foreign_keys)} | {"users"}
     assert cascading - owned.keys() == set(), "the demo account must have rows in every table that cascades"
     before = {t.name: count(db, t.name) for t in Base.metadata.sorted_tables}
-    others_before = _owned_rows(db, other.id)
+    others_before = owned_rows(db, other.id)
 
     delete_account(db, demo, AccountDeletion(confirm_email=demo.email, password="a-test-only-password"))
 
@@ -179,5 +152,5 @@ def test_deleting_an_account_removes_its_rows_in_every_table_and_nobody_elses(db
         if table.name == "login_attempts":  # no foreign key on purpose (see the model); deleted by email
             expected = before[table.name] - 1
         assert count(db, table.name) == expected, table.name
-    assert _owned_rows(db, other.id) == others_before  # the other user's rows are all still there
+    assert owned_rows(db, other.id) == others_before  # the other user's rows are all still there
     assert count(db, "login_attempts", "email = :e", e=other.email) == 1

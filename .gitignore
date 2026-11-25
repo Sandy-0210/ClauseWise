@@ -30,3 +30,8 @@ htmlcov/
 backend/storage/
 backend/chroma_data/
 *.sqlite3
+
+# Playwright (step 8.8)
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.state/

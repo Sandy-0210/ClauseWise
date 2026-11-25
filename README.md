@@ -59,6 +59,11 @@ npm run dev        # http://localhost:5173
 
 Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest: service unit tests in Node and React component tests in jsdom), `npm run test:coverage`.
 
+**End-to-end tests** (step 8.8): `cd frontend && npm run test:e2e`. They drive the real app in the Google Chrome installed on this machine (`channel: 'chrome'`, with Playwright's own empty temporary profile, never yours; no browser download). They use the full stack, so start MySQL, ChromaDB, the API, the worker and Ollama first. Playwright starts the Vite dev server itself, or reuses one already running.
+- **Accounts:** the run makes 2 throw-away accounts and deletes them at the end.
+- **Time:** about 2 minutes, most of it llama3 analysing the uploaded samples.
+- **Sign-up limit:** each run uses 2 of the 5 sign-ups allowed per hour from one address (step 8.6). Restarting the API clears the counts.
+
 **Signing in.** The frontend talks to the real API (Phase 7): start the backend first (MySQL, ChromaDB, the API and the
 worker, see below). Then create an account on the Register page, or sign in as the seeded demo account
 `priya.sharma@example.com` with the password `SEED_DEMO_PASSWORD` from `backend/.env` (the login page's development box

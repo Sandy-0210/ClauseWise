@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-25 (8.8): 6 Playwright journeys pass against the full stack in about 2 minutes (installed Chrome, no browser download, your choice): full journey to a cited llama3 answer and account deletion, session ended, API and AI down, phone width. 3 deliberate bugs caught, the last after the phone check was made stricter. No app bug found; nothing left behind.
 - 2026-11-25 (8.7): AI evaluation re-run on the final code, the same as before: llama3 59/60 (the same training-bond miss), 43/43 right page, 13/13 refused, 0 unsupported numbers; analysis unchanged; T-SEC-02 on the real index: another account gets 0 passages. No regression, nothing to fix.
 - 2026-11-24 (8.6): rate limits per IP: sign-in 10/min, sign-up 5/h, renewal 30/min, upload 30/h, AI 20/min → 429 with the wait, shown by the frontend. 688 pytest, 117 Vitest. **Found & fixed live:** uvicorn trusted a typed X-Forwarded-For from localhost → the API runs with `--no-proxy-headers` in development (restart it with the README command). Counts are in memory (one process); Phase 9 notes the proxy setup.
 - 2026-11-24 (8.5): security tests: 47 new, 676 pytest; every endpoint refuses another user's ids like missing ones. **Fixed:** security headers on every API answer. **Accepted for development (your decision):** chromadb 1.5.9 has an unpatched critical advisory (CVE-2026-45829); keep it on localhost and stop it when not developing; Phase 9 moves it to a private network. Lockout rate → 8.6. Open (Low): CSV cells starting with a tab or CR. No secrets in git history; npm audit 0.
@@ -174,7 +175,7 @@ A task is marked **Completed** only after verification.
 | 8.5 | Security testing: cross-user access on every endpoint, tampered / expired tokens, SQL injection in search and filters, upload abuse, stored script text (XSS), lockout, secrets in git history, `pip-audit` + `npm audit`; fix critical and high | Completed |
 | 8.6 | Rate limits per IP on register, refresh, upload and AI chat (in-app, no new service); 429 with a clear message shown by the frontend; tests | Completed |
 | 8.7 | AI evaluation re-run on the final code: RAG answers, analysis, user isolation (T-SEC-02); compared with earlier phases | Completed |
-| 8.8 | Playwright end-to-end journeys against the full stack: full journey, session ended, service down, mobile width | Not Started |
+| 8.8 | Playwright end-to-end journeys against the full stack: full journey, session ended, service down, mobile width | Completed |
 | 8.9 | Light performance (20-page PDF per stage, API p95, first answer word); final regression run; testing report; checkpoint, your approval | Not Started |
 
 ## Phases 4–10

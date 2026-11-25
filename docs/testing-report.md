@@ -11,6 +11,7 @@
 | 0.8 | Phase 8.5: security testing, findings and fixes (§3.7) | 2026-11-24 |
 | 0.9 | Phase 8.6: rate limits (§3.8) | 2026-11-24 |
 | 0.10 | Phase 8.7: AI evaluation re-run (§3.9) | 2026-11-25 |
+| 0.11 | Phase 8.8: Playwright end-to-end journeys (§3.10) | 2026-11-25 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -171,6 +172,7 @@ python -m scripts.rag_eval --answers --llm llama3
 | 2026-11-24 | 8.5 (security) | `pytest -q tests/api/test_security.py` (new), then 7 holes put in on purpose (3 ownership checks, LIKE escaping in 3 searches, one raw-HTML file); `pip-audit` 2.10.1 (in a throw-away environment) on the installed and the pinned packages; `npm audit`; a pattern scan of the whole git history (91 commits); a harmless request to the live ChromaDB server; `pytest -q`; `ruff check .`; `npm test`; `tsc -b`; `npm run lint`; the live API's headers with curl; in the browser with a throw-away account (deleted) | ✅ after fix, 1 accepted | **676 pytest** (+47), **114 Vitest** (+1). Every endpoint that takes an id (35 by path, 11 by body or query) refuses another user's id exactly like a missing one, and not one of the demo account's rows changed. The 7 holes put in on purpose were each caught. **Found:** (1) chromadb 1.5.9 has 5 advisories with no fix, 1 critical (CVE-2026-45829, code execution without signing in), and our server, though on localhost only, accepted a POST without a Content-Type of the kind a web page can send → **accepted for development by your decision**, documented, Phase 9 moves it to a private network; (2) no security headers on API answers (Medium) → **fixed**; (3) the lockout allows about 10 guesses a minute per email (Medium) → step 8.6; (4) CSV cells starting with a tab or CR aren't neutralised (Low) → open. No secrets in git history (the Phase 1 mock password is there, but neither database accepts it). npm audit 0. Live: headers on every answer; sign-up → reload → session restored from the cookie → Contracts; no console errors except the expected 401s. Afterwards: 1 user (demo), 0 uploaded files, index in step (the probe collection was deleted) |
 | 2026-11-24 | 8.6 (rate limits) | `pytest -q tests/api/test_rate_limits.py` (new), then 4 bugs put in on purpose; `pytest -q`; `ruff check .`; `alembic check`; `pip check`; `npm test`; `tsc -b`; `npm run lint`; `npm run build`; live with curl against the running API; the sign-in page in the browser | ✅ after fix | **688 pytest** (+12), **117 Vitest** (+3). Limits per IP address on sign-in (10/min), sign-up (5/h), session renewal (30/min), upload (30/h) and AI questions (20/min, shared by chat, streamed chat and "explain again"). All existing tests pass with the limits on. The 4 bugs put in on purpose were each caught (a route left unlimited ×2, trusting X-Forwarded-For, one request too many). **Found & fixed live:** uvicorn believed a typed `X-Forwarded-For` from localhost (its default), so every typed address got a fresh allowance → the API now runs with `--no-proxy-headers` in development (README, `.claude/launch.json`); re-checked: 11th request 429 whatever the header. Sign-in page: "Too many sign-in attempts from your connection. Please wait 31 seconds and try again." Afterwards: 1 user (demo), 21 test sign-in records removed |
 | 2026-11-25 | 8.7 (AI evaluation re-run) | `python -m scripts.rag_eval --model sentence-transformers/all-MiniLM-L6-v2 --answers --llm llama3`; `python -m scripts.analysis_eval` and `--llm`; a read-only check of the live index (ChromaDB server + development database) | ✅ | **Same as before, no regression.** Retrieval: hit@1 98%, MRR 0.99, 57/60 decisions. Answers (llama3): 59/60 fully correct, 43/43 right page cited, 13/13 refused, 0 uncited, 0 unsupported numbers, median 3.0 s, the same one miss as in 7.6 (training bond amount left out). Analysis, rules only: identical to the report. With llama3: samples 100%, demo types 96% ("Survival" → confidentiality ×2, as in 6.2). **T-SEC-02 on the real index:** 90 vectors, every one labelled with its contract's owner; the demo finds its own passages for all 24 demo questions; another user gets 0 from the index and 0 from the full retrieval, even when it asks for the demo's contract ids; the same question without the user filter returns 8, so the filter is what stops it. No files changed, nothing written to the databases |
+| 2026-11-25 | 8.8 (end-to-end) | `npm run test:e2e` (Playwright 1.65.1, installed Google Chrome, full stack), then 3 app bugs put in on purpose; `npm test`; `tsc -b` (now also the e2e files); `npm run lint`; `npm run build`; leftovers checked in MySQL, the uploads folder and the index | ✅ | **6 journeys pass in 2 minutes** (the full journey about 1 minute): sign up → upload a lease → worker and llama3 analysis → clauses and risks → ask the AI "What is the monthly rent?" → "Rs. 27,000" cited as Source 1, p. 1 → automatic reminders → a report → delete the account. Also a session ended from another device (back to the same filtered page after signing in), the API down and the AI model down (simulated in the browser), every page at 375 px with no sideways scroll and nothing cut off, and the phone menu. The 3 bugs were each caught (no return to the page after signing in, a dead "Try again", a card list wider than the phone, caught only after the overflow check was made stricter). No app bug found. Afterwards: 1 user (demo), 0 e2e sign-in records, 0 uploaded files, index in step (14 documents) |
 
 ## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
 
@@ -354,4 +356,34 @@ Run on the final Phase 8 code with the settings in use (MiniLM, threshold 0.20, 
 - Control: the same question without the user filter returns 8 passages, so the filter is what keeps them apart.
 
 **Not re-run:** llama3.2 and bge-small (not used), and Gemini (no key; never run live, as noted since Phase 5).
+
+### 3.10 End-to-end journeys (step 8.8, 2026-11-25)
+
+**What an end-to-end test is:** the real app in a real browser, against the full stack: Vite, the API, MySQL, the worker, ChromaDB and Ollama with llama3. It clicks and types like a person. Nothing is faked unless the test says so.
+
+**Set-up:**
+- Playwright 1.65.1 (`@playwright/test`, dev only). By your choice it uses the Google Chrome already installed (`channel: 'chrome'`), so there was no browser download. Playwright opens Chrome with its own empty temporary profile.
+- `e2e/global-setup.ts` checks the API is up, then makes one throw-away account. It uploads the service-agreement sample through the API and waits for the real worker to analyse it.
+- `e2e/global-teardown.ts` deletes that account. The full journey makes and deletes its own account, and its `finally` block deletes it even if a step fails.
+- One test runs at a time, because the tests share one account and the per-IP rate limits.
+
+| Journey | File | What it proves |
+|---|---|---|
+| **Full journey** | `full-journey.spec.ts` | sign up → empty dashboard → upload `rental-agreement.pdf` (Ready → Upload) → the worker reads, indexes and analyses it → View analysis: more than 5 clauses, risks with the not-legal-advice note → Ask AI "What is the monthly rent?" → an answer with "27,000", a Source 1 button and a source card for p. 1 → the timeline and Reminders show the automatic reminders → a contract report with the not-legal-advice note → delete the account with the email and password → sign-in page |
+| **Session ended** | `session-ended.spec.ts` | a second "device" signs in and signs out all other devices. The next request needs a renewal, which the server really refuses (only the token's expiry is simulated) → the sign-in page with "Your session ended. Please sign in again." and "continue where you left off" → signing in returns to `/contracts?status=active` |
+| **Service down** | `service-down.spec.ts` | the API down (the proxy's 502, simulated in the browser): "Couldn't load contracts" with the reason, still signed in, and "Try again" recovers. The AI model down (the API's `LLM_UNAVAILABLE`): the reason is shown and the question is given back |
+| **Phone width** | `mobile.spec.ts` (375 × 812, touch) | 13 pages (dashboard, contracts, a contract's overview / clauses / risks, documents, upload, assistant, search, risk analysis, reminders, reports, settings) with no sideways scroll **and** no element cut off at the edge; the menu opens, goes to a page and closes, and contracts show as cards |
+
+**Why some failures are simulated:** stopping the real API or Ollama would stop them for everything else on this machine, too. The browser is told to answer exactly the way the proxy or the API do when that happens. Step 7.8 stopped the real services by hand and saw the same screens.
+
+**The tests can fail:** 3 bugs were put in on purpose and then removed (git shows no change):
+- After signing in, you're always sent to the dashboard → the session test failed.
+- "Try again" does nothing → the service-down test failed.
+- The contract card list is 480 px wide → **the phone test passed at first.** A parent with `overflow: hidden` clipped the list, so the page didn't scroll sideways, but the cards were cut off. The check now also flags any visible element past the right edge, unless it is inside a container meant to scroll sideways (a wide table). Run again, it failed and named the list (497 px on a 375 px screen).
+
+**Afterwards:** only the demo user, 0 e2e sign-in records, 0 uploaded files, and the index in step. An earlier failed run had left one journey account behind. It was deleted, and the `finally` clean-up was added so that can't happen again.
+
+**Rate limits while testing:** each run uses 2 of the 5 sign-ups allowed per hour from one address. While writing these tests the API was restarted twice to clear the counts (they live in memory, step 8.6).
+
+**Not covered here:** other browsers (Safari, Firefox), real phones, and Gemini.
 

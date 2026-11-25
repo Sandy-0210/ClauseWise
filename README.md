@@ -59,6 +59,8 @@ npm run dev        # http://localhost:5173
 
 Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest: service unit tests in Node and React component tests in jsdom), `npm run test:coverage`.
 
+**Performance check** (step 8.9): `cd backend && .venv/bin/python -m scripts.perf_check`, with the whole stack running. It times a 20-page PDF through each stage, every non-AI endpoint (p95) and the first word of 6 streamed answers, using a throw-away account that it deletes at the end.
+
 **End-to-end tests** (step 8.8): `cd frontend && npm run test:e2e`. They drive the real app in the Google Chrome installed on this machine (`channel: 'chrome'`, with Playwright's own empty temporary profile, never yours; no browser download). They use the full stack, so start MySQL, ChromaDB, the API, the worker and Ollama first. Playwright starts the Vite dev server itself, or reuses one already running.
 - **Accounts:** the run makes 2 throw-away accounts and deletes them at the end.
 - **Time:** about 2 minutes, most of it llama3 analysing the uploaded samples.

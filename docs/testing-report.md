@@ -12,6 +12,7 @@
 | 0.9 | Phase 8.6: rate limits (§3.8) | 2026-11-24 |
 | 0.10 | Phase 8.7: AI evaluation re-run (§3.9) | 2026-11-25 |
 | 0.11 | Phase 8.8: Playwright end-to-end journeys (§3.10) | 2026-11-25 |
+| 0.12 | Phase 8.9: performance, final regression run, Phase 8 summary (§3.11) | 2026-11-26 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -173,6 +174,7 @@ python -m scripts.rag_eval --answers --llm llama3
 | 2026-11-24 | 8.6 (rate limits) | `pytest -q tests/api/test_rate_limits.py` (new), then 4 bugs put in on purpose; `pytest -q`; `ruff check .`; `alembic check`; `pip check`; `npm test`; `tsc -b`; `npm run lint`; `npm run build`; live with curl against the running API; the sign-in page in the browser | ✅ after fix | **688 pytest** (+12), **117 Vitest** (+3). Limits per IP address on sign-in (10/min), sign-up (5/h), session renewal (30/min), upload (30/h) and AI questions (20/min, shared by chat, streamed chat and "explain again"). All existing tests pass with the limits on. The 4 bugs put in on purpose were each caught (a route left unlimited ×2, trusting X-Forwarded-For, one request too many). **Found & fixed live:** uvicorn believed a typed `X-Forwarded-For` from localhost (its default), so every typed address got a fresh allowance → the API now runs with `--no-proxy-headers` in development (README, `.claude/launch.json`); re-checked: 11th request 429 whatever the header. Sign-in page: "Too many sign-in attempts from your connection. Please wait 31 seconds and try again." Afterwards: 1 user (demo), 21 test sign-in records removed |
 | 2026-11-25 | 8.7 (AI evaluation re-run) | `python -m scripts.rag_eval --model sentence-transformers/all-MiniLM-L6-v2 --answers --llm llama3`; `python -m scripts.analysis_eval` and `--llm`; a read-only check of the live index (ChromaDB server + development database) | ✅ | **Same as before, no regression.** Retrieval: hit@1 98%, MRR 0.99, 57/60 decisions. Answers (llama3): 59/60 fully correct, 43/43 right page cited, 13/13 refused, 0 uncited, 0 unsupported numbers, median 3.0 s, the same one miss as in 7.6 (training bond amount left out). Analysis, rules only: identical to the report. With llama3: samples 100%, demo types 96% ("Survival" → confidentiality ×2, as in 6.2). **T-SEC-02 on the real index:** 90 vectors, every one labelled with its contract's owner; the demo finds its own passages for all 24 demo questions; another user gets 0 from the index and 0 from the full retrieval, even when it asks for the demo's contract ids; the same question without the user filter returns 8, so the filter is what stops it. No files changed, nothing written to the databases |
 | 2026-11-25 | 8.8 (end-to-end) | `npm run test:e2e` (Playwright 1.65.1, installed Google Chrome, full stack), then 3 app bugs put in on purpose; `npm test`; `tsc -b` (now also the e2e files); `npm run lint`; `npm run build`; leftovers checked in MySQL, the uploads folder and the index | ✅ | **6 journeys pass in 2 minutes** (the full journey about 1 minute): sign up → upload a lease → worker and llama3 analysis → clauses and risks → ask the AI "What is the monthly rent?" → "Rs. 27,000" cited as Source 1, p. 1 → automatic reminders → a report → delete the account. Also a session ended from another device (back to the same filtered page after signing in), the API down and the AI model down (simulated in the browser), every page at 375 px with no sideways scroll and nothing cut off, and the phone menu. The 3 bugs were each caught (no return to the page after signing in, a dead "Try again", a card list wider than the phone, caught only after the overflow check was made stricter). No app bug found. Afterwards: 1 user (demo), 0 e2e sign-in records, 0 uploaded files, index in step (14 documents) |
+| 2026-11-26 | 8.9 (performance + final regression) | `python -m scripts.perf_check` (new) against the running stack; in-process timing of the chat steps on the demo data; then every check: `ruff`, `pip check`, `alembic check` (dev + test), `pytest --cov`, `pip-audit`, `scripts.reindex --check`, `oxlint`, `tsc -b`, `npm run test:coverage`, `npm run build`, `npm audit`, `npm run test:e2e` | ✅ 2 targets accepted as not met | **Performance (NFR-4) on this MacBook Air (Apple M4, 16 GB, llama3 8B locally):** API calls p95 7 ms (900 calls, target 300 ms) ✅. A 20-page text PDF is read, split and indexed in 1.6 s, but the llama3 analysis brings it to 86 s (target 60 s) ❌, mostly one 47 s summary call. The first word of an answer takes 1.4–3.1 s on the demo contracts ✅ but 2.7–7.4 s on the dense 20-page test contract (target 5 s) ❌: llama3 reads the prompt at about 300 tokens a second, and short questions add a rewrite call. **Your decision: accepted, measured again in Phase 9 on the deployment hardware.** **Final regression:** 688 pytest, backend coverage 98% (lines 4,890 / 4,967, branches 881 / 936); 117 Vitest, frontend line coverage 28%; 6/6 end-to-end journeys; lint, types, build, both `alembic check`s clean; npm audit 0; pip-audit only the 5 chromadb advisories accepted in 8.5. **Found & fixed:** the 8.5 raw-HTML test read source files with `import.meta.glob('?raw')`, which made the coverage report count every file as one covered line (75% shown instead of 28%) → it reads them from disk now; it still fails on a file with `innerHTML`. Afterwards: 1 user (demo), 0 test sign-in records, 0 uploaded files, index in step |
 
 ## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
 
@@ -386,4 +388,115 @@ Run on the final Phase 8 code with the settings in use (MiniLM, threshold 0.20, 
 **Rate limits while testing:** each run uses 2 of the 5 sign-ups allowed per hour from one address. While writing these tests the API was restarted twice to clear the counts (they live in memory, step 8.6).
 
 **Not covered here:** other browsers (Safari, Firefox), real phones, and Gemini.
+
+### 3.11 Performance and the final regression run (step 8.9, 2026-11-26)
+
+**Performance (NFR-4)** was measured with `backend/scripts/perf_check.py` (new, reusable), on this MacBook Air (Apple M4, 16 GB) with llama3 8B running locally in Ollama. The script makes a throw-away account and uploads a 20-page text PDF built in memory from the sample contracts. It calls every non-AI endpoint 50 times and asks 6 streamed questions, then deletes the account. Its output, unedited:
+
+#### 1. Processing a 20-page text PDF (34 KB)
+
+| Stage | Took |
+|---|---|
+| upload (request) | 0.04 s |
+| uploaded | 0.3 s |
+| extracting | 0.5 s |
+| chunking | 0.3 s |
+| embedding | 0.5 s |
+| analyzing | 84.6 s |
+| **total, upload → completed** | **86.2 s** (target < 60 s: ❌) |
+
+(Times are when the status endpoint first showed each stage, polled every 0.25 s; a stage shorter than that may not appear.)
+
+#### 2. API response times (50 calls each, after 3 warm-up calls; timed by the client over HTTP)
+
+| Endpoint | median | p95 | slowest |
+|---|---|---|---|
+| `GET /auth/me` | 1 ms | 2 ms | 3 ms |
+| `GET /dashboard` | 7 ms | 7 ms | 8 ms |
+| `GET /contracts` | 3 ms | 4 ms | 4 ms |
+| `GET /contracts/{id}` | 7 ms | 8 ms | 9 ms |
+| `GET /contracts/{id}/clauses` | 4 ms | 5 ms | 719 ms |
+| `GET /clauses/{id}` | 2 ms | 2 ms | 2 ms |
+| `GET /documents` | 2 ms | 3 ms | 3 ms |
+| `GET /documents/{id}` | 3 ms | 3 ms | 3 ms |
+| `GET /documents/{id}/pages/1` | 2 ms | 2 ms | 3 ms |
+| `GET /documents/{id}/chunks` | 3 ms | 3 ms | 3 ms |
+| `GET /risks` | 5 ms | 6 ms | 6 ms |
+| `GET /risks/summary` | 5 ms | 5 ms | 6 ms |
+| `GET /reminders` | 2 ms | 3 ms | 4 ms |
+| `GET /reminders/badge` | 2 ms | 2 ms | 2 ms |
+| `GET /chat/sessions` | 2 ms | 2 ms | 2 ms |
+| `GET /reports` | 2 ms | 2 ms | 2 ms |
+| `GET /users/me/settings` | 2 ms | 2 ms | 2 ms |
+| `GET /users/me/sessions` | 2 ms | 3 ms | 6 ms |
+| `GET /contracts/search/semantic?q=automatic+renewal` (embeds the question: an AI model, not counted below) | 12 ms | 13 ms | 14 ms |
+| **all non-AI calls (900)** | **2 ms** | **7 ms** (target < 300 ms: ✅) | 719 ms |
+
+#### 3. Chat: time to the first word (6 questions, llama3, streamed)
+
+| Question | First word | Whole answer |
+|---|---|---|
+| What is the annual fee? | 7.29 s | 8.6 s |
+| Does the agreement renew automatically? | 2.72 s | 4.3 s |
+| How fast must urgent issues be fixed? | 5.19 s | 6.1 s |
+| Is the provider's liability limited? | 4.81 s | 5.9 s |
+| Which court handles disputes? | 5.73 s | 6.3 s |
+| When are invoices due? | 7.36 s | 7.4 s |
+| **median / slowest first word** | **5.46 s / 7.36 s** (target < 5 s: ❌) | |
+
+(Ollama had llama3:latest loaded at the end.)
+
+(The throw-away account was deleted.)
+
+| Target (NFR-4) | Measured | Verdict |
+|---|---|---|
+| Non-AI API calls < 300 ms at p95, locally | **7 ms** p95 over 900 calls (one outlier, 719 ms) | ✅ |
+| A 20-page text PDF finishes processing in < 60 s | reading, splitting and indexing: **1.6 s**; with the llama3 analysis: **86 s** | ❌ accepted |
+| A chat answer begins in < 5 s | demo contracts: **1.4–3.1 s**; the dense 20-page contract: **2.7–7.4 s** (median 5.5 s) | ❌ accepted |
+
+**Why the two AI targets are missed:**
+- **Processing:** the worker's log shows about 26 llama3 calls. A single one, the contract summary (up to 30 clauses in, about 2,500 tokens, and up to 600 tokens out), took 47 s. Everything else together took about 38 s. The 20-page test contract is artificial: its repeated schedules gave 184 clauses and 45 risks, far more than a real 20-page contract.
+- **First word:** measured in-process on the demo data, retrieval takes about 30 ms. llama3 then reads the whole prompt before writing anything, at about 300–350 tokens a second on this machine. The demo contracts' short pages make 630–980-token prompts (1.4–3.1 s). The 20-page contract's full 900-character passages make longer ones. Questions of 4 words or fewer also get one extra llama3 call to rewrite them as a stand-alone question.
+
+**Decision (2026-11-26, yours): accepted for Phase 8; measured again in Phase 9 on the deployment hardware.**
+- No code change. Tuning (a shorter summary, 3 sources instead of 5, fewer rewrites) would trade away the measured answer quality (59/60, §3.9). This follows D1: for contracts, a missing deadline costs more than two seconds.
+- `RETRIEVAL_FINAL_K`, `LLM_MAX_TOKENS` and `LLM_MODEL=llama3.2` (about 2× faster, 54/60) stay available as settings.
+
+**Final regression run** (all on the final code; the e2e run against the full stack):
+
+| Check | Result |
+|---|---|
+| `ruff check .`, `pip check` | clean |
+| `alembic check` on the development and test databases | no drift |
+| `pytest -q --cov` | **688 passed**, 0 skipped; coverage **98%** (lines 4,890 / 4,967, branches 881 / 936) |
+| `oxlint`, `tsc -b` (app, config and e2e files), `npm run build` | clean; main chunk 240 kB / 76 kB gzipped |
+| `npm run test:coverage` | **117 passed**; line coverage **28%** (775 / 2,814). Services 89%; the tested screens 82–100%; the rest is covered by the end-to-end journeys |
+| `npm run test:e2e` | **6 / 6 passed** (2.3 minutes) |
+| `npm audit` | 0 vulnerabilities |
+| `pip-audit` | only the 5 chromadb 1.5.9 advisories (S1, accepted for development in 8.5) |
+| `scripts.reindex --check` | 14 documents, none missing, no leftovers |
+| Leftovers | 1 user (demo), 0 test sign-in records, 0 uploaded files |
+
+**Found & fixed in 8.9:** the raw-HTML safety test (8.5) read the source files with `import.meta.glob('?raw')`, so the coverage report counted every file as one covered line. It showed 75% instead of the real 28%. The test now reads the files from disk, and it still fails on a file that writes `innerHTML`.
+
+### 3.12 Phase 8 summary
+
+| | Start of Phase 8 (8.1) | End of Phase 8 (8.9) |
+|---|---|---|
+| Backend tests / coverage | 601 / 97% | **688 / 98%** |
+| Frontend tests / line coverage | 60 / services 81%, screens 0% | **117 / services 89%, 28% overall** (39 component tests) |
+| End-to-end journeys | none | **6** against the full stack |
+| Security tests | per resource | **47**: every endpoint's ids, tokens, injection, script text, uploads, lockout, headers |
+| Rate limits | none | **per IP** on sign-in, sign-up, renewal, upload and AI |
+| Bugs found and fixed | | demo explanations unlabelled (8.3); no security headers (8.5); typed `X-Forwarded-For` trusted by the dev server (8.6); wrong coverage figure (8.9) |
+| Accepted, documented | | chromadb CVE-2026-45829 until Phase 9 (8.5); the AI parts of NFR-4 on this laptop (8.9) |
+
+**Still open for Phase 9:**
+- ChromaDB on a private network, and an upgrade once a fix is released (S1).
+- Performance measured again on the deployment hardware (NFR-4).
+- The proxy and uvicorn trust setup for rate limits (`docs/deployment.md`).
+- CSV cells starting with a tab or CR (S4, Low).
+- Plainer service-down wording.
+- Clean-up of old login attempts and refresh tokens.
+- Gemini, never run live.
 

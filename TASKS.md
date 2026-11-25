@@ -38,6 +38,7 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-26 (8.9): performance on this MacBook Air (M4, 16 GB, llama3 locally): API p95 7 ms ✅; 20-page PDF searchable in 1.6 s but 86 s with the AI analysis ❌; first word 1.4–3.1 s on the demo, up to 7.4 s on a dense 20-page contract ❌. The two AI misses are accepted (your decision) and measured again in Phase 9. Final regression: 688 pytest (98%), 117 Vitest (28%), 6/6 e2e, lint, types, build, audits clean (chromadb as accepted). **Found & fixed:** the raw-HTML test inflated frontend coverage (75% shown, 28% real).
 - 2026-11-25 (8.8): 6 Playwright journeys pass against the full stack in about 2 minutes (installed Chrome, no browser download, your choice): full journey to a cited llama3 answer and account deletion, session ended, API and AI down, phone width. 3 deliberate bugs caught, the last after the phone check was made stricter. No app bug found; nothing left behind.
 - 2026-11-25 (8.7): AI evaluation re-run on the final code, the same as before: llama3 59/60 (the same training-bond miss), 43/43 right page, 13/13 refused, 0 unsupported numbers; analysis unchanged; T-SEC-02 on the real index: another account gets 0 passages. No regression, nothing to fix.
 - 2026-11-24 (8.6): rate limits per IP: sign-in 10/min, sign-up 5/h, renewal 30/min, upload 30/h, AI 20/min → 429 with the wait, shown by the frontend. 688 pytest, 117 Vitest. **Found & fixed live:** uvicorn trusted a typed X-Forwarded-For from localhost → the API runs with `--no-proxy-headers` in development (restart it with the README command). Counts are in memory (one process); Phase 9 notes the proxy setup.
@@ -176,7 +177,7 @@ A task is marked **Completed** only after verification.
 | 8.6 | Rate limits per IP on register, refresh, upload and AI chat (in-app, no new service); 429 with a clear message shown by the frontend; tests | Completed |
 | 8.7 | AI evaluation re-run on the final code: RAG answers, analysis, user isolation (T-SEC-02); compared with earlier phases | Completed |
 | 8.8 | Playwright end-to-end journeys against the full stack: full journey, session ended, service down, mobile width | Completed |
-| 8.9 | Light performance (20-page PDF per stage, API p95, first answer word); final regression run; testing report; checkpoint, your approval | Not Started |
+| 8.9 | Light performance (20-page PDF per stage, API p95, first answer word); final regression run; testing report; checkpoint, your approval | Completed (awaiting your approval) |
 
 ## Phases 4–10
 | Phase | Status |

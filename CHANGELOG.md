@@ -3,7 +3,7 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Phase 8 — Testing (in progress)
+### Phase 8 — Testing (completed 2026-11-30)
 #### Added
 - Step 8.1: coverage tools (dev only): `pytest-cov` 7.1.0 (`pytest -q --cov`, line + branch, settings in `backend/pyproject.toml`) and `@vitest/coverage-v8` 4.1.12 (`npm run test:coverage`). Baseline: backend 97%, frontend services 81%, components / pages 0%. Each strategy test case is traced to the tests that check it, with a gap list (`docs/testing-report.md` §3).
 - Step 8.2: 24 backend tests (worker error paths, Gemini / Ollama network failures, ChromaDB unreachable, a same-moment email change, Stop edge cases, 0-page PDF, undeletable files, damaged password hash) and 14 frontend service tests (reminders, notifications, settings, reports). Backend coverage 98%, frontend services 89%. No app bug found.

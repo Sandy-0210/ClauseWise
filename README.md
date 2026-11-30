@@ -17,7 +17,19 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ✅ **Phase 7 — Integration** completed and approved (2026-11-22): every screen runs on the real API — sign-in with an httpOnly refresh cookie, uploads with live processing, contract analysis with AI-written labels, a streaming cited assistant with Stop, search by meaning, compare, reports — and the Phase 1 mock layer is gone. Checked with the full user journey in the browser, 3 screen sizes, light and dark, and an accessibility audit (0 violations); 601 pytest and 60 Vitest tests, Postman 97 requests.
 
-Next: Phase 8 (testing). See [TASKS.md](TASKS.md).
+✅ **Phase 8 — Testing** completed and approved (2026-11-30). The test suites:
+- **Backend:** 688 pytest at 98% coverage, including 47 security tests and migrations run up and down on an empty database.
+- **Frontend:** 117 Vitest, including 39 React component tests.
+- **End to end:** 6 Playwright journeys against the full stack.
+
+Other work in Phase 8:
+- rate limits per IP address and security headers on every API answer;
+- the AI evaluation re-run with no regression (llama3 59/60);
+- a performance check (`scripts.perf_check`).
+
+The two AI performance targets missed on this laptop, and the chromadb advisory, are documented for Phase 9 (`docs/testing-report.md` §3.11–3.12).
+
+Next: Phase 9 (deployment). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 

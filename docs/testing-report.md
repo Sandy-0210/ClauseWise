@@ -13,6 +13,7 @@
 | 0.10 | Phase 8.7: AI evaluation re-run (§3.9) | 2026-11-25 |
 | 0.11 | Phase 8.8: Playwright end-to-end journeys (§3.10) | 2026-11-25 |
 | 0.12 | Phase 8.9: performance, final regression run, Phase 8 summary (§3.11) | 2026-11-26 |
+| 1.0 | **Phase 8 approved** | 2026-11-30 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 

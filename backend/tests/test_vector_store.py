@@ -142,3 +142,16 @@ def test_deleting_a_document_contract_or_account_removes_its_vectors(client: Tes
     response = client.request("DELETE", "/api/v1/users/me", headers=auth(owner), json={"confirm_email": owner.email, "password": PASSWORD})
     assert response.status_code == 204
     assert store.document_ids() == {999_999}  # only the stranger's vector is left
+
+
+def test_an_unreachable_server_is_a_clear_error_not_a_crash(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture):
+    """Step 8.2: the HTTP client checks the server when it is made; a refused connection → VectorStoreUnavailable."""
+    import chromadb
+
+    def refused(**kwargs):
+        raise ValueError("Could not connect to a Chroma server. Are you sure it is running?")
+
+    monkeypatch.setattr(chromadb, "HttpClient", refused)
+    with pytest.raises(vector_store.VectorStoreUnavailable) as err:
+        vector_store.make_client("server", host="localhost", port=8999)
+    assert err.value.code == "VECTOR_STORE_UNAVAILABLE" and "unreachable" in caplog.text

@@ -4,9 +4,10 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
+from sqlalchemy import bindparam, text
 from sqlalchemy.orm import Session
 
-from app.models import Clause, Contract, Document, DocumentPage, Reminder, RiskAssessment, User
+from app.models import Base, Clause, Contract, Document, DocumentPage, Reminder, RiskAssessment, User
 
 
 def make_user(db: Session, **overrides: Any) -> User:
@@ -106,3 +107,26 @@ def auth(user: User, session_id: int | None = None) -> dict[str, str]:
     from app.core.security import create_access_token
 
     return {"Authorization": f"Bearer {create_access_token(user.id, session_id=session_id)[0]}"}
+
+
+def owned_rows(db: Session, user_id: int) -> dict[str, set[tuple]]:
+    """Primary keys of every row that hangs off this user through ON DELETE CASCADE (worked out from the models,
+    so a table added later is checked too)."""
+    owned: dict[str, set[tuple]] = {"users": {(user_id,)}}
+    changed = True
+    while changed:
+        changed = False
+        for table in Base.metadata.sorted_tables:
+            pk = [c.name for c in table.primary_key.columns]
+            for fk in table.foreign_keys:
+                ref = fk.column.table.name
+                if fk.ondelete != "CASCADE" or not owned.get(ref):
+                    continue
+                ids = [key[0] for key in owned[ref]]  # every referenced table has a single `id` key
+                rows = db.execute(text(f"SELECT {', '.join(pk)} FROM {table.name} WHERE {fk.parent.name} IN :ids")
+                                  .bindparams(bindparam("ids", expanding=True)), {"ids": ids}).all()
+                new = {tuple(r) for r in rows} - owned.get(table.name, set())
+                if new:
+                    owned.setdefault(table.name, set()).update(new)
+                    changed = True
+    return owned

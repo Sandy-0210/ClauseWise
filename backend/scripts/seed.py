@@ -242,6 +242,8 @@ def seed(db: Session, data: dict[str, Any], password: str) -> dict[str, int]:
                 title=cl["title"],
                 original_text=cl["originalText"],
                 plain_english=cl["plainEnglish"],
+                # Step 8.3: the demo explanations stand for the AI analysis, so they carry its label (they had none).
+                plain_english_source="ai" if cl["plainEnglish"] else None,
                 page_number=cl["pageNumber"],
                 confidence=score(cl["confidence"]),
                 importance=cl["importance"],

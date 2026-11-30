@@ -26,6 +26,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from app.api.deps import CurrentUser, DbSession, SessionFactory
+from app.core.rate_limit import rate_limit
 from app.schemas.chat import AskRequest, AskResult, FeedbackRequest, MessageOut, SessionCreate, SessionOut, SessionRow, SessionUpdate
 from app.services import chat as service
 
@@ -109,14 +110,14 @@ def delete_session(session_id: SessionId, user: CurrentUser, db: DbSession) -> R
 
 
 @router.post("/sessions/{session_id}/messages", response_model=AskResult, status_code=status.HTTP_201_CREATED,
-             summary="Ask a question (whole answer)", responses=LLM_ERRORS)
+             summary="Ask a question (whole answer)", responses=LLM_ERRORS, dependencies=[rate_limit("ai")])
 def ask(session_id: SessionId, body: AskRequest, user: CurrentUser, db: DbSession) -> dict:
     """Answers only from this chat's contracts, with [n] citations. If nothing relevant is found the answer
     says so (grounded = false) instead of guessing."""
     return service.ask(db, user, session_id, body.content)
 
 
-@router.post("/sessions/{session_id}/messages/stream", summary="Ask a question (streamed answer)",
+@router.post("/sessions/{session_id}/messages/stream", summary="Ask a question (streamed answer)", dependencies=[rate_limit("ai")],
              responses={200: {"content": {"text/event-stream": {}},
                               "description": "Events: retrieved {source_count} → token {text}… → done {user_message, "
                                              "assistant_message}, or error {code, message}. Close the connection to stop."}})

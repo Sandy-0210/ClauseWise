@@ -35,6 +35,12 @@ Facts (step 6.3): only facts that are actually written in the document are score
 
 Risks (step 6.4): NOT held out — the demo risk list was read before the checklist was written. Rules only: 5/17 at first; rules + llama3 suggestions 10/17; after general wording rules ("shall not exceed the fees paid in … months", any form of "process … outside India", price increases, floating rates, non-solicitation) rules alone 13/17. The rest are judgement calls (vague deposit deductions, a very broad NDA definition) or depend on whose side you are on (IP that passes to the client only after payment). The checks also flag terms the demo lists leave out (lock-ins, auto-renewals, 2%-a-month late interest, data processed abroad, one-sided indemnities); each was read and is a real term of that contract. AI-suggested risks are off by default (ANALYSIS_AI_RISKS): they mostly repeated the checklist and rated an employee's standard work-product clause as high.
 
+**Re-run 2026-11-25 (step 8.7, the final Phase 8 code):** rules only, the same results as above, line for line. With llama3 deciding the headings the rules don't match (`--llm`, as uploads run; this also turns on the AI risk suggestions, which are off by default):
+- The 4 samples are still 100% on every line, with 0 false alarms.
+- On the demo contracts, 67/67 clauses are found on the right page, with types 64/67 (96%). llama3 labels the two NDA "Survival" headings as confidentiality, expected "other". It did the same in 6.2, and the label is debatable.
+- Facts are 56/56. Risks on the right clause are 14/17, with 21 extra flags.
+- Nothing is worse than in Phase 6.
+
 ## Missed or wrong
 
 | Sample | What | | Detail |

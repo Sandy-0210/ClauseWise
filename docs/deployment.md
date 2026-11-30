@@ -40,8 +40,13 @@ flowchart LR
 ## 4. Security in production
 - HTTPS everywhere (provided by Vercel/Render).
 - CORS restricted to the frontend domain.
-- Rate limiting on auth and chat endpoints.
+- Rate limiting on auth and chat endpoints: in the app since step 8.6 (per IP address, in memory, see `docs/api-documentation.md`). Behind the reverse proxy:
+  - uvicorn must trust **only** the proxy: `--forwarded-allow-ips=<proxy address>`. In development it runs with `--no-proxy-headers`, because otherwise a typed `X-Forwarded-For` header gets a fresh allowance (seen live in 8.6).
+  - The proxy must **overwrite** `X-Forwarded-For` with the visitor's address, not add to the one the visitor sent.
+  - With more than one API process, each counts on its own (the limit multiplies). Keep one process, or move the counts to MySQL / Redis.
 - DB user with least privileges (no `DROP`/`GRANT`).
+- **ChromaDB on a private network only** (step 8.5): chromadb 1.5.9 has an unpatched advisory (CVE-2026-45829) that lets anyone who can send requests to it run code. The ChromaDB container gets no published port. Only the API and worker containers can reach it. Check for a fixed chromadb with `pip-audit` before each release.
+- Security headers on every API answer (step 8.5): `nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`. The reverse proxy adds HSTS and a Content-Security-Policy for the frontend.
 
 ## 5. Logging & Monitoring
 - Structured JSON logs with request ID, user ID, path, status, duration.

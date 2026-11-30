@@ -136,3 +136,23 @@ def test_delete_account_needs_email_and_password(client: TestClient, db: Session
     assert db.get(User, user_id, populate_existing=True) is None
     assert db.scalar(select(func.count()).select_from(Contract).where(Contract.user_id == user_id)) == 0
     assert client.get(f"{AUTH}/me", headers=h).status_code == 401  # the token stops working at once
+
+
+# ---------- step 8.2: a race ----------
+
+
+def test_two_people_taking_the_same_new_email_at_once_get_409_not_500(db: Session, monkeypatch: pytest.MonkeyPatch):
+    """Both requests pass the "already used?" check; the UNIQUE index stops the second one, which gets the friendly 409."""
+    from app.core.errors import AppError
+    from app.schemas.account import ProfileUpdate
+    from app.services.account import update_profile
+    from tests.factories import make_user
+
+    first, second = make_user(db), make_user(db)
+    db.commit()  # both accounts exist before the two requests
+    taken, second_id, second_email = first.email, second.id, second.email
+    with monkeypatch.context() as m, pytest.raises(AppError) as err:
+        m.setattr(db, "scalar", lambda *_args, **_kwargs: None)  # the early check sees nothing
+        update_profile(db, second, ProfileUpdate(email=taken))
+    assert err.value.status_code == 409 and err.value.code == "EMAIL_TAKEN"
+    assert db.scalar(select(User.email).where(User.id == second_id)) == second_email  # nothing half-saved

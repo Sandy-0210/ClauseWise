@@ -267,3 +267,25 @@ def test_storage_refuses_names_it_did_not_generate():
 def test_stored_pdf_helper_round_trip(upload_dir: Path):
     result = storage.save_pdf(io.BytesIO(pdf_bytes_for_tests(4)))
     assert result.page_count == 4 and stored(upload_dir) == [result.stored_filename]
+
+
+# ---------- step 8.2: the remaining storage paths ----------
+
+
+def test_a_pdf_with_no_pages_is_refused(client: TestClient, owner: User, upload_dir: Path):
+    from pypdf import PdfWriter
+
+    buffer = io.BytesIO()
+    PdfWriter().write(buffer)
+    response = upload(client, owner, buffer.getvalue())
+    assert response.status_code == 400 and response.json()["error"]["code"] == "PDF_NO_PAGES"
+    assert stored(upload_dir) == []
+
+
+def test_a_file_that_cant_be_deleted_is_logged_and_the_rest_still_go(upload_dir: Path, caplog: pytest.LogCaptureFixture):
+    stuck, normal = "a" * 32 + ".pdf", "b" * 32 + ".pdf"
+    (upload_dir / stuck).mkdir()  # unlink() fails on a folder, like a file the OS won't let go of
+    (upload_dir / normal).write_bytes(b"%PDF-1.7")
+    storage.delete_files([stuck, normal, "../../etc/passwd"])  # the last: a name we never generate
+    assert stored(upload_dir) == [stuck]
+    assert caplog.text.count("Could not delete stored file") == 2

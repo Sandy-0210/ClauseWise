@@ -3,6 +3,29 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Phase 8 — Testing (completed 2026-11-30)
+#### Added
+- Step 8.1: coverage tools (dev only): `pytest-cov` 7.1.0 (`pytest -q --cov`, line + branch, settings in `backend/pyproject.toml`) and `@vitest/coverage-v8` 4.1.12 (`npm run test:coverage`). Baseline: backend 97%, frontend services 81%, components / pages 0%. Each strategy test case is traced to the tests that check it, with a gap list (`docs/testing-report.md` §3).
+- Step 8.2: 24 backend tests (worker error paths, Gemini / Ollama network failures, ChromaDB unreachable, a same-moment email change, Stop edge cases, 0-page PDF, undeletable files, damaged password hash) and 14 frontend service tests (reminders, notifications, settings, reports). Backend coverage 98%, frontend services 89%. No app bug found.
+- Step 8.3: `tests/test_migrations.py` runs every migration up and down on an empty database (`clausewise_migrations`, setting `DB_MIGRATIONS_NAME`, `alembic -x db=migrations`) and checks data survives the upgrades; a test that account deletion removes the account's rows in all 22 tables and nobody else's.
+- Step 8.4: React component tests (dev only: `@testing-library/react`, `@testing-library/user-event`, `jsdom` 29.1.1): 39 tests for sign-in and sign-up, the Contracts filters with their empty and error states, citations in answers, and the upload stages. `npm test` now runs a `unit` group (Node) and a `ui` group (jsdom); `src/test/fakeApi.ts` replaces only `fetch`. 113 Vitest in all; frontend line coverage 15% → 28%. No app bug found.
+- Step 8.5: security tests (`tests/api/test_security.py`, 47): another user's ids on every endpoint (checked against the OpenAPI list), well-signed but wrong tokens, CORS, SQL injection and LIKE wildcards, stored script text, a real 20 MB upload and a PDF with JavaScript, lockout with capitals and spaces or from many addresses; `frontend/src/test/noRawHtml.test.ts`. `pip-audit`, `npm audit` and a scan of the git history for secrets.
+- Step 8.6: rate limits per IP address (`app/core/rate_limit.py`, no new service): sign-in 10/min, sign-up 5/h, session renewal 30/min, upload 30/h, AI questions 20/min → `429 RATE_LIMITED` with `Retry-After` and a message saying how long to wait, which the frontend shows. Setting `RATE_LIMITS_ENABLED`. 12 backend and 3 frontend tests.
+- Step 8.7: the AI evaluations re-run on the final code. RAG: llama3 59/60 fully correct, 43/43 right page, 13/13 refused, 0 unsupported numbers. Analysis: unchanged. User isolation checked on the real index: another account gets 0 passages. No regression (`docs/rag-evaluation.md`, `docs/analysis-evaluation.md`, testing report §3.9).
+- Step 8.8: Playwright end-to-end tests (`npm run test:e2e`, `@playwright/test` 1.65.1, dev only, using the installed Google Chrome): the full journey from sign-up to a cited AI answer, a report and account deletion; a session ended from another device; the API and the AI model down; every page at phone width (no sideways scroll, nothing cut off) and the phone menu. Throw-away accounts are created and deleted by the run.
+- Step 8.9: `backend/scripts/perf_check.py` measures NFR-4 against the running stack (20-page PDF per stage, API p95, time to the first streamed word). On this MacBook Air: API p95 7 ms ✅; 20-page PDF 1.6 s to searchable but 86 s with the llama3 analysis ❌; first word 1.4–3.1 s on the demo contracts, up to 7.4 s on a dense 20-page contract ❌. The two AI misses are accepted for Phase 8 (your decision) and measured again in Phase 9. Final regression run: 688 pytest (98%), 117 Vitest, 6 e2e, all clean.
+#### Security (8.5)
+- Every API answer now sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store` (the PDF keeps `private, no-store`), `Referrer-Policy: no-referrer` and `Cross-Origin-Resource-Policy: same-origin`.
+- Known risk, accepted for development: chromadb 1.5.9 has an unpatched advisory (CVE-2026-45829). The ChromaDB server must listen on localhost only and is moved to a private network in Phase 9 (README, `docs/deployment.md`).
+#### Fixed (8.9)
+- The raw-HTML safety test read source files with `import.meta.glob('?raw')`, which made the coverage report count every file as one covered line (75% shown instead of 28%). It reads them from disk now.
+#### Fixed (8.6)
+- The development API now runs with `--no-proxy-headers` (README, `.claude/launch.json`). uvicorn's default believed a typed `X-Forwarded-For` header from localhost, which would have given every typed address a fresh rate-limit allowance.
+#### Fixed (8.3)
+- Clause explanations written before step 6.6 (the 67 in the demo workspace) had no `plain_english_source`, so the contract page and reports showed them with no label at all. Data migration `0788ae8caae0` marks them `ai` (only the analysis could write them then); the seed sets it too.
+#### Changed
+- `docs/testing-report.md`: T-DOC-02 uses the real upload limit (20 MB, not 25 MB) and the commands match the project (`scripts.rag_eval`, coverage commands).
+
 ### Phase 7 — Integration (completed 2026-11-22)
 #### Added
 - Step 7.1: `frontend/src/services/api.ts` — the one HTTP client (`/api/v1` through a Vite proxy, JSON, `ApiError` from the standard error shape, field errors in camelCase, one shared silent refresh on 401 and a retry; "server unreachable" never signs out); `services/mappers.ts` (API records → frontend types, decimal strings → numbers); `services/changes.ts` + `hooks/useDataVersion.ts` ("data changed → reload", decision D11). Vitest with 15 unit tests (`npm test`). Backend: `refresh_in_cookie` on login, refresh and logout read the `cw_refresh` httpOnly cookie when no body is sent (decision D10), setting `REFRESH_COOKIE_SECURE`; 7 tests.

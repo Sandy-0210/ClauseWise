@@ -320,3 +320,11 @@ def test_the_cookie_is_https_only_in_production(client: TestClient, user_id: int
     from app.core.config import get_settings
     monkeypatch.setattr(get_settings(), "app_env", "production")
     assert "; secure" in refresh_cookie_header(login(client, refresh_in_cookie=True)).lower()
+
+
+# ---------- step 8.2: a damaged password hash ----------
+
+
+@pytest.mark.parametrize("stored", ["", "not-a-bcrypt-hash", "$2b$12$short"])
+def test_a_damaged_password_hash_is_a_wrong_password_not_a_crash(stored: str):
+    assert security.verify_password("Contract2026", stored) is False

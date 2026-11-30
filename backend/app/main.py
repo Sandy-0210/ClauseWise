@@ -22,6 +22,14 @@ from app.core.storage import max_bytes
 
 API_PREFIX = "/api/v1"
 
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
@@ -66,6 +74,19 @@ def create_app() -> FastAPI:
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        return response
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        """Step 8.5: on EVERY answer (added last, so it also covers the early 413 above). Contracts are private, so:
+        nosniff        the browser must trust the Content-Type (JSON stays JSON, never guessed to be HTML);
+        no framing     no other site can show our pages inside its own (clickjacking);
+        no-store       nothing is kept in shared or disk caches (an endpoint may set its own, e.g. the PDF);
+        no-referrer    our URLs (which hold ids) are never sent to other sites;
+        same-origin    other sites can't load our answers with <img>, <script> or <object>."""
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
         return response
 
     register_error_handlers(app)

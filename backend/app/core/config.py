@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     db_port: int = 3306
     db_name: str = "clausewise"
     db_test_name: str = "clausewise_test"
+    db_migrations_name: str = "clausewise_migrations"  # step 8.3: an empty database where every migration is run up and down
     db_user: str = "clausewise_app"
     # No default: the app must not start without a real password.
     db_password: SecretStr
@@ -55,6 +56,7 @@ class Settings(BaseSettings):
     refresh_token_remember_days: int = 30  # "Keep me signed in"
     login_lock_after_failures: int = 5  # same rule as the frontend: 5 wrong passwords in a row…
     login_lock_seconds: int = 30  # …lock that email for 30 seconds
+    rate_limits_enabled: bool = True  # step 8.6: requests per IP address (app/core/rate_limit.py); off only to measure
     # Step 7.1 (decision D10): the web app keeps the refresh token in an httpOnly cookie that page scripts can't read.
     # "Secure" (HTTPS only) is on in production; empty = decide from APP_ENV.
     refresh_cookie_secure: bool | None = None
@@ -129,7 +131,7 @@ class Settings(BaseSettings):
     # If empty, the seed generates one and saves it to backend/.env.
     seed_demo_password: SecretStr | None = None
 
-    def database_url(self, *, test: bool = False) -> URL:
+    def database_url(self, *, test: bool = False, migrations: bool = False) -> URL:
         """URL.create() escapes special characters in the password safely (no string formatting)."""
         return URL.create(
             drivername="mysql+pymysql",
@@ -137,7 +139,7 @@ class Settings(BaseSettings):
             password=self.db_password.get_secret_value(),
             host=self.db_host,
             port=self.db_port,
-            database=self.db_test_name if test else self.db_name,
+            database=self.db_migrations_name if migrations else self.db_test_name if test else self.db_name,
             query={"charset": "utf8mb4"},  # full Unicode: ₹, Hindi/Tamil text, emojis
         )
 

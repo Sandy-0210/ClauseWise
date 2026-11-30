@@ -141,6 +141,17 @@ describe('an expired access token', () => {
     expect(api.hasAccessToken()).toBe(true)
   })
 
+  it("doesn't sign the user out when renewing is rate-limited (step 8.6)", async () => {
+    api.setAccessToken('old')
+    const limited = jsonResponse(429, { error: { code: 'RATE_LIMITED', message: 'Too many session renewals from your connection. Please wait 20 seconds and try again.', details: { retry_after_seconds: 20 } } }, { 'Retry-After': '20' })
+    fakeFetch((c) => (c.url.endsWith('/auth/refresh') ? limited : expired()))
+    const ended = vi.fn()
+    api.onSessionEnded(ended)
+    expect(await api.refreshSession()).toBe('offline')
+    expect(ended).not.toHaveBeenCalled()
+    expect(api.hasAccessToken()).toBe(true)
+  })
+
   it('is not retried for requests that must not refresh (e.g. a wrong password at login)', async () => {
     const calls = fakeFetch(() => jsonResponse(401, { error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' } }))
     const err = await failure(api.api.post('/auth/login', {}, { noRefresh: true }))

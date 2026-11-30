@@ -6,6 +6,7 @@ The SKIP LOCKED test needs two real connections, so it commits its own rows and 
 """
 
 import shutil
+import threading
 import time
 import uuid
 from datetime import timedelta
@@ -20,9 +21,10 @@ from sqlalchemy.orm import Session
 from app.core import storage
 from app.core.config import Settings, get_settings
 from app.core.storage import pdf_bytes_for_tests
-from app.models import Contract, Document, DocumentChunk, DocumentPage, ProcessingJob, User
+from app.models import Clause, Contract, Document, DocumentChunk, DocumentPage, ProcessingJob, User
 from app.models.enums import ContractStatus, DocumentStatus, JobStage, JobStatus
 from app.processing.extract import ExtractionError, extract_pdf
+from app.rag.llm import LLMError
 from app.services import documents as document_service
 from app.workers import isolated, processor
 from app.workers.isolated import ExtractorCrashed, JobCancelled, extract_isolated
@@ -263,6 +265,102 @@ def test_job_taken_over_is_not_saved_twice(db: Session, owner: User):
     job = run_one(db, settings(), recovered_meanwhile)
     assert job.status == JobStatus.RUNNING and job.worker_id == "other-worker:9"  # left to the other worker
     assert db.scalar(select(func.count()).select_from(DocumentChunk).where(DocumentChunk.document_id == job.document_id)) == 0
+
+
+# ---------- step 8.2: the remaining error paths ----------
+
+
+def test_job_taken_over_while_failing_is_left_alone(db: Session, owner: User):
+    """An unexpected error after another worker recovered the job: neither retried nor failed by us."""
+    def taken_then_broken(path, s, *, on_wait, wait_seconds):
+        db.execute(update(ProcessingJob).where(ProcessingJob.id == job_id).values(worker_id="other-worker:9"))
+        db.commit()
+        raise RuntimeError("bug")
+
+    job = queue_document(db, owner, SAMPLES / "nda.pdf")
+    job_id = job.id
+    job = run_one(db, settings(), taken_then_broken)
+    assert (job.status, job.worker_id, job.attempts, job.error_message) == (JobStatus.RUNNING, "other-worker:9", 1, None)
+
+
+def test_analysis_without_a_reachable_llm_uses_the_rules(db: Session, owner: User, monkeypatch: pytest.MonkeyPatch,
+                                                          caplog: pytest.LogCaptureFixture):
+    def no_llm(s):
+        raise LLMError("LLM_UNAVAILABLE", "The local AI model isn't running.")
+
+    monkeypatch.setattr(processor, "get_llm", no_llm)
+    queue_document(db, owner, SAMPLES / "nda.pdf")
+    job = run_one(db, settings())
+    assert job.status == JobStatus.COMPLETED and job.error_message is None
+    contract = job.document.contract
+    assert contract.executive_summary  # the template summary
+    assert db.scalars(select(Clause.plain_english).where(Clause.contract_id == contract.id)).all()  # clauses found by rules
+    assert all(e is None for e in db.scalars(select(Clause.plain_english).where(Clause.contract_id == contract.id)))
+    assert "Analysis without an LLM" in caplog.text
+
+
+def test_job_cancelled_during_the_analysis_keeps_nothing_of_it(db: Session, owner: User, monkeypatch: pytest.MonkeyPatch):
+    real_analyze = processor.analyze
+
+    def deleted_meanwhile(pages, kind, *, keep_alive, **kwargs):
+        db.execute(update(ProcessingJob).where(ProcessingJob.id == job_id).values(worker_id="other-worker:9"))
+        db.commit()
+        keep_alive()  # the analysis checks between clauses: this must stop it
+        return real_analyze(pages, kind, keep_alive=keep_alive, **kwargs)
+
+    monkeypatch.setattr(processor, "analyze", deleted_meanwhile)
+    job = queue_document(db, owner, SAMPLES / "nda.pdf")
+    job_id = job.id
+    job = run_one(db, settings())
+    assert job.status == JobStatus.RUNNING and job.worker_id == "other-worker:9"  # not marked done by us
+    assert db.scalar(select(func.count()).select_from(Clause).where(Clause.contract_id == job.document.contract_id)) == 0
+
+
+def test_hard_to_read_pages_are_logged(db: Session, owner: User, caplog: pytest.LogCaptureFixture):
+    def blurry(path, s, *, on_wait, wait_seconds):
+        result = extract_pdf(path, s)
+        result.pages[0].ocr_used, result.pages[0].ocr_confidence = True, 60.0
+        return result
+
+    caplog.set_level("INFO", logger="app.workers.processor")
+    job = queue_document(db, owner, SAMPLES / "nda.pdf")
+    assert run_one(db, settings(), blurry).status == JobStatus.COMPLETED
+    assert f"Document {job.document_id}: page(s) [1] were hard to read" in caplog.text
+
+
+class RecordingStop(threading.Event):
+    """A stop signal that records how long the loop wanted to wait, and stops it after `rounds` waits."""
+    def __init__(self, rounds: int = 1):
+        super().__init__()
+        self.waits: list[float] = []
+        self.rounds = rounds
+
+    def wait(self, timeout=None):
+        self.waits.append(timeout)
+        if len(self.waits) >= self.rounds:
+            self.set()
+        return self.is_set()
+
+
+def test_loop_waits_longer_when_the_database_is_down(caplog: pytest.LogCaptureFixture):
+    def no_database() -> Session:
+        raise OperationalError("SELECT 1", {}, Exception("Can't connect to MySQL server"))
+
+    stop = RecordingStop()
+    s = settings(worker_poll_seconds=2)
+    assert run_worker(session_factory=no_database, settings=s, stop=stop) == 0
+    assert stop.waits == [10]  # 5 × the normal pause, then it tries again (here: stopped instead)
+    assert "Database unavailable" in caplog.text
+
+
+def test_loop_keeps_polling_until_stopped(connection: Connection, db: Session):
+    def factory() -> Session:
+        return Session(bind=connection, join_transaction_mode="create_savepoint")
+
+    stop = RecordingStop(rounds=2)
+    s = settings(worker_poll_seconds=1)
+    run_worker(session_factory=factory, settings=s, extractor=in_process, stop=stop)
+    assert stop.waits == [1, 1]  # an empty queue: wait the normal pause, look again
 
 
 # ---------- stale jobs ----------

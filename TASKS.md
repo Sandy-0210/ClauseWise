@@ -38,6 +38,29 @@ A task is marked **Completed** only after verification.
 | 1.16 | 404 + responsive polish + frontend approval | Completed |
 
 ## Notes
+- 2026-11-30: **Phase 8 approved**.
+  - **Tests:** 688 pytest (98%), 117 Vitest, 6 Playwright journeys.
+  - **Security:** 47 security tests, rate limits, security headers.
+  - **Checks:** the AI evaluation re-run with no regression, and a performance check.
+  - **Release:** merged into `main` and tagged `v0.8-tested`.
+  - **Next:** Phase 9 (deployment), after your go-ahead.
+  - **Carried over to Phase 9:**
+    - chromadb CVE-2026-45829 (private network, upgrade when fixed);
+    - NFR-4's AI targets measured again on the deployment hardware;
+    - proxy / uvicorn trust for rate limits;
+    - CSV tab/CR cells (Low);
+    - plainer service-down wording;
+    - clean-up of old login attempts and refresh tokens;
+    - Gemini never run live.
+- 2026-11-26 (8.9): performance on this MacBook Air (M4, 16 GB, llama3 locally): API p95 7 ms ✅; 20-page PDF searchable in 1.6 s but 86 s with the AI analysis ❌; first word 1.4–3.1 s on the demo, up to 7.4 s on a dense 20-page contract ❌. The two AI misses are accepted (your decision) and measured again in Phase 9. Final regression: 688 pytest (98%), 117 Vitest (28%), 6/6 e2e, lint, types, build, audits clean (chromadb as accepted). **Found & fixed:** the raw-HTML test inflated frontend coverage (75% shown, 28% real).
+- 2026-11-25 (8.8): 6 Playwright journeys pass against the full stack in about 2 minutes (installed Chrome, no browser download, your choice): full journey to a cited llama3 answer and account deletion, session ended, API and AI down, phone width. 3 deliberate bugs caught, the last after the phone check was made stricter. No app bug found; nothing left behind.
+- 2026-11-25 (8.7): AI evaluation re-run on the final code, the same as before: llama3 59/60 (the same training-bond miss), 43/43 right page, 13/13 refused, 0 unsupported numbers; analysis unchanged; T-SEC-02 on the real index: another account gets 0 passages. No regression, nothing to fix.
+- 2026-11-24 (8.6): rate limits per IP: sign-in 10/min, sign-up 5/h, renewal 30/min, upload 30/h, AI 20/min → 429 with the wait, shown by the frontend. 688 pytest, 117 Vitest. **Found & fixed live:** uvicorn trusted a typed X-Forwarded-For from localhost → the API runs with `--no-proxy-headers` in development (restart it with the README command). Counts are in memory (one process); Phase 9 notes the proxy setup.
+- 2026-11-24 (8.5): security tests: 47 new, 676 pytest; every endpoint refuses another user's ids like missing ones. **Fixed:** security headers on every API answer. **Accepted for development (your decision):** chromadb 1.5.9 has an unpatched critical advisory (CVE-2026-45829); keep it on localhost and stop it when not developing; Phase 9 moves it to a private network. Lockout rate → 8.6. Open (Low): CSV cells starting with a tab or CR. No secrets in git history; npm audit 0.
+- 2026-11-24 (8.4): 39 React component tests (jsdom) for sign-in / sign-up, Contracts filters + empty and error states, answer citations, upload stages; 5 bugs put in on purpose were all caught. 113 Vitest, frontend line coverage 15% → 28%. No app bug found. jsdom 29.1.1, because 30+ needs Node 24.15 (this machine: 24.11).
+- 2026-11-24 (8.3): every migration now runs up and down on an empty database with each run (`clausewise_migrations`, created once by MySQL root); account deletion is checked across all 22 tables. **Found & fixed:** the 67 demo clause explanations showed no "AI-written" label (no source saved before 6.6) → data migration `0788ae8caae0` + seed. 629 pytest.
+- 2026-11-24 (8.2): gaps G1–G7 closed — 625 pytest (+24), backend coverage 98%; 74 Vitest (+14), frontend services 89%. No app bug found; one 8.1 gap (failed analysis) turned out to be tested already.
+- 2026-11-24 (8.1): coverage measured — backend **97%** (601 pytest, line + branch), frontend services 81% but components / pages / hooks 0% (60 Vitest). 8 of the 10 strategy test cases have automated tests; T-RAG-01/02 answers are checked only by the llama3 evaluation. Gaps for 8.2: worker error paths, Gemini streaming, ChromaDB unreachable, two race / failure paths, frontend service error paths (`docs/testing-report.md` §3).
 - 2026-11-22: **Phase 7 approved** — the frontend runs on the real API end to end (cookie sign-in, uploads, analysis, assistant with streaming and Stop, search by meaning, compare, reports), the mock layer is removed, and the journey, layout and accessibility checks pass. Merged into `main`, tagged `v0.7-integrated`. Next: Phase 8 (testing), after your go-ahead. Carried over: plainer end-user wording for service-down messages (Phase 9); reloading while the API is down shows the login page; "[1-5]" range markers shown as typed; Gemini never run live; risk perspective setting; clean-up of old login attempts / refresh tokens (Phase 9).
 - 2026-11-20 (7.9): the full journey through the real screens with the whole stack — register → upload (real stages, analysed) → contract page → Ask AI (cited answer) → reminder → report → delete account — all passed. 15 pages at 375 / 768 / 1280 px: nothing wider than the screen. axe-core (WCAG 2.1 AA): 0 violations on 15 app pages in light and dark, and on login / register after two contrast fixes (a selected filter chip's count; the sign-in brand panel in dark mode). Automated: 601 pytest, 60 Vitest, Newman 0 failures (827 assertions), lint, build, no migration drift.
 - 2026-11-20 (7.8): the Phase 1 mock layer is gone (`mocks/`, `mockApi`, `mockRag`, `ragEval`, the seed export script); `backend/seed/sample_data.json` is now the one source of the demo data. Error states checked by stopping real services: session ended by the server → "Your session ended" (live at last), search index down → the API's reason in the assistant and on Search, then Try again recovers, API down → every page "Couldn't load … / The server is having trouble" with Try again, still signed in, recovers. Ollama was not stopped (it's the user's app); the same 503 path was exercised with the index down. Phase 9 notes: the index-down message shows a developer command; reloading while the API is down shows the login page until it's back.
@@ -157,6 +180,19 @@ A task is marked **Completed** only after verification.
 | 7.8 | Remove the mock layer (`mocks/`, `mockApi`, `mockRag`, `ragEval`); loading and error states checked against real failures (API down, Ollama down → 503, slow analysis, expired session); `npm run build` + lint | Completed |
 | 7.9 | End-to-end journey in the browser with the whole stack (register → upload → analysis → questions → reminders → report → delete account) at 3 screen sizes and in dark mode, accessibility check; docs, TASKS, checkpoint, your approval | Completed |
 
+## Phase 8 — Testing (approved 2026-11-30)
+| # | Task | Status |
+|---|---|---|
+| 8.1 | Baseline and coverage: `pytest-cov` and Vitest coverage (dev only); measure today's coverage; link each strategy test case (T-AUTH-01 … T-DB-01) to the test that checks it; gap list | Completed |
+| 8.2 | Backend gaps: unit and integration tests for the weakly covered code and error paths from 8.1; fix what they find | Completed |
+| 8.3 | Database: every migration up and down on an empty MySQL; constraints and cascades re-checked, incl. T-DB-01 (deleting a contract removes its vectors) | Completed |
+| 8.4 | React component tests (`@testing-library/react` + `jsdom`, dev only): login / register forms, contract filters, citations in answers, upload stages, empty and error states | Completed |
+| 8.5 | Security testing: cross-user access on every endpoint, tampered / expired tokens, SQL injection in search and filters, upload abuse, stored script text (XSS), lockout, secrets in git history, `pip-audit` + `npm audit`; fix critical and high | Completed |
+| 8.6 | Rate limits per IP on register, refresh, upload and AI chat (in-app, no new service); 429 with a clear message shown by the frontend; tests | Completed |
+| 8.7 | AI evaluation re-run on the final code: RAG answers, analysis, user isolation (T-SEC-02); compared with earlier phases | Completed |
+| 8.8 | Playwright end-to-end journeys against the full stack: full journey, session ended, service down, mobile width | Completed |
+| 8.9 | Light performance (20-page PDF per stage, API p95, first answer word); final regression run; testing report; checkpoint, your approval | Completed |
+
 ## Phases 4–10
 | Phase | Status |
 |---|---|
@@ -164,7 +200,7 @@ A task is marked **Completed** only after verification.
 | 5 — RAG | Completed |
 | 6 — Advanced AI | Completed |
 | 7 — Integration | Completed |
-| 8 — Testing | Not Started |
+| 8 — Testing | Completed |
 | 9 — Deployment | Not Started |
 | 10 — Documentation | Not Started |
 

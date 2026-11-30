@@ -4,6 +4,16 @@
 |---|---|---|
 | 0.2 | Phase 1 frontend tested manually and with automated audits (see log) | 2026-11-13 |
 | 0.3 | Phase 2: automated database test suite (pytest, 46 tests) | 2026-11-13 |
+| 0.4 | Phase 8.1: coverage measured, strategy test cases traced to real tests, gap list (§3) | 2026-11-24 |
+| 0.5 | Phase 8.2: gaps G1–G7 closed (§3.4) | 2026-11-24 |
+| 0.6 | Phase 8.3: migrations up and down on an empty database, account deletion across every table (§3.5) | 2026-11-24 |
+| 0.7 | Phase 8.4: React component tests (§3.6) | 2026-11-24 |
+| 0.8 | Phase 8.5: security testing, findings and fixes (§3.7) | 2026-11-24 |
+| 0.9 | Phase 8.6: rate limits (§3.8) | 2026-11-24 |
+| 0.10 | Phase 8.7: AI evaluation re-run (§3.9) | 2026-11-25 |
+| 0.11 | Phase 8.8: Playwright end-to-end journeys (§3.10) | 2026-11-25 |
+| 0.12 | Phase 8.9: performance, final regression run, Phase 8 summary (§3.11) | 2026-11-26 |
+| 1.0 | **Phase 8 approved** | 2026-11-30 |
 
 > Rule: a test is only listed as "passed" here after it has actually been run, with the command and date recorded.
 
@@ -47,7 +57,7 @@ Many fast unit tests, fewer integration tests, a handful of end-to-end tests.
 | T-SEC-01 | User B requests User A's contract by ID | 404 |
 | T-SEC-02 | User B asks chat question; retrieval returns only B's chunks | No A chunks in sources |
 | T-DOC-01 | Upload `.exe` renamed to `.pdf` | 400 (magic-byte check) |
-| T-DOC-02 | Upload 25 MB PDF | 413 |
+| T-DOC-02 | Upload a PDF over the size limit (`MAX_UPLOAD_MB`, 20 MB) | 413 |
 | T-DOC-03 | Scanned PDF | OCR used; text extracted; `is_scanned = true` |
 | T-RAG-01 | "What is the monthly rent?" on sample rental agreement | Correct amount, cites correct page |
 | T-RAG-02 | "What is the CEO's salary?" on rental agreement | "Documents do not specify this" |
@@ -60,11 +70,12 @@ Many fast unit tests, fewer integration tests, a handful of end-to-end tests.
 ### 1.5 Commands
 ```bash
 # frontend
-cd frontend && npm run lint && npm run test && npm run build
+cd frontend && npm run lint && npm test && npm run build
+npm run test:coverage          # step 8.1: coverage of src/
 # backend
-cd backend && source .venv/bin/activate && pytest -v --cov=app
+cd backend && source .venv/bin/activate && pytest -q --cov   # coverage settings in pyproject.toml (step 8.1)
 # RAG evaluation
-python -m tests.rag_eval.run
+python -m scripts.rag_eval --answers --llm llama3
 ```
 
 ## 2. Test Execution Log
@@ -156,3 +167,337 @@ python -m tests.rag_eval.run
 | 2026-11-19 | 7.7 (reports) | `npm test`; `npm run build`; `npm run lint`; `pytest -q` ×12 (5 in a row after the fix); `ruff check .`; live in the browser with a throw-away account (rental + service agreement analysed; account deleted at the end) | ✅ after fix | Vitest 60 passed (+2: what is sent for a contract report with sections and for a portfolio report, list with risk levels, missing report → null). Backend 601 passed (+3: chosen sections kept in printed order and an unknown one refused, key dates incl. notice deadline in date order, list risk level + portfolio expiring with real dates ("today" pinned), versions finished in the same second). **Live:** /reports?contract=… pre-selected the lease after the list loaded; a report without Key terms showed exactly Summary / Risks (4 open) / Clauses / Payments and dates, 8 "AI-written: check against p. N" notes, dates incl. "Last day to give notice 2 Dec 2026" (31 Jan 2027 − 60 days) and "Next: monthly rent 5 Dec 2026"; Save as PDF called the browser's print with the sidebar and top bar hidden in print; Regenerate → a new report (15 → 16) with the same sections; portfolio report listed the lease under "Expiring in the next 90 days" with 31 Jan 2027; the list showed both contract reports with "High"; delete via the dialog; a missing report showed "Report not found"; console clean. **Found & fixed:** `test_deleting_an_older_version_keeps_the_analysis` (6.8) failed 1 in 5 runs — two versions finishing in the same second looked equally new → tie-break by id; afterwards 5/5 full runs green. Note: MySQL had stopped and was started by the user; an orphaned Vite server from an earlier preview held port 5173 and was stopped. Afterwards: 1 user (demo), demo data as seeded, 0 uploaded files, index in step |
 | 2026-11-20 | 7.8 (mock layer removed, error states) | `tsc -b`; `npm test`; `npm run lint`; `npm run build` + grep of `dist/`; live in the browser with a throw-away account (one analysed NDA; deleted at the end), stopping real services | ✅ | Typecheck, 60 Vitest, lint and build clean after deleting the mock layer; main chunk 240 kB / 75 kB gzipped; `dist/` has no mock data, no `mockDelay` / `answerQuestion` / `simulateFailures`, no old demo password (the only hit was the upload form's "e.g. Prestige Estates" placeholder). **Live:** (1) session ended by the server (cookie sign-out + an invalid access token on the app's own client) → login page with "Your session ended. Please sign in again." and "continue where you left off"; signing in returned to /contracts — the 7.2 gap, now verified; (2) ChromaDB stopped → assistant toast with the API's reason and the question given back, Search "Search isn't available right now"; ChromaDB restarted → Try again showed the NDA (59 %); (3) API stopped → Contracts, Dashboard, Documents, Reminders, Risk Analysis and Reports each "Couldn't load … — The server is having trouble right now. Please try again in a moment." with Try again, still signed in, 0 console errors; API restarted → Try again recovered. Not done: stopping Ollama (the user's app). Notes for Phase 9: the index-down message names a shell command; a reload while the API is down shows the login page. Afterwards: 1 user (demo), demo data as seeded, 0 uploaded files, index in step |
 | 2026-11-20 | 7.9 (Phase 7 final check) | `ruff check .`; `alembic check` (dev + `-x db=test`); `pip check`; `pytest -q`; `tsc -b`; `npm test`; `npm run lint`; `npm run build`; Newman full collection with the whole stack; the full user journey in the browser; overflow check of 15 pages at 375 / 768 / 1280 px; axe-core audit (`runA11y`) in light and dark | ✅ after fixes | Lint clean; no model/database drift on either database; no broken requirements; 601 passed; 0 type errors; 60 Vitest; build ✓; **Newman 0 failures (230 requests incl. polls, 827 assertions, 2 min 52 s)**. **Journey (real screens, throw-away account):** register → empty dashboard → upload "my-flat-lease.pdf" (title and type guessed; Reading text → AI analysis → "“My flat lease” is analysed", bell 1 unread) → View analysis: high risk, 12 clauses, 4 risks, summary → Ask AI: "Rs. 1,50,000 … within thirty (30) days after you hand over the Premises …" [1] My flat lease p. 1 in 11 s → Reminders: 2 automatic + 1 created through the form (badge 1) → Reports: contract report with 5 sections and the not-legal-advice note → Settings: account deleted with the password → login page. **Layout:** 15 pages × 3 widths, nothing wider than the screen; phone screenshots of the Risks tab and a chat read well; light mode screenshots fine. **Accessibility:** 15 app pages 0 violations in dark and light after one fix (selected chip count 4.19:1 in light); login / register 4 violations each (brand panel in dark mode 1.91–2.33:1) → fixed → 0 in both themes. Afterwards: 1 user (demo), demo data as seeded (15 contracts, 67 clauses, 17 risks, 2 chats, 2 reports), 0 uploaded files, index in step, staged test file removed; 1 failed-login row from Newman removed |
+| 2026-11-24 | 8.1 (baseline and coverage) | `pytest -q --cov` (pytest-cov 7.1.0, line + branch); `npm run test:coverage` (@vitest/coverage-v8 4.1.12); `pip check`; grep of the test suite for each strategy test case | ✅ | 601 pytest passed (72 s), backend coverage **97%** (lines 4,770 / 4,895, branches 847 / 918); 60 Vitest passed, frontend `services/` 81% of lines, components / pages / hooks 0% (no component tests yet). 10 strategy test cases: 8 have automated tests, 2 (T-RAG-01/02 answers) are checked by the evaluation script with llama3, not by pytest. Gap list in §3.3 |
+| 2026-11-24 | 8.2 (backend and service gaps) | `pytest -q --cov`, then `pytest -q` again; `ruff check .`; `pip check`; `npm run test:coverage`; `tsc -b`; `npm run lint` | ✅ | **625 pytest passed** (+24), coverage 97% → **98%** (lines 4,813 / 4,895, branches 858 / 918); **74 Vitest passed** (+14), `services/` 81% → 89% of lines. No app bug found: every new test passed against the existing code (one test's own setup was wrong and was fixed). Details in §3.4 |
+| 2026-11-24 | 8.3 (database) | `pytest -q tests/test_migrations.py` (new, on the empty `clausewise_migrations`), once with a `downgrade()` broken on purpose; `alembic upgrade head` (dev) + `alembic check` (dev + test); `scripts.reindex --check` (live ChromaDB server); `pytest -q`; `ruff check .`; `pip check` | ✅ after fix | **629 pytest passed** (+4), 0 skipped. Every migration (5) up and down twice with the schema compared at each step; the broken downgrade was caught. **Found & fixed:** the 67 demo clause explanations had no `plain_english_source`, so the contract page and reports showed them with no label at all → data migration `0788ae8caae0` + seed fix (both databases now 67 × `ai`). Account deletion removes the account's rows in all 22 tables (20 by cascade, login attempts by email) and none of another user's. Live index in step with MySQL: 14 documents, nothing missing, no leftovers |
+| 2026-11-24 | 8.4 (React component tests) | `npm test` (now two groups: `unit` in Node, `ui` in jsdom); the `ui` group again with 5 bugs put in on purpose, one at a time; `npm run test:coverage`; `tsc -b`; `npm run lint`; `npm run build`; `npm audit` | ✅ | **113 Vitest passed** (+39 component tests in 4 files), 0 type errors, lint clean, build ✓, 0 vulnerabilities. Each bug put in on purpose was caught: open redirect after sign-in allowed, a made-up citation [7] made clickable, pipeline stages off by one (3 tests), unknown filter values from the URL trusted, lockout applied to every email. Frontend coverage of lines 15% → **28%** (774 / 2,814); the tested screens 82–100% (sign-in 96%, sign-up 98%, filters 100%, answer view 95%, upload card 82%, stages 100%). No app bug found. Details in §3.6 |
+| 2026-11-24 | 8.5 (security) | `pytest -q tests/api/test_security.py` (new), then 7 holes put in on purpose (3 ownership checks, LIKE escaping in 3 searches, one raw-HTML file); `pip-audit` 2.10.1 (in a throw-away environment) on the installed and the pinned packages; `npm audit`; a pattern scan of the whole git history (91 commits); a harmless request to the live ChromaDB server; `pytest -q`; `ruff check .`; `npm test`; `tsc -b`; `npm run lint`; the live API's headers with curl; in the browser with a throw-away account (deleted) | ✅ after fix, 1 accepted | **676 pytest** (+47), **114 Vitest** (+1). Every endpoint that takes an id (35 by path, 11 by body or query) refuses another user's id exactly like a missing one, and not one of the demo account's rows changed. The 7 holes put in on purpose were each caught. **Found:** (1) chromadb 1.5.9 has 5 advisories with no fix, 1 critical (CVE-2026-45829, code execution without signing in), and our server, though on localhost only, accepted a POST without a Content-Type of the kind a web page can send → **accepted for development by your decision**, documented, Phase 9 moves it to a private network; (2) no security headers on API answers (Medium) → **fixed**; (3) the lockout allows about 10 guesses a minute per email (Medium) → step 8.6; (4) CSV cells starting with a tab or CR aren't neutralised (Low) → open. No secrets in git history (the Phase 1 mock password is there, but neither database accepts it). npm audit 0. Live: headers on every answer; sign-up → reload → session restored from the cookie → Contracts; no console errors except the expected 401s. Afterwards: 1 user (demo), 0 uploaded files, index in step (the probe collection was deleted) |
+| 2026-11-24 | 8.6 (rate limits) | `pytest -q tests/api/test_rate_limits.py` (new), then 4 bugs put in on purpose; `pytest -q`; `ruff check .`; `alembic check`; `pip check`; `npm test`; `tsc -b`; `npm run lint`; `npm run build`; live with curl against the running API; the sign-in page in the browser | ✅ after fix | **688 pytest** (+12), **117 Vitest** (+3). Limits per IP address on sign-in (10/min), sign-up (5/h), session renewal (30/min), upload (30/h) and AI questions (20/min, shared by chat, streamed chat and "explain again"). All existing tests pass with the limits on. The 4 bugs put in on purpose were each caught (a route left unlimited ×2, trusting X-Forwarded-For, one request too many). **Found & fixed live:** uvicorn believed a typed `X-Forwarded-For` from localhost (its default), so every typed address got a fresh allowance → the API now runs with `--no-proxy-headers` in development (README, `.claude/launch.json`); re-checked: 11th request 429 whatever the header. Sign-in page: "Too many sign-in attempts from your connection. Please wait 31 seconds and try again." Afterwards: 1 user (demo), 21 test sign-in records removed |
+| 2026-11-25 | 8.7 (AI evaluation re-run) | `python -m scripts.rag_eval --model sentence-transformers/all-MiniLM-L6-v2 --answers --llm llama3`; `python -m scripts.analysis_eval` and `--llm`; a read-only check of the live index (ChromaDB server + development database) | ✅ | **Same as before, no regression.** Retrieval: hit@1 98%, MRR 0.99, 57/60 decisions. Answers (llama3): 59/60 fully correct, 43/43 right page cited, 13/13 refused, 0 uncited, 0 unsupported numbers, median 3.0 s, the same one miss as in 7.6 (training bond amount left out). Analysis, rules only: identical to the report. With llama3: samples 100%, demo types 96% ("Survival" → confidentiality ×2, as in 6.2). **T-SEC-02 on the real index:** 90 vectors, every one labelled with its contract's owner; the demo finds its own passages for all 24 demo questions; another user gets 0 from the index and 0 from the full retrieval, even when it asks for the demo's contract ids; the same question without the user filter returns 8, so the filter is what stops it. No files changed, nothing written to the databases |
+| 2026-11-25 | 8.8 (end-to-end) | `npm run test:e2e` (Playwright 1.65.1, installed Google Chrome, full stack), then 3 app bugs put in on purpose; `npm test`; `tsc -b` (now also the e2e files); `npm run lint`; `npm run build`; leftovers checked in MySQL, the uploads folder and the index | ✅ | **6 journeys pass in 2 minutes** (the full journey about 1 minute): sign up → upload a lease → worker and llama3 analysis → clauses and risks → ask the AI "What is the monthly rent?" → "Rs. 27,000" cited as Source 1, p. 1 → automatic reminders → a report → delete the account. Also a session ended from another device (back to the same filtered page after signing in), the API down and the AI model down (simulated in the browser), every page at 375 px with no sideways scroll and nothing cut off, and the phone menu. The 3 bugs were each caught (no return to the page after signing in, a dead "Try again", a card list wider than the phone, caught only after the overflow check was made stricter). No app bug found. Afterwards: 1 user (demo), 0 e2e sign-in records, 0 uploaded files, index in step (14 documents) |
+| 2026-11-26 | 8.9 (performance + final regression) | `python -m scripts.perf_check` (new) against the running stack; in-process timing of the chat steps on the demo data; then every check: `ruff`, `pip check`, `alembic check` (dev + test), `pytest --cov`, `pip-audit`, `scripts.reindex --check`, `oxlint`, `tsc -b`, `npm run test:coverage`, `npm run build`, `npm audit`, `npm run test:e2e` | ✅ 2 targets accepted as not met | **Performance (NFR-4) on this MacBook Air (Apple M4, 16 GB, llama3 8B locally):** API calls p95 7 ms (900 calls, target 300 ms) ✅. A 20-page text PDF is read, split and indexed in 1.6 s, but the llama3 analysis brings it to 86 s (target 60 s) ❌, mostly one 47 s summary call. The first word of an answer takes 1.4–3.1 s on the demo contracts ✅ but 2.7–7.4 s on the dense 20-page test contract (target 5 s) ❌: llama3 reads the prompt at about 300 tokens a second, and short questions add a rewrite call. **Your decision: accepted, measured again in Phase 9 on the deployment hardware.** **Final regression:** 688 pytest, backend coverage 98% (lines 4,890 / 4,967, branches 881 / 936); 117 Vitest, frontend line coverage 28%; 6/6 end-to-end journeys; lint, types, build, both `alembic check`s clean; npm audit 0; pip-audit only the 5 chromadb advisories accepted in 8.5. **Found & fixed:** the 8.5 raw-HTML test read source files with `import.meta.glob('?raw')`, which made the coverage report count every file as one covered line (75% shown instead of 28%) → it reads them from disk now; it still fails on a file with `innerHTML`. Afterwards: 1 user (demo), 0 test sign-in records, 0 uploaded files, index in step |
+
+## 3. Phase 8 — Coverage and traceability (step 8.1, 2026-11-24)
+
+**Coverage** says which lines of code ran at least once during the tests. A high number does not prove the code is right (a line can run without its result being checked), but a low number shows exactly where nothing is checked at all.
+
+### 3.1 Coverage today
+
+| Part | Tests | Lines covered | Notes |
+|---|---|---|---|
+| Backend `app/` (all) | 601 pytest | **97%** (4,770 / 4,895 lines; 847 / 918 branches) | line + branch coverage |
+| `api/` endpoints, `models/`, `schemas/` | | 99% | |
+| `services/` | | 98% | |
+| `analysis/`, `processing/` | | 97% / 96% | |
+| `core/` | | 96% | |
+| `rag/` | | 95% | Gemini streaming / timeouts, ChromaDB server unreachable |
+| `workers/` | | 86% | the main loop's error paths; the child process (see 3.3) |
+| `db/session.py` | | 67% | `get_db` is replaced by the test database in every test |
+| Frontend `services/` | 60 Vitest | 81% | the API client 97%; `reminders` 47%, `notifications` 52%, `settings` 61% |
+| Frontend `lib/` | | 12% | `chat.ts` 70%; `format`, `timeline`, `csv`, `pdf` untested |
+| Frontend `components/`, `pages/`, `hooks/` | | **0%** | no component tests yet → step 8.4; whole screens → Playwright in 8.8 |
+
+### 3.2 Strategy test cases → the tests that check them
+
+| ID | Case | Checked by | Status |
+|---|---|---|---|
+| T-AUTH-01 | Register with an existing email → 409 | `tests/api/test_register.py::test_same_email_is_409_even_with_different_case`, `::test_simultaneous_signups_get_409_not_500` | ✅ automated |
+| T-AUTH-02 | Expired token → 401 | `tests/api/test_auth.py::test_expired_token_says_so` (code `TOKEN_EXPIRED`), `::test_bad_tokens_are_rejected` (tampered, other secret, `alg: none`) | ✅ automated |
+| T-SEC-01 | User B asks for user A's contract → 404 | `tests/api/test_contracts.py::test_someone_elses_contract_is_404_like_a_missing_one` + one test per resource (documents, chunks, reminders, chats, sessions) | ✅ per resource; a sweep over **every** endpoint → 8.5 |
+| T-SEC-02 | B's question never retrieves A's passages | `tests/test_retrieval.py::test_never_returns_another_users_passages`, `tests/api/test_chat.py::test_other_users_cannot_see_or_use_a_chat` | ✅ automated; re-run with the real index in 8.7 |
+| T-DOC-01 | `.exe` renamed to `.pdf` → 400 | `tests/api/test_documents.py::test_bad_files_are_refused_and_nothing_is_kept` (also HTML, damaged, empty, password-protected) | ✅ automated |
+| T-DOC-02 | PDF over the size limit → 413 | `tests/api/test_documents.py::test_too_large` (limit lowered to 1 KB to stay fast), `::test_size_guard_rejects_by_content_length_before_reading` | ✅ automated; a real 20 MB file → 8.5 |
+| T-DOC-03 | Scanned PDF → OCR used | `tests/test_extract.py::test_scanned_pdf_is_read_with_ocr`, `tests/test_worker.py::test_scanned_pdf_marks_ocr`, `tests/api/test_processing.py::test_scanned_upload_reports_ocr` | ✅ automated |
+| T-RAG-01 | "What is the monthly rent?" → right amount, right page | retrieval: `tests/test_retrieval.py` (right page, Rs. 27,000); answer: `scripts.rag_eval --answers --llm llama3` | ⚠️ the answer is checked by the evaluation (a real model), not by pytest → re-run in 8.7 |
+| T-RAG-02 | "What is the CEO's salary?" → refused | `eval/rag_cases.json` (refuse, both corpora) in the evaluation; the retrieval gates in `tests/test_retrieval.py` | ⚠️ as above → 8.7 |
+| T-DB-01 | Delete a contract → documents, clauses, risks, chunks, vectors removed | `tests/test_cascades.py`, `tests/test_vector_store.py::test_deleting_a_document_contract_or_account_removes_its_vectors` | ✅ automated; re-checked on a clean database in 8.3 |
+
+Strategy rows with **no** automated test yet: frontend components (8.4), cross-user sweep, upload abuse beyond the cases above, SQL injection, stored script text, `pip-audit` / `npm audit`, secrets in git history (8.5), rate limits (they don't exist yet → 8.6), end-to-end journeys (8.8), performance (8.9).
+
+### 3.3 Gap list (what 8.2 will close)
+
+| # | Where | What is never run by a test | Plan |
+|---|---|---|---|
+| G1 | `workers/processor.py` | no LLM available for the analysis; the database going away during the loop (retry after a pause); a cancelled job hitting an error | tests in 8.2 |
+| G2 | `rag/llm.py` (Gemini) | streamed answers, timeouts and connection errors (Gemini has never run live) | fake-server tests in 8.2 |
+| G3 | `rag/vector_store.py` | the ChromaDB server unreachable when the client is created | test in 8.2 |
+| G4 | `services/account.py` | two people taking the same new email at the same moment (profile change) | test in 8.2 (the same case at sign-up is tested) |
+| G5 | `services/chat.py` | saving a stopped answer fails (logged, the server doesn't crash) | test in 8.2 |
+| G6 | `core/storage.py`, `core/security.py` | a stored file that can't be deleted (logged); a damaged password hash (→ "wrong password", not a crash) | tests in 8.2 |
+| G7 | frontend `services/` | reminders, notifications, settings, reports error paths | Vitest in 8.2 |
+| — | `workers/isolated.py` child, `processor.main()`, `db/session.get_db`, Chroma `HttpClient` | the child process runs in another process, which coverage doesn't follow (it **is** tested: `test_isolated_extraction_*`); `main()` is the command-line start; `get_db` is replaced by the test database | accepted, not counted as gaps |
+
+**Correction (8.2):** G1 first listed "the analysis failing after the text was saved". That path was already tested (`tests/test_analysis_store.py::test_a_failed_analysis_still_completes_the_document`); it showed as missed only because of a mis-read line number.
+
+### 3.4 Gaps closed (step 8.2)
+
+| # | New tests | What they prove |
+|---|---|---|
+| G1 | `tests/test_worker.py`: `test_analysis_without_a_reachable_llm_uses_the_rules`, `test_job_cancelled_during_the_analysis_keeps_nothing_of_it`, `test_job_taken_over_while_failing_is_left_alone`, `test_hard_to_read_pages_are_logged`, `test_loop_waits_longer_when_the_database_is_down`, `test_loop_keeps_polling_until_stopped` | with the AI model down, an upload is still analysed by the rules (template summary, no explanations); a job deleted or taken over mid-analysis saves nothing and isn't marked failed; the loop waits 5× longer when MySQL is down and keeps polling when the queue is empty |
+| G2 | `tests/test_llm.py`: `test_network_failures_give_a_clear_code_for_both_calls`, `test_gemini_stream_errors_are_read_before_streaming` (×3), `test_gemini_stream_skips_empty_and_non_data_lines` | refused connections and timeouts → `LLM_UNAVAILABLE` / `LLM_TIMEOUT` for Ollama and Gemini, answers and streams; a Gemini user is never told to start Ollama; a refused key / used-up quota is reported before any text |
+| G3 | `tests/test_vector_store.py::test_an_unreachable_server_is_a_clear_error_not_a_crash` | ChromaDB server down → `VECTOR_STORE_UNAVAILABLE` (the 503 the frontend shows) |
+| G4 | `tests/api/test_account.py::test_two_people_taking_the_same_new_email_at_once_get_409_not_500` | the database's UNIQUE rule turns a same-moment email change into the friendly 409, nothing half-saved |
+| G5 | `tests/api/test_chat.py`: `test_a_useless_rewrite_falls_back_to_the_users_question` (×3), `test_stop_after_the_chat_was_deleted_saves_nothing`, `test_a_stopped_answer_that_cant_be_saved_is_logged_not_raised` | an empty / refusing / over-long follow-up rewrite is ignored; Stop after the chat was deleted elsewhere, or with the database gone, never crashes the server |
+| G6 | `tests/api/test_documents.py`: `test_a_pdf_with_no_pages_is_refused`, `test_a_file_that_cant_be_deleted_is_logged_and_the_rest_still_go`; `tests/api/test_auth.py::test_a_damaged_password_hash_is_a_wrong_password_not_a_crash` (×3) | a 0-page PDF → 400 `PDF_NO_PAGES`; a stuck file or a foreign name (`../../etc/passwd`) is logged and the other files are still deleted; a damaged stored hash means "wrong password", not a 500 |
+| G7 | `src/services/reminders.test.ts` (4), `notifications.test.ts` (4), `settings.test.ts` (5), +1 in `reports.test.ts` | what each reminder action sends and that it refreshes the badge / bell once (not on failure); the bell's rules (7 days, overdue in red, latest 3 results, read state per user, corrupt or blocked storage is safe); email taken on the right field, password rules, devices, export; a 500 on a report isn't shown as "not found" |
+
+**Still not run by any test (accepted):** the PDF child process and the worker's command-line start (tested another way, see 3.3); `db/session.get_db` and `upload_root` (replaced in tests); a defensive line in `services/chat.py` that saves the friendly sentence if a stopped answer looks like the refusal code — the streaming code already holds that code back, so a stopped answer never contains it (tested in 7.6).
+
+### 3.5 Database (step 8.3)
+
+| Check | How | Result |
+|---|---|---|
+| Every migration up and down on an **empty** database | `tests/test_migrations.py::test_every_migration_goes_up_and_down_cleanly` on `clausewise_migrations` (new, kept empty, runs with the suite) | ✅ 5 migrations, up one at a time, `alembic check` at the top, down one at a time with tables / columns / types / defaults / indexes / foreign keys / CHECK rules compared to the way up, then a second round |
+| The test can fail | `downgrade()` of `836b7ddbadbc` broken on purpose (column not dropped), then restored | ✅ failed with "downgrade from 836b7ddbadbc did not restore the schema of f31bee8b6aba" |
+| Upgrades work on a database that holds data | `test_data_written_at_the_first_version_survives_every_upgrade`: rows written with the first version's columns, then `upgrade head`, then `downgrade base` | ✅ new columns take their defaults; old rows kept |
+| **Clause explanations from before 6.6** | the same test + `tests/test_seed.py::test_demo_explanations_carry_the_ai_label`; SQL count on both databases | ❌ → ✅ **bug:** 67 demo explanations had no source, so they showed **no** label (neither "AI-written" nor "Your explanation"). Fixed by data migration `0788ae8caae0` and the seed |
+| Account deletion reaches every table (T-DB-01, privacy) | `tests/test_cascades.py::test_deleting_an_account_removes_its_rows_in_every_table_and_nobody_elses`: the demo workspace plus a row in each table it lacks, deleted through the account service; the tables to check are worked out from the models' foreign keys | ✅ all 22 tables: exactly the account's rows go (20 tables by `ON DELETE CASCADE`, `login_attempts` by email); a second user's rows are untouched |
+| Vectors of deleted documents / accounts | `tests/test_vector_store.py::test_deleting_a_document_contract_or_account_removes_its_vectors` (8.1) and `scripts.reindex --check` on the live ChromaDB server | ✅ 14 processed documents, none missing, no leftovers after every throw-away account of Phase 7 |
+| Schema rules | `tests/test_schema.py`, `tests/test_constraints.py` (since Phase 2) | ✅ 24 CASCADE + 5 SET NULL foreign keys, CHECK rules enforced, InnoDB + utf8mb4, strict mode, UTC |
+
+Not checked: the browser view of the relabelled demo explanations (it needs the demo password, which stays in `backend/.env`). The API sends `plain_english_source` and the contract page shows "AI-written" for `ai`; both are covered by tests since 6.6 / 7.5.
+
+### 3.6 React component tests (step 8.4)
+
+**What a component test is:** the real React screen is drawn in **jsdom** (a fake browser page made of JavaScript, no real browser) and used the way a person would, by typing and clicking with `@testing-library/user-event`. Elements are found by their role and name, as a screen reader would ("the button called Sign in"), so the tests also check the labels. The real services run; only `fetch` is replaced (`src/test/fakeApi.ts`), so each test also checks what the screen sent to the API.
+
+New dev-only packages: `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.13, `jsdom` 29.1.1. jsdom 30 and 31 need Node 24.15 and this machine has 24.11, so 29.1.1 was chosen. `@testing-library/jest-dom` was left out because its current version needs Vitest 5. `npm test` now runs two groups (`vite.config.ts`): `unit` (`*.test.ts`, Node) and `ui` (`*.test.tsx`, jsdom, `src/test/setup.ts` cleans up after each test).
+
+| File | Tests | What they prove |
+|---|---|---|
+| `src/pages/AuthPages.test.tsx` | 12 | sign-in and sign-up check their fields before calling the API (nothing is sent); signing in sends the remember-me choice and lands on the dashboard, or back on the page you wanted, but never on another site (`//evil.example`); a wrong password shows one message and empties the field; the lockout counts down and blocks only the locked email; "server unreachable" is said; show / hide password; the honest password-reset panel; the password rules tick off as you type; every sign-up problem is listed at once; the server's "email taken" goes under the email field with "Sign in instead" |
+| `src/pages/ContractsPage.test.tsx` | 8 | skeleton, then rows and the count on each tab; filters read from a link, and unknown values (`type=<script>`, `sort=drop table`, `page=-4`) are ignored; search waits until you stop typing (one request, not one per key); every filter goes to the API and into the URL and goes back to page 1; Clear filters; **empty states:** new account → Upload, no search results → the search text + Clear filters, empty tab → View all; **error state:** the reason + Try again, which loads again |
+| `src/components/assistant/ChatMessageView.test.tsx` | 9 | `[1]` becomes a "Source 1" button, a number with no source (`[7]`) stays plain text; the source card shows contract, page and passage, highlighted when cited, and opens on click; bullets and bold; **`<img onerror>` and `<script>` in an answer are shown as text, never run**; no sources for an answer without evidence; "Stopped before finishing"; feedback toggles; Copy gives plain text with the `[n]` markers; the user's own question is shown exactly as typed |
+| `src/components/upload/UploadItemCard.test.tsx` | 10 | each upload status drawn: the ready form (and "new version of" hiding the new-contract fields), Scanned · OCR, a refused file, an exact duplicate linking to its contract, the upload bar with Cancel, the four server stages (done / active / waiting, "Reading text (OCR)"), a failure marked at the stage it stopped with Try again, finished with its note and "View analysis" |
+
+**The tests can fail:** 5 bugs were put into the app code one at a time and then removed (git shows no change). Each was caught: open redirect allowed (1 test failed), made-up citation clickable (1), stages off by one (3), URL values not checked (1), lockout for every email (1).
+
+**Coverage after 8.4** (`npm run test:coverage`, lines): the whole frontend 15% → **28%** (774 / 2,814); `services/` 89%; `LoginPage` 96%, `RegisterPage` 98%, `ContractFilters` 100%, `useContractQuery` 100%, `ChatMessageView` 95%, `UploadItemCard` 82%, `PipelineSteps` 100%, `ContractsPage` 47% (its bulk actions and dialogs aren't covered). The other screens have no component tests. Whole journeys through them are the job of the Playwright tests in 8.8.
+
+Not covered by these tests: the real browser's layout and styles (jsdom draws no pixels), and the real API. Both are covered in 8.8.
+
+### 3.7 Security testing (step 8.5)
+
+New: `backend/tests/api/test_security.py` (47 tests) and `frontend/src/test/noRawHtml.test.ts`.
+
+| Area | How | Result |
+|---|---|---|
+| **Cross-user access, every endpoint** (T-SEC-01) | A second user sends the demo account's real ids to all 35 endpoints with an id in the path. Bodies are valid, so the ownership check is what answers, not a 422. The endpoint list is compared with the API's own OpenAPI description, so a new endpoint fails the test until it is added | ✅ every answer is a 404 identical to the one for an id that doesn't exist. A snapshot of every column of every demo row is unchanged afterwards |
+| Ids in a body or query | 11 more: compare, new reminder, moving a reminder, new chat, re-scoping a chat, feedback on their message in my chat, report, "new version of" upload, documents / reminders / risks filtered by their contract. Bulk delete | ✅ each answer equals the answer for a missing id (404, a 422 "choose one of your contracts", or an empty list); bulk affected 0; demo rows unchanged |
+| Lists and export | 14 list, summary and export endpoints as the second user | ✅ none contains the demo's email, name or any of its contract titles |
+| Tokens | in addition to `test_auth.py` (tampered, other secret, `alg: none`, expired, deleted user, refresh reuse): tokens signed with the **real** secret but with no expiry, no or odd subject (`1 OR 1=1`, `-1`), a text session id, a refresh-type token; the access-token lifetime; CORS from another site | ✅ all 401 `INVALID_TOKEN`; access tokens live 15 minutes; another origin gets no CORS permission |
+| SQL injection | 8 attack strings in the Contracts, Documents and Risks searches and the semantic search; SQL in sort, order, status, type, page and id filters; `%` `_` `\` must match only themselves | ✅ searches are bound parameters, so an attack is just a word nobody wrote; filters only accept their own values (422); the table counts are unchanged; LIKE wildcards are escaped in all 3 searches |
+| Stored script text (XSS) | `<script>` / `<img onerror>` in contract title and counterparty, reminder, chat title, profile name, a file name (also with `"`, CR LF and a fake header); error answers for script in the URL; frontend: answers (8.4) and a scan of every source file | ✅ kept exactly as typed and only ever answered as JSON; the file name is encoded in `Content-Disposition` (no header injection); no component writes raw HTML |
+| Upload abuse | in addition to 3.6 / T-DOC-01: a **real** 20 MB + 1 byte file (T-DOC-02); a PDF with JavaScript that runs when the file is opened | ✅ 413, nothing kept; the JavaScript PDF is stored, never run by the server, served only to its owner as `application/pdf` with `nosniff` and `no-store` |
+| Lockout | capitals and spaces in the email; attempts from 5 different addresses | ✅ all count against the same email; locked after 5 |
+| Security headers | every kind of answer, including errors, 401 and the early 413 | ❌ → ✅ only the PDF sent `nosniff`; now every answer sends 5 headers (`app/main.py`, `SECURITY_HEADERS`) |
+| Secrets in git history | pattern scan of every added line in all 91 commits (private keys, cloud / GitHub / Slack / AI keys, JWTs, bcrypt hashes, long secret assignments); files ever committed | ✅ only placeholders (`replace-with-a-long-random-value`, `change-me`); only `.env.example` was ever committed. The Phase 1 mock password is in the history, and the demo account in neither database accepts it (checked against the stored hash, without reading `.env`) |
+| Dependencies | `npm audit` (all / production); `pip-audit` 2.10.1 on `pip freeze` and on `requirements.txt` | npm: 0. Python: **5 advisories in chromadb 1.5.9, none fixed** (see below) |
+
+**The tests can fail:** each of these holes was put in on purpose and then removed (git shows no change), and each was caught:
+- the ownership check removed from clauses, from reminders, and from linking a reminder to a contract;
+- the LIKE escaping removed from the Contracts, Documents and Risks searches. The Risks case was missed at first, which made the wildcard test cover all 3 searches;
+- a source file that writes `innerHTML`.
+
+**Findings**
+
+| # | Severity | Finding | Decision |
+|---|---|---|---|
+| S1 | Critical (in the library) | chromadb 1.5.9 (the newest release): CVE-2026-45829, code execution without signing in through the create-collection endpoint, plus 3 advisories about access between tenants. No fixed version exists. Our server listens only on `localhost` (`[::1]:8001`). A harmless probe showed it refuses `text/plain` (415) but **accepts a POST without a Content-Type**, which a web page can send without asking the server first. The probe collection was deleted | **Accepted for development** (your decision, 2026-11-24): documented in the README, `.env.example` and `docs/deployment.md` (localhost only, stop it when not developing, refuse any "local network access" prompt). Phase 9: a private Docker network with no published port. `pip-audit` again in 8.9 and before release; upgrade when a fix is released |
+| S2 | Medium | No security headers on API answers | **Fixed** |
+| S3 | Medium | The lockout (5 failures → 30 s, per email) still allows about 10 guesses a minute, every minute | Reduced in 8.6: one address gets at most 10 sign-in attempts a minute, whatever the emails (§3.8). Guesses spread over many addresses are still only slowed by the lockout |
+| S4 | Low | The CSV export neutralises cells starting with `= + - @` but not with a tab or CR | Open (not chosen for this step) |
+| S5 | Low, by design | An access token keeps working for up to 15 minutes after sign-out (it is checked by its signature alone); the refresh token ends at once | Accepted: short lifetime, tested |
+
+### 3.8 Rate limits (step 8.6)
+
+**What a rate limit is:** at most N requests in the last W seconds from one address. It slows down password guessing, mass sign-ups and someone keeping the AI model busy for everyone else.
+
+**How it works:** `app/core/rate_limit.py`, inside the app with no new package or service. For each rule and address it keeps the times of the recent requests (a "sliding window log"). A request over the limit gets `429 RATE_LIMITED` with `Retry-After`. The message says how long to wait, and the frontend shows that message where the request was made: the sign-in or sign-up form, the upload card, or the assistant's error toast. A rate-limited session renewal never signs you out; it counts like "server unreachable". The limits are on in every test, and each test starts with empty counts.
+
+| Check | Test | Result |
+|---|---|---|
+| Each rule at its limit, then 429 with the wait | `test_sign_in_…`, `test_sign_up_…` (nothing is created for the 6th), `test_session_renewal_…`, `test_uploads_…`, `test_ai_questions_…_shared_by_chat_stream_and_explain` | ✅ |
+| Another address is not affected; the window moves; the wait counts down | `other_address` client; a fake clock (no real waiting) | ✅ |
+| A typed `X-Forwarded-For` gives no fresh allowance | `test_x_forwarded_for_…` (app) + live with curl (server) | ❌ → ✅ live, uvicorn's default trusted it from localhost; the API now runs with `--no-proxy-headers` |
+| Can be switched off (`RATE_LIMITS_ENABLED=false`, only for measuring); a typo in a rule name fails at start-up; the security headers are on the 429 too; idle addresses are forgotten | 4 tests | ✅ |
+| Frontend | `AuthPages.test.tsx` (sign-in and sign-up show the limit's message, not "wrong password"); `api.test.ts` (a 429 on renewal keeps the session) | ✅ |
+
+**The tests can fail:** 4 bugs were put in on purpose, one at a time, and then removed. Each made at least one test fail:
+- sign-in left without a limit;
+- the streamed chat left without a limit;
+- the address taken from `X-Forwarded-For`;
+- one request too many allowed.
+
+While undoing them I first used `git checkout`, which also threw away my unfinished changes in two files. They were put back, and all 4 were checked again with the code complete.
+
+**Known limits (written down in `app/core/rate_limit.py` and `docs/deployment.md`):**
+- The counts live in the API process's memory, so a restart forgets them, and several processes would each count on their own.
+- Behind a proxy, uvicorn must trust only that proxy, and the proxy must overwrite `X-Forwarded-For`.
+- Guessing spread over many addresses is still only slowed by the per-email lockout (S3).
+
+### 3.9 AI evaluation re-run (step 8.7, 2026-11-25)
+
+Run on the final Phase 8 code with the settings in use (MiniLM, threshold 0.20, coverage 0.25, llama3), and compared with the earlier runs.
+
+| What | Earlier | 8.7 | Verdict |
+|---|---|---|---|
+| Retrieval (60 questions): hit@1 / MRR / correct decisions | 98% / 0.99 / 57/60 (5.3) | 98% / 0.99 / 57/60 | same |
+| **T-RAG-01** "What is the monthly rent?" (demo and sample lease) | right amount, right page (5.6, 7.6) | right amount, right page | ✅ |
+| **T-RAG-02** "What is the CEO's salary?" and 12 other unanswerable questions | 13/13 refused (5.6, 7.6) | 13/13 refused | ✅ |
+| Answers fully correct | 59/60 (5.6 and 7.6) | **59/60** | same, the same one miss: the training-bond answer leaves out "Rs. 2,00,000" |
+| Right page cited / uncited / unsupported numbers | 43/43 / 0 / 0 (7.6) | 43/43 / 0 / 0 | same |
+| Median / slowest answer | 2.9 s / 6.9 s (7.6) | 3.0 s / 8.1 s | about the same |
+| Analysis, rules only (samples; demo) | 100%; types 99%, risks 13/17 (6.4) | identical | same |
+| Analysis with llama3 | 6.2: demo types 94% before two rules were added; "Survival" → confidentiality | samples 100%; demo types 96%, the same "Survival" labels | no regression |
+| **T-SEC-02** on the real index | pytest only (two users, identical contract) | see below | ✅ |
+
+**T-SEC-02 on the live index** (read-only; the development database and the ChromaDB server):
+- All 90 vectors are labelled with the owner of their contract, and none is mislabelled.
+- The demo account finds its own passages for all 24 of its questions.
+- Another account gets **0** passages from the index and **0** from the full retrieval, even when it names the demo's contract ids.
+- Control: the same question without the user filter returns 8 passages, so the filter is what keeps them apart.
+
+**Not re-run:** llama3.2 and bge-small (not used), and Gemini (no key; never run live, as noted since Phase 5).
+
+### 3.10 End-to-end journeys (step 8.8, 2026-11-25)
+
+**What an end-to-end test is:** the real app in a real browser, against the full stack: Vite, the API, MySQL, the worker, ChromaDB and Ollama with llama3. It clicks and types like a person. Nothing is faked unless the test says so.
+
+**Set-up:**
+- Playwright 1.65.1 (`@playwright/test`, dev only). By your choice it uses the Google Chrome already installed (`channel: 'chrome'`), so there was no browser download. Playwright opens Chrome with its own empty temporary profile.
+- `e2e/global-setup.ts` checks the API is up, then makes one throw-away account. It uploads the service-agreement sample through the API and waits for the real worker to analyse it.
+- `e2e/global-teardown.ts` deletes that account. The full journey makes and deletes its own account, and its `finally` block deletes it even if a step fails.
+- One test runs at a time, because the tests share one account and the per-IP rate limits.
+
+| Journey | File | What it proves |
+|---|---|---|
+| **Full journey** | `full-journey.spec.ts` | sign up → empty dashboard → upload `rental-agreement.pdf` (Ready → Upload) → the worker reads, indexes and analyses it → View analysis: more than 5 clauses, risks with the not-legal-advice note → Ask AI "What is the monthly rent?" → an answer with "27,000", a Source 1 button and a source card for p. 1 → the timeline and Reminders show the automatic reminders → a contract report with the not-legal-advice note → delete the account with the email and password → sign-in page |
+| **Session ended** | `session-ended.spec.ts` | a second "device" signs in and signs out all other devices. The next request needs a renewal, which the server really refuses (only the token's expiry is simulated) → the sign-in page with "Your session ended. Please sign in again." and "continue where you left off" → signing in returns to `/contracts?status=active` |
+| **Service down** | `service-down.spec.ts` | the API down (the proxy's 502, simulated in the browser): "Couldn't load contracts" with the reason, still signed in, and "Try again" recovers. The AI model down (the API's `LLM_UNAVAILABLE`): the reason is shown and the question is given back |
+| **Phone width** | `mobile.spec.ts` (375 × 812, touch) | 13 pages (dashboard, contracts, a contract's overview / clauses / risks, documents, upload, assistant, search, risk analysis, reminders, reports, settings) with no sideways scroll **and** no element cut off at the edge; the menu opens, goes to a page and closes, and contracts show as cards |
+
+**Why some failures are simulated:** stopping the real API or Ollama would stop them for everything else on this machine, too. The browser is told to answer exactly the way the proxy or the API do when that happens. Step 7.8 stopped the real services by hand and saw the same screens.
+
+**The tests can fail:** 3 bugs were put in on purpose and then removed (git shows no change):
+- After signing in, you're always sent to the dashboard → the session test failed.
+- "Try again" does nothing → the service-down test failed.
+- The contract card list is 480 px wide → **the phone test passed at first.** A parent with `overflow: hidden` clipped the list, so the page didn't scroll sideways, but the cards were cut off. The check now also flags any visible element past the right edge, unless it is inside a container meant to scroll sideways (a wide table). Run again, it failed and named the list (497 px on a 375 px screen).
+
+**Afterwards:** only the demo user, 0 e2e sign-in records, 0 uploaded files, and the index in step. An earlier failed run had left one journey account behind. It was deleted, and the `finally` clean-up was added so that can't happen again.
+
+**Rate limits while testing:** each run uses 2 of the 5 sign-ups allowed per hour from one address. While writing these tests the API was restarted twice to clear the counts (they live in memory, step 8.6).
+
+**Not covered here:** other browsers (Safari, Firefox), real phones, and Gemini.
+
+### 3.11 Performance and the final regression run (step 8.9, 2026-11-26)
+
+**Performance (NFR-4)** was measured with `backend/scripts/perf_check.py` (new, reusable), on this MacBook Air (Apple M4, 16 GB) with llama3 8B running locally in Ollama. The script makes a throw-away account and uploads a 20-page text PDF built in memory from the sample contracts. It calls every non-AI endpoint 50 times and asks 6 streamed questions, then deletes the account. Its output, unedited:
+
+#### 1. Processing a 20-page text PDF (34 KB)
+
+| Stage | Took |
+|---|---|
+| upload (request) | 0.04 s |
+| uploaded | 0.3 s |
+| extracting | 0.5 s |
+| chunking | 0.3 s |
+| embedding | 0.5 s |
+| analyzing | 84.6 s |
+| **total, upload → completed** | **86.2 s** (target < 60 s: ❌) |
+
+(Times are when the status endpoint first showed each stage, polled every 0.25 s; a stage shorter than that may not appear.)
+
+#### 2. API response times (50 calls each, after 3 warm-up calls; timed by the client over HTTP)
+
+| Endpoint | median | p95 | slowest |
+|---|---|---|---|
+| `GET /auth/me` | 1 ms | 2 ms | 3 ms |
+| `GET /dashboard` | 7 ms | 7 ms | 8 ms |
+| `GET /contracts` | 3 ms | 4 ms | 4 ms |
+| `GET /contracts/{id}` | 7 ms | 8 ms | 9 ms |
+| `GET /contracts/{id}/clauses` | 4 ms | 5 ms | 719 ms |
+| `GET /clauses/{id}` | 2 ms | 2 ms | 2 ms |
+| `GET /documents` | 2 ms | 3 ms | 3 ms |
+| `GET /documents/{id}` | 3 ms | 3 ms | 3 ms |
+| `GET /documents/{id}/pages/1` | 2 ms | 2 ms | 3 ms |
+| `GET /documents/{id}/chunks` | 3 ms | 3 ms | 3 ms |
+| `GET /risks` | 5 ms | 6 ms | 6 ms |
+| `GET /risks/summary` | 5 ms | 5 ms | 6 ms |
+| `GET /reminders` | 2 ms | 3 ms | 4 ms |
+| `GET /reminders/badge` | 2 ms | 2 ms | 2 ms |
+| `GET /chat/sessions` | 2 ms | 2 ms | 2 ms |
+| `GET /reports` | 2 ms | 2 ms | 2 ms |
+| `GET /users/me/settings` | 2 ms | 2 ms | 2 ms |
+| `GET /users/me/sessions` | 2 ms | 3 ms | 6 ms |
+| `GET /contracts/search/semantic?q=automatic+renewal` (embeds the question: an AI model, not counted below) | 12 ms | 13 ms | 14 ms |
+| **all non-AI calls (900)** | **2 ms** | **7 ms** (target < 300 ms: ✅) | 719 ms |
+
+#### 3. Chat: time to the first word (6 questions, llama3, streamed)
+
+| Question | First word | Whole answer |
+|---|---|---|
+| What is the annual fee? | 7.29 s | 8.6 s |
+| Does the agreement renew automatically? | 2.72 s | 4.3 s |
+| How fast must urgent issues be fixed? | 5.19 s | 6.1 s |
+| Is the provider's liability limited? | 4.81 s | 5.9 s |
+| Which court handles disputes? | 5.73 s | 6.3 s |
+| When are invoices due? | 7.36 s | 7.4 s |
+| **median / slowest first word** | **5.46 s / 7.36 s** (target < 5 s: ❌) | |
+
+(Ollama had llama3:latest loaded at the end.)
+
+(The throw-away account was deleted.)
+
+| Target (NFR-4) | Measured | Verdict |
+|---|---|---|
+| Non-AI API calls < 300 ms at p95, locally | **7 ms** p95 over 900 calls (one outlier, 719 ms) | ✅ |
+| A 20-page text PDF finishes processing in < 60 s | reading, splitting and indexing: **1.6 s**; with the llama3 analysis: **86 s** | ❌ accepted |
+| A chat answer begins in < 5 s | demo contracts: **1.4–3.1 s**; the dense 20-page contract: **2.7–7.4 s** (median 5.5 s) | ❌ accepted |
+
+**Why the two AI targets are missed:**
+- **Processing:** the worker's log shows about 26 llama3 calls. A single one, the contract summary (up to 30 clauses in, about 2,500 tokens, and up to 600 tokens out), took 47 s. Everything else together took about 38 s. The 20-page test contract is artificial: its repeated schedules gave 184 clauses and 45 risks, far more than a real 20-page contract.
+- **First word:** measured in-process on the demo data, retrieval takes about 30 ms. llama3 then reads the whole prompt before writing anything, at about 300–350 tokens a second on this machine. The demo contracts' short pages make 630–980-token prompts (1.4–3.1 s). The 20-page contract's full 900-character passages make longer ones. Questions of 4 words or fewer also get one extra llama3 call to rewrite them as a stand-alone question.
+
+**Decision (2026-11-26, yours): accepted for Phase 8; measured again in Phase 9 on the deployment hardware.**
+- No code change. Tuning (a shorter summary, 3 sources instead of 5, fewer rewrites) would trade away the measured answer quality (59/60, §3.9). This follows D1: for contracts, a missing deadline costs more than two seconds.
+- `RETRIEVAL_FINAL_K`, `LLM_MAX_TOKENS` and `LLM_MODEL=llama3.2` (about 2× faster, 54/60) stay available as settings.
+
+**Final regression run** (all on the final code; the e2e run against the full stack):
+
+| Check | Result |
+|---|---|
+| `ruff check .`, `pip check` | clean |
+| `alembic check` on the development and test databases | no drift |
+| `pytest -q --cov` | **688 passed**, 0 skipped; coverage **98%** (lines 4,890 / 4,967, branches 881 / 936) |
+| `oxlint`, `tsc -b` (app, config and e2e files), `npm run build` | clean; main chunk 240 kB / 76 kB gzipped |
+| `npm run test:coverage` | **117 passed**; line coverage **28%** (775 / 2,814). Services 89%; the tested screens 82–100%; the rest is covered by the end-to-end journeys |
+| `npm run test:e2e` | **6 / 6 passed** (2.3 minutes) |
+| `npm audit` | 0 vulnerabilities |
+| `pip-audit` | only the 5 chromadb 1.5.9 advisories (S1, accepted for development in 8.5) |
+| `scripts.reindex --check` | 14 documents, none missing, no leftovers |
+| Leftovers | 1 user (demo), 0 test sign-in records, 0 uploaded files |
+
+**Found & fixed in 8.9:** the raw-HTML safety test (8.5) read the source files with `import.meta.glob('?raw')`, so the coverage report counted every file as one covered line. It showed 75% instead of the real 28%. The test now reads the files from disk, and it still fails on a file that writes `innerHTML`.
+
+### 3.12 Phase 8 summary
+
+| | Start of Phase 8 (8.1) | End of Phase 8 (8.9) |
+|---|---|---|
+| Backend tests / coverage | 601 / 97% | **688 / 98%** |
+| Frontend tests / line coverage | 60 / services 81%, screens 0% | **117 / services 89%, 28% overall** (39 component tests) |
+| End-to-end journeys | none | **6** against the full stack |
+| Security tests | per resource | **47**: every endpoint's ids, tokens, injection, script text, uploads, lockout, headers |
+| Rate limits | none | **per IP** on sign-in, sign-up, renewal, upload and AI |
+| Bugs found and fixed | | demo explanations unlabelled (8.3); no security headers (8.5); typed `X-Forwarded-For` trusted by the dev server (8.6); wrong coverage figure (8.9) |
+| Accepted, documented | | chromadb CVE-2026-45829 until Phase 9 (8.5); the AI parts of NFR-4 on this laptop (8.9) |
+
+**Still open for Phase 9:**
+- ChromaDB on a private network, and an upgrade once a fix is released (S1).
+- Performance measured again on the deployment hardware (NFR-4).
+- The proxy and uvicorn trust setup for rate limits (`docs/deployment.md`).
+- CSV cells starting with a tab or CR (S4, Low).
+- Plainer service-down wording.
+- Clean-up of old login attempts and refresh tokens.
+- Gemini, never run live.
+

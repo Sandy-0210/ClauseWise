@@ -17,7 +17,19 @@ ClauseWise is an AI-powered contract intelligence and management platform. Uploa
 
 ✅ **Phase 7 — Integration** completed and approved (2026-11-22): every screen runs on the real API — sign-in with an httpOnly refresh cookie, uploads with live processing, contract analysis with AI-written labels, a streaming cited assistant with Stop, search by meaning, compare, reports — and the Phase 1 mock layer is gone. Checked with the full user journey in the browser, 3 screen sizes, light and dark, and an accessibility audit (0 violations); 601 pytest and 60 Vitest tests, Postman 97 requests.
 
-Next: Phase 8 (testing). See [TASKS.md](TASKS.md).
+✅ **Phase 8 — Testing** completed and approved (2026-11-30). The test suites:
+- **Backend:** 688 pytest at 98% coverage, including 47 security tests and migrations run up and down on an empty database.
+- **Frontend:** 117 Vitest, including 39 React component tests.
+- **End to end:** 6 Playwright journeys against the full stack.
+
+Other work in Phase 8:
+- rate limits per IP address and security headers on every API answer;
+- the AI evaluation re-run with no regression (llama3 59/60);
+- a performance check (`scripts.perf_check`).
+
+The two AI performance targets missed on this laptop, and the chromadb advisory, are documented for Phase 9 (`docs/testing-report.md` §3.11–3.12).
+
+Next: Phase 9 (deployment). See [TASKS.md](TASKS.md).
 
 ## Tech Stack
 
@@ -57,7 +69,14 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest unit tests).
+Other scripts: `npm run lint`, `npm run build`, `npm run preview`, `npm test` (Vitest: service unit tests in Node and React component tests in jsdom), `npm run test:coverage`.
+
+**Performance check** (step 8.9): `cd backend && .venv/bin/python -m scripts.perf_check`, with the whole stack running. It times a 20-page PDF through each stage, every non-AI endpoint (p95) and the first word of 6 streamed answers, using a throw-away account that it deletes at the end.
+
+**End-to-end tests** (step 8.8): `cd frontend && npm run test:e2e`. They drive the real app in the Google Chrome installed on this machine (`channel: 'chrome'`, with Playwright's own empty temporary profile, never yours; no browser download). They use the full stack, so start MySQL, ChromaDB, the API, the worker and Ollama first. Playwright starts the Vite dev server itself, or reuses one already running.
+- **Accounts:** the run makes 2 throw-away accounts and deletes them at the end.
+- **Time:** about 2 minutes, most of it llama3 analysing the uploaded samples.
+- **Sign-up limit:** each run uses 2 of the 5 sign-ups allowed per hour from one address (step 8.6). Restarting the API clears the counts.
 
 **Signing in.** The frontend talks to the real API (Phase 7): start the backend first (MySQL, ChromaDB, the API and the
 worker, see below). Then create an account on the Register page, or sign in as the seeded demo account
@@ -91,14 +110,18 @@ cp .env.example .env               # then put your real MySQL app password in .e
 **Run the API** (from the project root):
 
 ```bash
-backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
+backend/.venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000 --no-proxy-headers
 ```
+
+`--no-proxy-headers`: there is no reverse proxy in development, so the API must not believe an `X-Forwarded-For` header. Anyone can type one, and it would get around the rate limits (step 8.6). In production the proxy sets that header and uvicorn trusts only the proxy (`docs/deployment.md`).
 
 **Run the vector index (ChromaDB server)** in its own terminal — the API, the worker and the scripts all use it (decision D7):
 
 ```bash
 cd backend && .venv/bin/chroma run --path storage/chroma --port 8001
 ```
+
+> ⚠️ **Known risk (step 8.5):** chromadb 1.5.9, the newest release, has an unpatched advisory (CVE-2026-45829): anyone who can send requests to the ChromaDB server can run code on it. The server listens on `localhost` only. Never add `--host 0.0.0.0` and never expose port 8001. Stop it when you're not developing, because a web page open in your browser could still send it requests. If a site asks to "access devices on your local network", say no. Phase 9 puts it on a private Docker network that no browser can reach. Run `pip-audit` again and upgrade as soon as a fixed version is released. Details: `docs/testing-report.md` §3.7.
 
 **The AI assistant** uses a local model through [Ollama](https://ollama.com) (decision D1): install it, then `ollama pull llama3` once; it runs in the background. (Or set `LLM_PROVIDER=gemini` and your own `GEMINI_API_KEY` in `.env`.)
 
@@ -128,6 +151,7 @@ npx newman@6.2.1 run postman/ClauseWise.postman_collection.json -e postman/Claus
 | `alembic revision --autogenerate -m "…"` | Write a new migration from model changes (always review it!) |
 | `alembic check` | Fails if the models and the database differ |
 | `alembic -x db=test …` | Run any of these against `clausewise_test` instead |
+| `alembic -x db=migrations …` | … or against `clausewise_migrations`, the empty database where `tests/test_migrations.py` runs every migration up and down (step 8.3) |
 
 **Demo data (seed).** `scripts.seed` loads `backend/seed/sample_data.json`: the same 15 contracts, clauses, risks, reminders, chats and reports as the frontend. Dates move with today, so "expires in 12 days" stays true. The demo account is `priya.sharma@example.com`; its password is `SEED_DEMO_PASSWORD` in `backend/.env` (generated for you if missing, never committed). The file was first exported from the Phase 1 frontend mocks; since step 7.8 (mocks removed) it is the one source of the demo data: edit it directly.
 

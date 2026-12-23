@@ -60,6 +60,28 @@ Next: Phase 9 (deployment). See [TASKS.md](TASKS.md).
 
 ## Getting Started
 
+### Run everything with one command
+After the one-time setup below (Python venv, `backend/.env`, database), start the whole stack from the project root:
+
+```bash
+./dev.sh
+```
+
+It checks the project, starts whatever is not running, and prints a status table. Ctrl+C stops what it started.
+- **Checks first:** the venv, `backend/.env`, the frontend packages and Tesseract.
+- **MySQL:** started if it's stopped. macOS asks for your Mac password, because MySQL is a system service.
+- **Database:** checks that the app user can connect, and applies any new Alembic migrations.
+- **Ollama:** started if it's stopped. The model from `LLM_MODEL` (default `llama3`) is downloaded if it's missing.
+- **App services:** ChromaDB (localhost only), the API, the document worker and the frontend.
+- **Already running:** anything already running is reused, not started twice.
+- **Ports taken by another project:** the API moves from 8000 to 8010–8012 and the frontend from 5173 to 5174–5176. The status table shows the address to open.
+
+It also has two other modes:
+- `./dev.sh status` only checks, and shows the status table. Exit code 0 means everything is healthy.
+- `./dev.sh stop` stops the services it started. MySQL and Ollama keep running.
+
+Logs are in `.dev/logs/` (ignored by Git). The sections below explain each service on its own.
+
 ### Frontend
 Requires Node.js 20+.
 

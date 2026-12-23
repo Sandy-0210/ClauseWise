@@ -35,3 +35,6 @@ backend/chroma_data/
 frontend/test-results/
 frontend/playwright-report/
 frontend/e2e/.state/
+
+# Local dev stack logs and pids (dev.sh)
+.dev/

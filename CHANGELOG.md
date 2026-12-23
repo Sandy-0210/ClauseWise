@@ -3,6 +3,10 @@
 All notable changes to ClauseWise are recorded here. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Developer tooling
+#### Added
+- `./dev.sh`: one command for the whole local stack. It checks the project and starts MySQL (asks for the Mac password), Ollama, ChromaDB (127.0.0.1 only), the API, the document worker and the frontend, reusing any already running. If another project holds port 8000 or 5173, it uses the next free one (`API_PORT` tells Vite's proxy). It applies new migrations, downloads the LLM model if it's missing, and prints a status table; Ctrl+C stops what it started. Also `./dev.sh status` and `./dev.sh stop`. Logs go to `.dev/logs/` (ignored by Git).
+
 ### Phase 8 — Testing (completed 2026-11-30)
 #### Added
 - Step 8.1: coverage tools (dev only): `pytest-cov` 7.1.0 (`pytest -q --cov`, line + branch, settings in `backend/pyproject.toml`) and `@vitest/coverage-v8` 4.1.12 (`npm run test:coverage`). Baseline: backend 97%, frontend services 81%, components / pages 0%. Each strategy test case is traced to the tests that check it, with a gap list (`docs/testing-report.md` §3).

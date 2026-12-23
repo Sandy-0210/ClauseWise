@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config' // Vite's own config plus the `test` section (step 7.1)
 
+// ./dev.sh sets API_PORT when another program already uses 8000.
+const apiTarget = `http://localhost:${process.env.API_PORT ?? '8000'}`
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -16,9 +19,9 @@ export default defineConfig({
     // Step 7.1: the browser calls /api/… on the page's own address and Vite passes it on to FastAPI. To the browser the
     // API is the same site, so the httpOnly refresh cookie (SameSite=Strict) is sent, and no CORS preflight is needed.
     // In production a reverse proxy does the same job (Phase 9).
-    proxy: { '/api': { target: 'http://localhost:8000', changeOrigin: false } },
+    proxy: { '/api': { target: apiTarget, changeOrigin: false } },
   },
-  preview: { proxy: { '/api': { target: 'http://localhost:8000', changeOrigin: false } } },
+  preview: { proxy: { '/api': { target: apiTarget, changeOrigin: false } } },
   // `npm test` runs two groups, files next to the code:
   //   unit (step 7.1)  *.test.ts   plain Node — enough for the services and the API client;
   //   ui   (step 8.4)  *.test.tsx  React components in jsdom, a fake browser page made of JavaScript (no real browser).
